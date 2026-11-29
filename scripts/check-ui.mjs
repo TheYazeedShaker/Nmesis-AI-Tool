@@ -33,6 +33,7 @@ import path from 'node:path';
 import { chromium, webkit } from 'playwright';
 import { AxeBuilder } from '@axe-core/playwright';
 import { startStack } from './ui/stack.mjs';
+import { startGate } from './ui/gate.mjs';
 import { seedStudio, ORGS, PEOPLE, PASSWORD } from './ui/seed.mjs';
 import { execFile } from 'node:child_process';
 // Asynchronous: the S3 stand-in runs in this process and must keep answering while the backfill runs.
@@ -546,10 +547,9 @@ function recordTab(key) {
   const beacon = navigator.sendBeacon?.bind(navigator);
   if (beacon) navigator.sendBeacon = (url, data) => { const queued = beacon(url, data); put({ ev: 'beacon', path: new URL(url, location.href).pathname, queued }); return queued; };
 }
-/** The records recordTab kept under `key`, read from the context's storage (no tab of it needs to be open). */
-async function tabLogOf(context, origin, key) {
-  const s = await context.storageState().catch(() => null);
-  const item = s?.origins.find((o) => o.origin === origin)?.localStorage.find((e) => e.name === key);
+/** The records recordTab kept under `key`, in a context's storage as context.storageState() gave it. */
+function tabLogIn(state, origin, key) {
+  const item = state?.origins.find((o) => o.origin === origin)?.localStorage.find((e) => e.name === key);
   try { return item ? JSON.parse(item.value) : []; } catch { return [{ t: 0, ev: 'the log was unreadable' }]; }
 }
 /** Every request the tab makes, as Playwright sees it (until it says the tab closed), with its time. */
@@ -560,14 +560,16 @@ function requestsOf(page) {
   page.on('requestfailed', (r) => log.push({ t: Date.now(), ev: 'request failed', method: r.method(), path: at(r.url()), error: r.failure()?.errorText || '?' }));
   return log;
 }
-/** One time line from the harness's steps, the tab's own records and Playwright's view of its requests, in ms
- *  from `zero`. Before `from`, only the Studio's API and anything but GET (the page's own files are many). */
-function timelineOf({ marks, tab, requests, savedAt, zero, from }) {
+/** One time line from the harness's steps, the tab's own records, Playwright's view of its requests and what a shut
+ *  gate refused (scripts/ui/gate.mjs), in ms from `zero`. Before `from`, only the Studio's API and anything but GET
+ *  (the page's own files are many). */
+function timelineOf({ marks, tab, requests, refused = [], savedAt, zero, from }) {
   const api = (e) => e.path?.startsWith('/api/') || (e.method && e.method !== 'GET');
   const rows = [
     ...marks.map((m) => ({ t: m.t, who: 'harness', what: m.what })),
     ...tab.filter((e) => e.t >= from || !e.path || api(e)).map((e) => ({ t: e.t, who: 'tab', what: `${e.ev}${e.method ? ` ${e.method} ${e.path}` : e.path ? ` ${e.path}` : ''}${e.keepalive ? ' (keepalive)' : ''}${e.status ? ` → ${e.status}` : ''}${e.error ? ` → ${e.error}` : ''}${e.queued === false ? ' (refused)' : ''}; navigator.onLine ${e.on}` })),
     ...requests.filter((e) => e.t >= from || api(e)).map((e) => ({ t: e.t, who: 'network', what: `${e.ev} ${e.method} ${e.path}${e.status ? ` → ${e.status}` : ''}${e.error ? ` → ${e.error}` : ''}` })),
+    ...refused.map((e) => ({ t: e.t, who: 'gate', what: `refused ${e.method} ${e.path} (shut)` })),
     ...(savedAt ? [{ t: savedAt, who: 'Studio', what: 'saved the draft it holds now' }] : []),
   ].sort((a, b) => a.t - b.t);
   return rows.map((r) => `${String(r.t - zero).padStart(7)} ms  ${r.who.padEnd(7)} ${r.what}`);
@@ -1256,26 +1258,36 @@ function editorSteps() { return {
     page.on('dialog', (d) => { problems.push('closing asked first, though the change could go with the page'); void d.accept(); });
     await closeTab(page);
     if (!(await studioHas(context, origin, held + 1))) problems.push(`the change made just before closing never reached the Studio (it holds ${await studioLayers(context, origin)} layers, not ${held + 1})`);
-    const again = await journeyPage(context, problems);
+    // 2. Offline: a change, and the tab closes; nothing can go with it. Playwright's offline mode ends for a tab as it
+    //    closes, while the tab still runs for a moment, hears "online" and sends what it holds (#74's evidence). So
+    //    the reopened tab has a context of its own, with this device's storage, whose only way out is a gate: offline
+    //    is that mode and the shut gate together, and it lasts until the context, every tab of it, is closed. Only
+    //    then is the Studio read.
+    const gate = await startGate();
+    const away = await browser.newContext({ baseURL: stack.origin, storageState: await context.storageState(), proxy: { server: gate.server } });
+    await prepareContext(away);
+    const again = await journeyPage(away, problems);
     // What the reopened tab saw and sent, until after it closed: its own records (kept on this device), Playwright's
-    // view of its requests and the harness's steps, on one time line (printed below).
+    // view of its requests, what the shut gate refused and the harness's steps, on one time line (printed below).
     const tabKey = `${TAB_LOG}.${Date.now()}`, marks = [], mark = (what) => marks.push({ t: Date.now(), what });
     await again.addInitScript(recordTab, tabKey);
     const requests = requestsOf(again);
-    let deviceHeld = null, offFrom = 0, closing = 0;
+    let deviceHeld = null, offFrom = 0, closing = 0, kept = null;
     try {
-      mark('opens the editor again');
+      mark('opens the editor again (its own context, through the gate)');
       await openEditor(again, EDITOR_VISUAL_ID);
+      if (!gate.carried) problems.push('the reopened tab did not go out through the harness’s gate, so shutting it could not keep the tab offline');
       if (await layersOf(again) !== shown + 1) problems.push(`it reopened with ${await layersOf(again)} layers, not ${shown + 1}`);
       // The editor says which copy it opened from (the device's copy is the one that says "Restored…"), so this is
       // read, not waited for.
       const from = await canvasOf(again).getAttribute('data-opened-from');
       if (from !== 'studio' || await again.getByText('Restored your unsaved changes').count()) problems.push(`it said “Restored your unsaved changes” though the Studio had them (it opened from the ${from} copy)`);
-      // 2. Offline: a change, and the tab closes; nothing can go with it. The reopened editor has nothing to send first.
-      await savedWithin(again, 12_000).catch(() => {});
+      // The reopened editor has nothing to send first.
+      await savedWithin(again, 12_000).catch(() => problems.push('the reopened editor never said Saved before going offline'));
       mark('the editor says Saved');
-      offFrom = Date.now(); mark('takes the context offline (setOffline true)');
-      await context.setOffline(true);
+      offFrom = Date.now(); mark('takes the tab offline: setOffline true, and the gate shut');
+      await away.setOffline(true);
+      gate.shut();
       const off = await again.waitForFunction(() => !navigator.onLine, null, { timeout: 5000 }).then(() => true, () => false);
       mark(off ? 'the tab says navigator.onLine false' : 'the tab never said navigator.onLine false');
       if (!off) problems.push('the harness could not take the page offline');
@@ -1291,23 +1303,36 @@ function editorSteps() { return {
       closing = Date.now(); mark('closes the tab (its beforeunload runs)');
       await closeTab(again);
       mark('Playwright says the tab closed');
-    } finally { mark('takes the context online (setOffline false)'); await context.setOffline(false); await again.close().catch(() => {}); }
+      // This device's storage as the tab left it: what the next opening restores, and the tab's own records.
+      kept = await away.storageState();
+      mark('reads this device’s storage');
+    } finally {
+      // The context goes, and with it every tab of it: from here nothing of it can reach the Studio, shut gate or not.
+      await away.close().catch((e) => problems.push('the reopened tab’s context did not close: ' + errorLine(e)));
+      mark('the reopened tab’s context is closed');
+      await gate.close();
+    }
     const studioThen = await studioDraftOf(context, origin);
     mark(`reads the Studio's draft: ${JSON.stringify(studioThen)}`);
     if (await studioLayers(context, origin) !== held + 1) problems.push(`offline, the change still reached the Studio: the next check proves nothing (the Studio holds ${JSON.stringify(await studioDraftOf(context, origin))}, not ${held + 1} layers; this device held ${JSON.stringify(deviceHeld)} before the tab closed)`);
     // The Studio's own rule: nothing goes to it while the browser says it is offline. A send then is a Studio bug.
-    const tab = await tabLogOf(context, origin, tabKey), zero = closing || Date.now();
+    const tab = tabLogIn(kept, origin, tabKey), zero = closing || Date.now();
     const sentOffline = tab.filter((e) => (e.ev === 'send' || e.ev === 'beacon') && /^\/api\/edits\/[^/]+\/draft$/.test(e.path || '') && e.on === false);
     if (sentOffline.length) problems.push(`the reopened tab sent its design to the Studio while the browser said it was offline (navigator.onLine false), ${sentOffline[0].t - zero} ms from its close: the Studio sent while offline`);
-    const lines = timelineOf({ marks, tab, requests, savedAt: studioThen && typeof studioThen === 'object' ? studioThen.savedAt : null, zero, from: offFrom || zero });
+    const lines = timelineOf({ marks, tab, requests, refused: gate.refused, savedAt: studioThen && typeof studioThen === 'object' ? studioThen.savedAt : null, zero, from: offFrom || zero });
     console.log(`  (editor-close-after-edit: the reopened tab, taken offline and closed; ms from its close:\n${lines.map((l) => '    ' + l).join('\n')})`);
-    const last = await journeyPage(context, problems);
+    // 3. The next opening, on this device (its storage as the closed tab left it), restores the offline change and
+    //    sends it to the Studio: checked on every run, since nothing above can have sent it.
+    if (!kept) { problems.push('this device’s storage was not read after the offline tab closed, so the next opening could not be checked'); return; }
+    const next = await browser.newContext({ baseURL: stack.origin, storageState: kept });
+    await prepareContext(next);
+    const last = await journeyPage(next, problems);
     try {
       await openEditor(last, EDITOR_VISUAL_ID);
       await last.getByText('Restored your unsaved changes').first().waitFor({ timeout: 10_000 }).catch(() => problems.push('the next opening didn’t say “Restored your unsaved changes.”'));
       if (await layersOf(last) !== shown + 2) problems.push(`the next opening shows ${await layersOf(last)} layers, not ${shown + 2}: the offline change was not restored`);
       if (!(await studioHas(context, origin, held + 2, 15_000))) problems.push('the restored change never reached the Studio');
-    } finally { await last.close().catch(() => {}); }
+    } finally { await next.close().catch((e) => problems.push('the next opening’s context did not close: ' + errorLine(e))); }
   },
   // Editor Phase 5 (feat/editor-photos-icons): the Photos panel searches every library that is on (Pixabay,
   // answered by scripts/ui/photo-standin.mjs; Unsplash has no key, so it says it is off), a photo is clicked in
