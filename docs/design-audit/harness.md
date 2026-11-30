@@ -235,6 +235,51 @@ out says nothing itself; the check after it fails as before.
   not say Restored…" is read, not waited for.
 - **The performance drag** moves once per drawn frame, as a pointer's moves reach a page.
 
+### A closing tab outlives the offline mode
+
+Playwright's offline mode (`context.setOffline(true)`) doesn't hold to the end of a tab. Chromium, closing a tab,
+ends the tab's offline mode while the tab still runs for a moment: after its `pagehide` (where `navigator.onLine` is
+still false) the tab hears `online` and can send, before Playwright reports the tab closed. Blocking requests with
+`context.route` doesn't hold either. Measured with a small page, 100 closes each:
+
+| How the closing tab is kept offline                                               | Its sends that reached the server |
+| --------------------------------------------------------------------------------- | --------------------------------- |
+| `context.setOffline(true)`, off again once Playwright says the tab closed          | 91                                |
+| the same, off again only 500 ms later                                              | 91                                |
+| `setOffline(true)` and `context.route` aborting every request                      | 57                                |
+| `setOffline(true)` and the gate, opened only once the tab's context is closed      | 0                                 |
+
+The editor's autosave does what it should with this: on `online` it sends the change it holds. In
+`editor-close-after-edit` that send sometimes reached the Studio, and the journey then could not check that the next
+opening restores a change made offline. The journey's own time line (#74, before the fix) showed it:
+
+- In Chromium the tab said offline at `beforeunload` and `pagehide`, and sent nothing then. 3 ms from the close, as
+  Playwright reported it closed, the tab heard `online` and sent its draft with `navigator.onLine` true.
+- In WebKit, Playwright reported the tab closed, and the harness turned offline off, before the tab's `pagehide` ran.
+- In neither browser did the tab send its design while it said it was offline.
+
+So that journey keeps its offline tab offline by a means the tab can't outlive (`scripts/ui/gate.mjs`):
+
+- The tab has a browser context of its own, with this device's storage, whose only way out is the gate (a forward
+  proxy the harness can shut). The journey fails if the tab's requests don't go through it.
+- Offline is the browser's offline mode and the shut gate together. Shut, the gate drops every connection and records
+  what it refused.
+- After the tab closes, the journey reads the context's storage (what the next opening restores, and the tab's own
+  records), then closes the context. Only then does it read the Studio.
+- The next opening, in a context with that storage, must say "Restored your unsaved changes", show the change and send
+  it to the Studio, on every run.
+
+Each run prints the reopened tab's time line, in ms from its close, from four sources:
+
+- the harness's steps;
+- the tab's own records (`recordTab`): its connection and leaving events and every request it sent, each with
+  `navigator.onLine` at the time;
+- Playwright's view of its requests;
+- what the gate refused.
+
+The journey also fails if the tab sent its design while `navigator.onLine` was false: that would be the Studio's bug,
+not the harness's.
+
 ## Mistakes the harness makes about itself
 
 Automated checks find part of the problems; the findings register adds what a
