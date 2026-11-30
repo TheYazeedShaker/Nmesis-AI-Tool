@@ -5,7 +5,8 @@ import {designOf} from '@/lib/editor/versions';
 import {beat,leave,othersOn} from '@/lib/editor/presence';
 // The soft lock on the design opened on picture <id> (lib/editor/presence.ts):
 // GET says who else has it open (anyone who may see it, viewers too); POST
-// {editing} says this person has it open, every 20 s while it is, and answers
+// {editing} says this person has it open (when the editor opens, and on "Edit
+// anyway"; no heartbeat, a row expires 30 min after its last write) and answers
 // who else has; DELETE says they closed it. The name shown to others is the
 // person's own display name from the server, never from the request.
 type Params={params:Promise<{id:string}>};
