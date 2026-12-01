@@ -70,6 +70,25 @@ use this view." The projection from the panorama to the visible view is built
    rendered view against the configurator at a few angles, and adjust the yaw sign if the viewer's
    convention differs from the one above.
 
+### Also for the configurator
+
+- `studio:ready` is sent before the car's frames have loaded, with `frameCount: 0` (seen on the Preview,
+  2026-12-01). The Studio treats 0 as "not known yet" and leaves it out (the endpoint refuses 0), and
+  "Use this view" always asks for a fresh `studio:state` first, so nothing breaks; but the bridge
+  should send `studio:ready` once the frames are known, or leave `frameCount` out until then.
+
+## Proof on the Preview (2026-12-01)
+
+On the branch Preview with both variables set, against the real configurator, in Chromium:
+
+| Tool | View taken | Route answer | Stored `images/` | Stored `originals/` | Bucket object (header · decoded) |
+| --- | --- | --- | --- | --- | --- |
+| Key visual | exterior, frame 12 of 201 | 200, `source: web` | PNG 1920 × 1080 | PNG 1920 × 1080 | AVIF 1920 × 1080 · 1920 × 1080 |
+| Line-up (car 2, turned first) | exterior, frame 58 of 201 | 200, `source: web` | PNG 1920 × 1080 | PNG 1920 × 1080 | AVIF 1920 × 1080 · 1920 × 1080 |
+
+The bucket object is the one the configurator's own manifest names for that trim, colour, lighting and
+frame. `getDisplayMedia` was wrapped to count calls during the Line-up run: 0. No share prompt appeared.
+
 ## Owner steps
 
 - Vercel, Preview and Production separately: `STUDIO_FRAME_SECRET` (Sensitive, the same value as the

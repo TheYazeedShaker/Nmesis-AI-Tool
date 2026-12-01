@@ -74,7 +74,8 @@ export function parseFrameState(input:unknown):FrameState{
  if(variant!==undefined&&variant!=='day'&&variant!=='night')throw bad('The configurator sent a view the Studio can’t read.');
  const state:FrameState={brand,model,view:view as FrameView,frameIndex:whole(raw,'frameIndex',1,10_000,true)!};
  const optional={
-  frameCount:whole(raw,'frameCount',1,10_000),trim:word(raw,'trim'),colour:word(raw,'colour')??word(raw,'color'),lighting:word(raw,'lighting'),
+  // 0 is "not known yet": the configurator says studio:ready before its frames have loaded (seen on the Preview).
+  frameCount:raw.frameCount===0?undefined:whole(raw,'frameCount',1,10_000),trim:word(raw,'trim'),colour:word(raw,'colour')??word(raw,'color'),lighting:word(raw,'lighting'),
   interaction:word(raw,'interaction'),variant:variant as FrameState['variant'],
   scene:word(raw,'scene'),yaw:angle(raw,'yaw',-360,360),pitch:angle(raw,'pitch',-90,90),hfov:angle(raw,'hfov',1,179),
   viewWidth:whole(raw,'viewWidth',1,16_384),viewHeight:whole(raw,'viewHeight',1,16_384),

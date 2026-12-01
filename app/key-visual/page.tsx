@@ -439,7 +439,7 @@ export default function Studio(){
    settings={settings}
    cost={cost} verb={generateVerb} busy={lock} onGenerate={startGenerate} blocked={blocked} payer={provider}
    disabled={!status||!!moodUpload||(!pin.trim()&&!mood&&!tray.length)}
-   note={mode==='live'?'Takes a picture of the car as it is shown, adds your references and generates.':'Uses your picture of the car and your references.'}/>
+   note={mode==='live'?'Takes the configurator’s exact frame of this view, adds your references and generates.':'Uses your saved angle and your references.'}/>
 
   <Dialog open={trashOpen} onClose={()=>{if(!managingVisual)setTrashOpen(false)}} title="Deleted images">
    <p className="ds-help">Restore any image to your library. Original files stay available to existing edits and references.</p>

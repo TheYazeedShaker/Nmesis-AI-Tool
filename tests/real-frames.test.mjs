@@ -81,6 +81,10 @@ test('the state is checked field by field; only the endpoint\'s fields are forwa
  const s=parseFrameState({brand:'demo',model:'suv',view:'Exterior',frameIndex:12,frameCount:81,colour:'Demo_Grey',trim:'base',lighting:'Outdoor',url:'https://x',token:'t'});
  assert.equal(s.view,'exterior');assert.equal(viewLabel(s),'Exterior · frame 12 of 81');
  assert.deepEqual(Object.keys(endpointBody(s).state).sort(),['brand','colour','frameCount','frameIndex','lighting','model','trim','view']);
+ // studio:ready can come before the frames load, with frameCount 0: "not known yet", left out (the endpoint refuses 0).
+ const early=parseFrameState({brand:'demo',model:'suv',view:'exterior',frameIndex:1,frameCount:0});
+ assert.equal(early.frameCount,undefined);assert.ok(!('frameCount' in endpointBody(early).state));assert.equal(viewLabel(early),'Exterior · frame 1');
+ assert.throws(()=>parseFrameState({brand:'demo',model:'suv',view:'exterior',frameIndex:1,frameCount:-1}));
  for(const bad of [null,[],{},{brand:'demo',model:'suv',view:'side',frameIndex:1},{brand:'de mo',model:'suv',view:'exterior',frameIndex:1},{brand:'demo',model:'suv',view:'exterior',frameIndex:0},{brand:'demo',model:'suv',view:'exterior',frameIndex:1.5},{brand:'demo',model:'suv',view:'exterior',frameIndex:1,colour:'<script>'},{brand:'demo',model:'suv',view:'daynight',frameIndex:1,variant:'dusk'}])
   assert.throws(()=>parseFrameState(bad),undefined,JSON.stringify(bad));
 });

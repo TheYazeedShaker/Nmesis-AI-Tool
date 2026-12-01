@@ -9,7 +9,7 @@
 - Removed: tab capture (`getDisplayMedia`, `lib/live-capture.ts`), the in-iframe capture handshake and its connector (`lib/capture.ts`, `public/integration/nmesis-capture.js`, `integration/configurator-capture.js`), the screenshot upload, paste and image-address paths for the configurator, Key visual's "Your picture" mode (its saved angles stay, as "Saved angle") and the crop dialogs. References and Uploads keep their normal uploads. A configurator that sends no state or isn't connected says "This configurator isn't connected to the Studio yet." and offers nothing else.
 - Interior: `studio:state` carries no yaw, pitch or field of view, and the endpoint answers the interior with 422 (not the panorama). The Studio says so plainly; the panorama-to-view projection is built behind `INTERIOR_FROM_PANORAMA` (off). The exact fields the configurator must add are in docs/real-frames.md (follow-up for the configurator repository).
 - Tests: `tests/real-frames.test.mjs` (no `getDisplayMedia` anywhere, each tool stores the frame, the adapter's origin/window checks, exact sizes, the secret never in an error or log, the interior switch), `tests/accounts-access.test.mjs` V9 (the real route: 404 for another company's car, 503 not connected, exact pixel size for AVIF and PNG, the secret absent from answers and logs).
-- Proof on a Preview (a Key visual and a Line-up car from a real configurator, stored size against the bucket original, no "Share this tab" prompt) waits on the owner's two variables.
+- Proof on the branch Preview (both variables set by the owner, 2026-12-01): a Key visual (frame 12 of 201) and a Line-up car (frame 58 of 201, turned first) from a real configurator; both stored files 1920 × 1080, the same as the bucket object (its header and a decode); no share request (0 `getDisplayMedia` calls). Found on the real configurator: `studio:ready` comes before the frames load with `frameCount: 0`; the Studio now treats 0 as "not known yet" (follow-up note for the configurator in docs/real-frames.md).
 
 **Earlier (2026-11-30, soft lock without a heartbeat, `fix/presence-cost` → `development`):**
 - The editor no longer says it is here every 20 s. It sends presence on opening (as before), on "Edit anyway" (as before) and on leaving (DELETE on `pagehide` and when the editor closes, once); a page brought back from the back/forward cache says it is here again. Sign-out clears the person's rows (`app/auth/signout/route.ts`). A row expires 30 min after its last write (`PRESENCE_TTL_MS`, `seen_at`, no migration); a successful Save renews the saver's row in the same request. The client logic is `lib/editor/presence-session.ts` (no timers). Someone who opened read only learns that the editor left when they open or reload the design, not live: accepted by the owner (2026-11-30). Live check on a Preview (two people, presence calls counted over 10 minutes with one save) is pending with the owner.
@@ -395,7 +395,7 @@ Grow Nmesis Studio from a single-team creative tool into a full platform. The pl
 
 _Waiting on owner_
 
-- Real frames (`feat/real-frames`): set `STUDIO_FRAME_SECRET` in Vercel per environment (Sensitive, the same value as the configurator's), and the configurator's `STUDIO_ORIGIN` to that Studio's exact origin; redeploy both. Until then "Use this view" says the configurator isn't connected. Then the Preview proof (docs/real-frames.md). The configurator follow-up for the interior is in docs/real-frames.md.
+- Real frames (`feat/real-frames`): done for the branch Preview. For Production: `STUDIO_FRAME_SECRET` in Vercel (Sensitive, the same value as the configurator's) and the configurator's `STUDIO_ORIGIN` pointed at the Production Studio (one origin at a time); redeploy both. Until then "Use this view" there says the configurator isn't connected. The configurator follow-up for the interior is in docs/real-frames.md.
 
 - Editor Phase 5 (photos and icons): set `PIXABAY_API_KEY` per environment (Production and Preview separately, Sensitive) and redeploy; steps in `docs/references.md` ("Pixabay: owner steps"). Until then Photos says Pixabay is off and still searches Unsplash where its key is set. No migration.
 
@@ -443,7 +443,7 @@ _Carried_
 
 ## Next session — start here
 
-00000000. Real frames (`feat/real-frames` → `development`): owner sets the two variables on a Preview, then the proof (a Key visual and a Line-up car from a real configurator; stored size equals the bucket original; no share prompt) and check:ui on the touched pages in CI. The interior waits on the configurator follow-up (docs/real-frames.md).
+00000000. Real frames (`feat/real-frames` → `development`): proof done on the branch Preview (docs/real-frames.md). Owner reviews the PR once CI (with check:ui on the touched pages) is green; Production needs its own `STUDIO_FRAME_SECRET` and the configurator's `STUDIO_ORIGIN` decided per environment. The interior waits on the configurator follow-up (docs/real-frames.md).
 
 0000000. check:ui offline close (`fix/close-after-edit-offline`, #74, merged 2026-11-30). Harness only: the cause is proven in the PR (the reopened tab sends only after Playwright's offline mode ends as it closes), and the journey now keeps that tab behind a gate until its context is closed. No owner step. The toast placement is #73, its own PR.
 
