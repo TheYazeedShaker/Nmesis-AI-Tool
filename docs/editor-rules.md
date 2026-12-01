@@ -66,7 +66,7 @@ summary of them.
    with its own margin, and a gap or padding that is not one of the four.
 5. Every input, select, button and slider in the panel has a visible text
    label (its own words or a `<label>`). The one exception is the header's icon
-   buttons (Duplicate, Lock, Hide, Delete, More): each has its name and shows it
+   buttons (Duplicate, Delete, More): each has its name and shows it
    as a tooltip on hover and keyboard focus (right panel rule 10). A choice in a group (a colour swatch,
    a segmented choice) is named by its group's visible label and its own
    accessible name (the colour's name), like a radio button in a fieldset.
@@ -117,9 +117,11 @@ choices, colour swatches, "More", buttons in words, the tabs);
 | A group, or several | Align and distribute (to each other, or a group to the page; distribute across or down) → Group (Group or Ungroup) → Position and size (folded: their box; X/Y move them together) → Opacity (for all; "Mixed" when they differ) |
 
 The header names the selection (its kind's icon, its name to rename in place)
-and holds Duplicate, Lock, Hide and Delete as icon buttons, then More: Bring
-forward, Send backward, Bring to front, Send to back, Group or Ungroup where
-it applies, Show in Layers. Not built yet: a picture's Replace, Crop, Adjust
+and holds Duplicate and Delete as icon buttons, then More: Lock or Unlock, Hide
+or Show, Bring forward, Send backward, Bring to front, Send to back, Group or Ungroup where
+it applies, Show in Layers. Lock and Hide are in More so the name has room
+(owner, 2026-12-01); while the selection is locked or hidden, the type's icon is
+a lock or a crossed-out eye and says so to a screen reader. Not built yet: a picture's Replace, Crop, Adjust
 and AI edits, a text's Case, a border on pictures (each needs the design
 format or a later phase).
 

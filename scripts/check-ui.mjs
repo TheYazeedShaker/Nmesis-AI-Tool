@@ -1077,8 +1077,10 @@ function editorSteps() { return {
         // The picture as a person first sees it (every "More" folded); then each "More" is opened, so the rules
         // are measured on the folded controls too, and folded again for the next state.
         if (SHOTS) await page.screenshot({ path: path.join(OUT, 'shots', `editor-state-${state}--${w}--light.png`) }).catch(() => {});
-        // Each folded section opened as a click would (it remembers), measured, then folded back.
-        const unfolded = await page.evaluate(() => { const shut = [...document.querySelectorAll('aside.canvas-inspector [data-editor-section] button[aria-expanded="false"]')]; for (const b of shut) b.click(); return shut.map((b) => b.id); });
+        // Each folded section opened as a click would (it remembers), measured, then folded back. Only the sections'
+        // own headers: a popover's button (a font, a colour) says aria-expanded too, and the popovers are measured
+        // in their own states below.
+        const unfolded = await page.evaluate(() => { const shut = [...document.querySelectorAll('aside.canvas-inspector [data-editor-section] button.ds-inspector-toggle[aria-expanded="false"]')]; for (const b of shut) b.click(); return shut.map((b) => b.id); });
         if (unfolded.length) await until(page, (ids) => ids.every((id) => document.getElementById(id)?.getAttribute('aria-expanded') === 'true'), unfolded);
         const opened = await page.evaluate(() => { const shut = [...document.querySelectorAll('aside.canvas-inspector details:not([open])')]; for (const d of shut) d.open = true; return shut.length; });
         run.ruleStates.push({ screen: 'editor', state, role: 'owner', w, h, theme: 'light', editorRules: await page.evaluate(editorRules) });
@@ -1128,7 +1130,12 @@ function editorSteps() { return {
     await until(page, (k) => Number(document.querySelector('.canvas-box[data-editable="true"]')?.getAttribute('data-selected-count')) === k, 1);
     const header = panelOf(page).locator('[data-panel-title]');
     if (!(await header.getByLabel('Text name').count())) problems.push('the header does not name the selected text');
-    for (const name of ['Duplicate', 'Lock', 'Hide', 'Delete', 'More']) if (!(await header.getByRole('button', { name, exact: true }).count())) problems.push(`the header has no ${name} button`);
+    for (const name of ['Duplicate', 'Delete', 'More']) if (!(await header.getByRole('button', { name, exact: true }).count())) problems.push(`the header has no ${name} button`);
+    // Lock and Hide are in More, so the name has the room (owner, 2026-12-01).
+    await header.getByRole('button', { name: 'More', exact: true }).click({ timeout: 5000 });
+    for (const name of ['Lock', 'Hide']) if (!(await page.getByRole('menuitem', { name, exact: true }).count())) problems.push(`the header's More has no ${name}`);
+    await page.keyboard.press('Escape');
+    await page.getByRole('menu').waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     // Alignment: one Tab stop; ArrowRight moves the choice and the focus, one undo step.
     const group = panelOf(page).locator('[data-editor-section="paragraph"] [role="radiogroup"]').first();
     const CHECKED = 'aside.canvas-inspector [data-editor-section="paragraph"] [role="radio"][aria-checked="true"]';

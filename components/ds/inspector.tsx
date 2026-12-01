@@ -51,13 +51,14 @@ export function InspectorShell({ label, header, footer, children, className }: {
 
 /** The header's 48 px row: the type's icon, the name (editable where `onRename` is given) or the title,
  *  then the icon actions. `kind` is said to a screen reader before the name. */
-export function PanelHeader({ icon, kind, title, onRename, nameLabel, disabled, children }: {
-  icon: React.ReactNode; kind: string; title: string; onRename?: (name: string) => boolean;
+export function PanelHeader({ icon, kind, state, title, onRename, nameLabel, disabled, children }: {
+  icon: React.ReactNode; kind: string; /** What holds it now, in words beside its type ("locked"). */ state?: string; title: string; onRename?: (name: string) => boolean;
   /** The name field's accessible name. */ nameLabel?: string; disabled?: boolean; children?: React.ReactNode;
 }) {
+  const type = state ? `${kind}, ${state}` : kind;
   return (
     <div className="ds-inspector-header" data-panel-title>
-      <span className="ds-inspector-type" title={kind}>{icon}<span className="ds-sr-only">{kind}</span></span>
+      <span className="ds-inspector-type" title={type}>{icon}<span className="ds-sr-only">{type}</span></span>
       {onRename
         ? <NameField key={title} value={title} label={nameLabel || `${kind} name`} disabled={disabled} onRename={onRename} />
         : <p className="ds-inspector-heading ds-truncate" title={title}>{title}</p>}

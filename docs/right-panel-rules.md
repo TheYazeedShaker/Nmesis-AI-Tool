@@ -103,7 +103,7 @@ Build every rule into the shared design-system components and tokens
 13. [S] The panel updates at once when the selection changes and shows only the sections that apply to it. Rare actions go in the header's "More" menu.
 14. [I] Section order in the editor: the element's own section first (Text, Photo, Colours), then Effect or Adjust, then Position and size (folded by default), then Opacity. Several items show Align and distribute and Group first; a value that differs reads "Mixed".
 15. [S/I] With nothing selected, the panel shows the page (size, background, a Layers shortcut), never a blank panel.
-16. [I] The editor's header shows the type icon, an editable layer name, and Duplicate, Lock, Hide and Delete icon buttons, plus More. A tool page's header shows the tool's name and the person's credit balance.
+16. [I] The editor's header shows the type icon, an editable layer name, and Duplicate and Delete icon buttons, plus More (Lock and Hide first, so the name has room; the type icon shows a locked or hidden selection). A tool page's header shows the tool's name and the person's credit balance.
 17. [S/I] Tool page body order: Inputs, Prompt (with "Try an example" chips), Format (aspect ratio segmented, count), Style presets (a grid of 6 or fewer thumbnails, plus "More styles"), the tool's own section, then Advanced (folded: seed, "Things to avoid", frame rate). Defaults read "Auto" wherever the Studio can decide.
 18. [S] The Generate button sits in the sticky footer, full width, and prints the live credit cost: "Generate · 12 credits". The cost updates as settings change. The balance shows in a small line under it. Ctrl/Cmd+Enter runs it from anywhere in the panel.
 19. [S] Never a dead disabled Generate button. If credits or inputs are missing, it stays focusable in an inactive style and says why in words ("Add a car image to start", "Needs 12 credits, you have 4 · Top up").
@@ -135,6 +135,7 @@ zero (`scripts/ui/ratchet.mjs`), so one break fails the pull request.
 | `editorUnlabelled` | 6, 10, 24 | a control with no words: its own, a label, its group's label, or an icon button's name and tooltip |
 | `panelStructure` | 3, 11, 12 | a header or body missing, a section header that is not a button in a heading with `aria-expanded` and `aria-controls`, a radio group without exactly one Tab stop |
 | `panelFocusCovered` | 23, 27 | a control in the body that, once focused, is covered by the header or the footer or cut off by the body |
+| `controlsCovered` | 3, 24 | a control, anywhere on the page, that something else is drawn over where the pointer would reach it; a popover or menu opened from a panel's body may lie over that body only, never the panel's header or footer nor the page's bars |
 | `editorNestedScroll` | 25 | a scroll area inside the panel, or the panel scrolling sideways |
 | `editorToastOverPanels` | 1 | a toast over a panel, a primary action or the page strip |
 | `editorSaveStatus` | editor rule 9 | the canvas bar without its save status |

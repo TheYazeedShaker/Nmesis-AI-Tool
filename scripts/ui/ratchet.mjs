@@ -16,7 +16,7 @@ export const TOLERANCE = { focusWithoutIndicator: 5 };
 // (fix/editor-toasts): a toast over a panel, a primary action or the page strip (the toasts' rule,
 // components/ds/toast.tsx), measured on every page check and with four toasts shown in the editor
 // (journey editor-toasts) and on every tool page (journey tool-toasts), each under its own screen.
-export const EDITOR_RULES = ['editorPanelWidth', 'editorPanelOverCanvas', 'editorToastOverPanels', 'editorSectionOrder', 'editorSpacing', 'editorUnlabelled', 'editorNestedScroll', 'editorSaveStatus', 'panelTouching', 'panelControlHeight', 'panelTargets', 'panelStructure', 'panelFocusCovered'];
+export const EDITOR_RULES = ['editorPanelWidth', 'editorPanelOverCanvas', 'editorToastOverPanels', 'editorSectionOrder', 'editorSpacing', 'editorUnlabelled', 'editorNestedScroll', 'editorSaveStatus', 'panelTouching', 'panelControlHeight', 'panelTargets', 'panelStructure', 'panelFocusCovered', 'controlsCovered'];
 export const RATCHETED = ['pagesZoomedOutOnPhones', 'editorBand', 'fixedOverSettings', 'controlsSpilling', 'providerNamesShown', 'pagesWithErrors', 'pagesWithSidewaysScroll', 'consoleErrors', 'httpErrors', 'axeCritical', 'axeSerious', 'focusWithoutIndicator', 'focusHiddenBySticky', 'targetsUnder24', 'overlapped', 'clippedWithoutEllipsis', 'ellipsisWithoutFullText', 'serverHostsBlocked', 'pagesOverCls01', 'menusUnderPanels', 'shellNotFilling', ...EDITOR_RULES];
 // Counted for the whole Studio process, not per page: in the totals only.
 const WHOLE_RUN = new Set(['serverHostsBlocked']);

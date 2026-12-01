@@ -77,8 +77,10 @@ test('the editor: element first, Position and size folded, the page when nothing
   assert.ok(at('<TextSection') < at('<ParagraphSection') && at('<ParagraphSection') < at('<EffectsSection') && at('<EffectsSection') < at('{position}{opacity}'));
   assert.match(src, /<InspectorSection section="page" title="Page">/);
   assert.match(src, /<InspectorSection section="layers" title="Layers" fold="open">[\s\S]*actions\.showLayers/);
-  for (const label of ['Duplicate', 'Lock', 'Hide', 'Delete']) assert.match(src, new RegExp(`<PanelIconButton label="${label}"`), label);
-  assert.match(src, /<Menu label="More"/);
+  // Duplicate and Delete as buttons; Lock and Hide in More, so the name has the room (owner, 2026-12-01).
+  for (const label of ['Duplicate', 'Delete']) assert.match(src, new RegExp(`<PanelIconButton label="${label}"`), label);
+  for (const label of ['Lock', 'Hide']) assert.doesNotMatch(src, new RegExp(`<PanelIconButton label="${label}"`), label);
+  assert.match(src, /<Menu label="More"[\s\S]{0,200}\{locked\?'Unlock':'Lock'\}<\/MenuItem>[\s\S]{0,200}\{hidden\?'Show':'Hide'\}<\/MenuItem>/);
   // The order the panel builds in is the order check:ui holds it to.
   const order = (file, re) => JSON.parse(read(file).match(re)[1].replace(/'/g, '"'));
   const built = order('components/ds/inspector.tsx', /export const SECTION_ORDER: readonly InspectorSectionId\[\] = (\[[^\]]+\])/);
@@ -89,16 +91,30 @@ test('the editor: element first, Position and size folded, the page when nothing
   assert.match(page, /<PanelMemory storageKey=\{panelMemory\}>\s*<InspectorShell className="canvas-inspector" label="Design and layers" header=\{<>/);
 });
 
+test('a popover from the panel lies over its body: never the header with its tabs, the footer or the page bars', () => {
+  const src = read('components/canvas/popover.tsx');
+  assert.match(src, /panel\?\.querySelector\(':scope > \[data-panel-body\]'\)\?\.getBoundingClientRect\(\)/);
+  assert.match(src, /const lo=Math\.max\(GAP,body\?body\.top\+GAP\/2:0\),hi=Math\.min\(window\.innerHeight-GAP,body\?body\.bottom-GAP\/2:window\.innerHeight\);/);
+  // Never taller than the room: no floor that pushes it past the body.
+  assert.doesNotMatch(src, /Math\.max\(200,/);
+});
+
 test('check:ui: the new counts are ratcheted at zero, the rule states open every fold, and the keys are pressed', () => {
-  const NEW = ['panelTouching', 'panelControlHeight', 'panelTargets', 'panelStructure', 'panelFocusCovered'];
+  const NEW = ['panelTouching', 'panelControlHeight', 'panelTargets', 'panelStructure', 'panelFocusCovered', 'controlsCovered'];
   const base = JSON.parse(read('scripts/ui-baseline.json'));
   for (const k of NEW) { assert.ok(EDITOR_RULES.includes(k) && RATCHETED.includes(k), k); assert.equal(base.counts[k], 0, k); }
   const checks = read('scripts/ui/checks.mjs');
   for (const k of NEW) assert.match(checks, new RegExp(`out\\.${k}\\.push\\(`), k);
   // The footer and header never cover a focused control, and nothing is cut off by the body.
-  assert.match(checks, /el\.focus\(\{ focusVisible: false \}\);[\s\S]{0,900}under the header or footer/);
+  // Measured where they are after the focus (which can scroll the page too), and the page's scroll put back.
+  assert.match(checks, /el\.focus\(\{ focusVisible: false \}\);[\s\S]{0,400}zones = \[head, foot\]\.filter\(Boolean\)\.map\(\(z\) => z\.getBoundingClientRect\(\)\);[\s\S]{0,600}under the header or footer/);
+  assert.match(checks, /if \(window\.scrollX !== pageX \|\| window\.scrollY !== pageY\) window\.scrollTo\(pageX, pageY\);/);
+  // Nothing is drawn over a control; a popover or menu from a panel's body lies over that body only.
+  assert.match(checks, /const places = \[\.\.\.document\.querySelectorAll\('\[aria-haspopup\]\[aria-expanded="true"\]'\)\]\.map\(\(o\) => o\.closest\('\[data-panel-body\]'\) \|\| document\.documentElement\);/);
+  assert.match(read('docs/right-panel-rules.md'), /^\| `controlsCovered` \|/m);
   const ui = read('scripts/check-ui.mjs');
-  assert.match(ui, /button\[aria-expanded="false"\]'\)\]; for \(const b of shut\) b\.click\(\);[\s\S]{0,600}editorRules: await page\.evaluate\(editorRules\)/);
+  // Only the sections' own headers: a popover's button says aria-expanded too, and its popover was never closed.
+  assert.match(ui, /button\.ds-inspector-toggle\[aria-expanded="false"\]'\)\]; for \(const b of shut\) b\.click\(\);[\s\S]{0,600}editorRules: await page\.evaluate\(editorRules\)/);
   assert.ok(EDITOR_JOURNEYS.some((j) => j.id === 'panel-keyboard'));
   const journey = ui.slice(ui.indexOf("'panel-keyboard': async"), ui.indexOf("'editor-toasts': async"));
   for (const key of ["press('ArrowRight')", "press('ArrowLeft')", "press('Enter')", "press('Space')", "press('Shift+ArrowUp')"]) assert.ok(journey.includes(key), key);

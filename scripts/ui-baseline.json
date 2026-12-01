@@ -35,7 +35,8 @@
     "panelControlHeight": 0,
     "panelTargets": 0,
     "panelStructure": 0,
-    "panelFocusCovered": 0
+    "panelFocusCovered": 0,
+    "controlsCovered": 0
   },
   "byScreen": {
     "account-menu": {"focusWithoutIndicator":2},

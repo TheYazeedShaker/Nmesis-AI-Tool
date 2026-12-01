@@ -335,10 +335,11 @@ export function providerNamesOnPage({ source }) {
 // nothing from a panel over the canvas. On every right panel ([data-panel]): its width, a header and a body,
 // the element-first section order, spacing from the four tokens with nothing touching, one row height for
 // every control, targets of 24 px, a label on every control, folding headers and radio groups as the keyboard
-// needs them, one scroll, and every control in full view once focused. Self-contained: it runs in the page.
+// needs them, one scroll, and every control in full view once focused. On every page: every control is what the
+// pointer reaches, nothing drawn over it. Self-contained: it runs in the page.
 // Each list holds what broke the rule.
 export function editorRules() {
-  const out = { editorPanelWidth: [], editorPanelOverCanvas: [], editorToastOverPanels: [], editorSectionOrder: [], editorSpacing: [], editorUnlabelled: [], editorNestedScroll: [], editorSaveStatus: [], panelTouching: [], panelControlHeight: [], panelTargets: [], panelStructure: [], panelFocusCovered: [] };
+  const out = { editorPanelWidth: [], editorPanelOverCanvas: [], editorToastOverPanels: [], editorSectionOrder: [], editorSpacing: [], editorUnlabelled: [], editorNestedScroll: [], editorSaveStatus: [], panelTouching: [], panelControlHeight: [], panelTargets: [], panelStructure: [], panelFocusCovered: [], controlsCovered: [] };
   const describe = (el) => {
     const cls = typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '';
     const name = (el.getAttribute('aria-label') || el.innerText || el.value || el.getAttribute('title') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
@@ -522,19 +523,54 @@ export function editorRules() {
     }
     // Rules 23 and 27: each control in the body, once focused (as the keyboard would), is in full view: not under
     // the header or the footer, and not cut off by the body's edges. The page's own focus and scroll are put back.
-    const was = document.activeElement, top = body.scrollTop;
-    const zones = [head, foot].filter(Boolean).map((z) => z.getBoundingClientRect());
+    const was = document.activeElement, top = body.scrollTop, pageX = window.scrollX, pageY = window.scrollY;
     const focusable = [...body.querySelectorAll('button, input:not([type="hidden"]), select, textarea, a[href], [tabindex="0"]')].filter((el) => shown(el) && !el.disabled && el.tabIndex >= 0).slice(0, 80);
     for (const el of focusable) {
       el.focus({ focusVisible: false });
       if (document.activeElement !== el) continue;
-      const r = el.getBoundingClientRect(), v = body.getBoundingClientRect();
+      // Measured after the focus, which scrolls the body and, when the panel is not all in view, the page too.
+      const r = el.getBoundingClientRect(), v = body.getBoundingClientRect(), zones = [head, foot].filter(Boolean).map((z) => z.getBoundingClientRect());
       const covered = zones.some((z) => r.left < z.right && r.right > z.left && r.top < z.bottom - 0.5 && r.bottom > z.top + 0.5);
       const cut = r.top < v.top - 0.5 || r.bottom > v.bottom + 0.5;
       if (covered || cut) out.panelFocusCovered.push({ el: describe(el), why: covered ? 'under the header or footer' : 'cut off by the body' });
     }
     body.scrollTop = top;
+    if (window.scrollX !== pageX || window.scrollY !== pageY) window.scrollTo(pageX, pageY);
     if (was && was !== document.body && typeof was.focus === 'function') was.focus({ preventScroll: true }); else if (document.activeElement && body.contains(document.activeElement)) document.activeElement.blur();
+  }
+  // Every control is what the pointer reaches at its middle: nothing drawn over it (CI on feat/right-panel-system:
+  // the colour list, opened upwards from a row low in the panel, lay over the Design and Layers tabs and the page's
+  // top bar). Only what is in view is pointed at: inside the window and every box that clips it (a control scrolled
+  // below its panel is reached by scrolling). A modal dialog covers the page behind it on purpose, so then only what
+  // is in it counts. A menu or popover a person opened lies over what is under it on purpose, within its place: one
+  // opened from a panel's body over that body only, never the panel's header or footer nor the page's bars; one
+  // opened from anywhere else over the page. Toasts have their own rule (above).
+  const modal = (d) => { if (d.getAttribute('aria-modal') === 'true' || d.getAttribute('role') === 'alertdialog') return true; try { return d.matches(':modal'); } catch { return d.tagName === 'DIALOG'; } };
+  const modals = [...document.querySelectorAll('dialog[open], [role="dialog"], [role="alertdialog"]')].filter((d) => shown(d) && modal(d));
+  const scope = modals.length ? modals[modals.length - 1] : document;
+  const LAYER = '.ds-layer, [role="menu"], [role="listbox"], [role="dialog"], [role="tooltip"], .studio-account-pop, [data-radix-popper-content-wrapper]';
+  const places = [...document.querySelectorAll('[aria-haspopup][aria-expanded="true"]')].map((o) => o.closest('[data-panel-body]') || document.documentElement);
+  const inView = (el) => {
+    const a = { top: 0, left: 0, bottom: innerHeight, right: innerWidth };
+    for (let n = el.parentElement; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (!/auto|scroll|hidden|clip/.test(cs.overflowX + ' ' + cs.overflowY)) continue;
+      const q = n.getBoundingClientRect();
+      a.top = Math.max(a.top, q.top); a.left = Math.max(a.left, q.left); a.bottom = Math.min(a.bottom, q.bottom); a.right = Math.min(a.right, q.right);
+    }
+    const r = el.getBoundingClientRect();
+    return r.top >= a.top && r.left >= a.left && r.bottom <= a.bottom && r.right <= a.right;
+  };
+  const CONTROLS = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=menuitem], [role=switch], [role=checkbox], [tabindex]:not([tabindex="-1"])';
+  for (const el of [...scope.querySelectorAll(CONTROLS)].slice(0, 600)) {
+    if (!shown(el) || Number(getComputedStyle(el).opacity) <= 0.01 || !inView(el)) continue;
+    const r = el.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (!hit || hit === el || el.contains(hit) || hit.contains(el) || hit.closest('.ds-toasts')) continue;
+    const label = el.id ? document.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null;
+    if ((label && label.contains(hit)) || el.closest('label')?.contains(hit)) continue;
+    const layer = hit.closest(LAYER);
+    if (layer && !layer.contains(el) && places.some((p) => p.contains(el))) continue;
+    out.controlsCovered.push({ el: describe(el), by: describe(hit) });
   }
   for (const k of Object.keys(out)) out[k] = out[k].slice(0, 12);
   return out;

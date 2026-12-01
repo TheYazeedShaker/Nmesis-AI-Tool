@@ -381,7 +381,8 @@ export function Gallery() {
 function RightPanelSpecimen() {
   const [ratio, setRatio] = React.useState<'auto' | '16:9' | '1:1' | '4:5'>('auto');
   const [count, setCount] = React.useState(2);
-  const [xy, setXy] = React.useState({ x: 120, y: 80 });
+  const [size, setSize] = React.useState({ w: 1920, h: 1080 });
+  const [keep, setKeep] = React.useState(true);
   return <Both label="Right panel">{() => (
     <div className="ds-gallery-panel">
       <InspectorShell label="Key visual settings" header={<PanelHeader icon={<Sparkles aria-hidden="true" />} kind="Tool" title="Key visual">
@@ -391,8 +392,11 @@ function RightPanelSpecimen() {
           <ChoiceRow label="Aspect ratio" value={ratio} onChange={setRatio} choices={[{ value: 'auto', label: 'Auto' }, { value: '16:9', label: '16:9' }, { value: '1:1', label: '1:1' }, { value: '4:5', label: '4:5' }]} />
           <SliderField label="How many" min={1} max={4} value={count} onChange={setCount} />
         </InspectorSection>
-        <InspectorSection section="position" title="Position and size" fold="open">
-          <NumberPair first={{ label: 'X', unit: 'px', min: 0, max: 4000, value: xy.x, onChange: (x) => setXy((v) => ({ ...v, x })) }} second={{ label: 'Y', unit: 'px', min: 0, max: 4000, value: xy.y, onChange: (y) => setXy((v) => ({ ...v, y })) }} />
+        {/* A tool page's sections in the shared order (docs/right-panel-rules.md): format, the tool's own, Advanced. */}
+        <InspectorSection section="tool" title="Size" fold="open">
+          <NumberPair link={{ on: keep, onToggle: () => setKeep((k) => !k) }}
+            first={{ label: 'W', unit: 'px', min: 256, max: 4096, value: size.w, onChange: (w) => setSize((v) => ({ w, h: keep ? Math.round((w * v.h) / v.w) : v.h })) }}
+            second={{ label: 'H', unit: 'px', min: 256, max: 4096, value: size.h, onChange: (h) => setSize((v) => ({ h, w: keep ? Math.round((h * v.w) / v.h) : v.w })) }} />
         </InspectorSection>
         <InspectorSection section="advanced" title="Advanced" fold="closed">
           <SliderField label="Seed" min={0} max={999} value={42} onChange={() => {}} />

@@ -5,26 +5,35 @@ import {IconButton} from '@/components/ds/button';
 import {Layer} from '@/components/ds/layer';
 
 // A popover the right panel opens for one setting (the font list, the colour
-// picker): a non-modal dialog that lies over the panel itself, under the row
+// picker): a non-modal dialog that lies over the panel's body, under the row
 // that opened it (above it when there is no room), so the canvas stays in view
 // and every change shows on it as it is made. It is a person's own dialog, not
-// a panel (docs/editor-rules.md, rule 1). The focus goes into it when it opens
-// and back to its button when it closes: Escape, the Close button, a click
-// outside it, or Tab past its last control. Its body is its one scroll area.
+// a panel (docs/editor-rules.md, rule 1). It never covers the panel's header
+// (the Design and Layers tabs, the selection's name and actions) or footer,
+// nor the page's bars (docs/right-panel-rules.md, rule 3). The focus goes into
+// it when it opens and back to its button when it closes: Escape, the Close
+// button, a click outside it, or Tab past its last control. Its body is its
+// one scroll area.
 
 export type PopoverAnchor=React.RefObject<HTMLElement|null>;
-const GAP=8,WIDTH=320,MAX_HEIGHT=520;
+const GAP=8,WIDTH=320,MAX_HEIGHT=520,MIN_HEIGHT=200;
 /** What Tab stops on: not a control that is off, and not one a group's arrow keys reach instead (tabindex -1). */
 const TABBABLE=':is(input,button,select,textarea,[tabindex]):not([disabled]):not([tabindex="-1"])';
 
 function place(anchor:HTMLElement|null):React.CSSProperties{
  if(!anchor||typeof window==='undefined')return {};
- const r=anchor.getBoundingClientRect(),panel=anchor.closest('.canvas-inspector')?.getBoundingClientRect();
- const right=panel?Math.max(GAP,window.innerWidth-panel.right+GAP):Math.max(GAP,window.innerWidth-r.right);
- const below=window.innerHeight-r.bottom-GAP,above=r.top-GAP;
- // Below the row when it fits a useful height, else wherever there is more room.
- // At most MAX_HEIGHT tall, so it never covers the canvas bar's actions from a row low in the panel.
- return below>=360||below>=above?{right,top:r.bottom+GAP/2,maxHeight:Math.min(MAX_HEIGHT,Math.max(200,below))}:{right,bottom:window.innerHeight-r.top+GAP/2,maxHeight:Math.min(MAX_HEIGHT,Math.max(200,above))};
+ const r=anchor.getBoundingClientRect(),panel=anchor.closest('[data-panel]');
+ const p=panel?.getBoundingClientRect(),body=panel?.querySelector(':scope > [data-panel-body]')?.getBoundingClientRect();
+ const right=p?Math.max(GAP,window.innerWidth-p.right+GAP):Math.max(GAP,window.innerWidth-r.right);
+ // The room it may use: the panel's body as it is shown, inside the window. (Bounded by the window alone, a
+ // row low in the panel opened it upwards over the panel's tabs and the page's top bar.)
+ const lo=Math.max(GAP,body?body.top+GAP/2:0),hi=Math.min(window.innerHeight-GAP,body?body.bottom-GAP/2:window.innerHeight);
+ const below=hi-(r.bottom+GAP/2),above=(r.top-GAP/2)-lo;
+ // Below the row when it fits a useful height, else above it when that does. At most MAX_HEIGHT tall.
+ if(below>=360||(below>=above&&below>=MIN_HEIGHT))return {right,top:r.bottom+GAP/2,maxHeight:Math.min(MAX_HEIGHT,below)};
+ if(above>=MIN_HEIGHT)return {right,bottom:window.innerHeight-r.top+GAP/2,maxHeight:Math.min(MAX_HEIGHT,above)};
+ // A short body (the narrow window's panel band): over the body, its row included.
+ return {right,top:lo,maxHeight:Math.min(MAX_HEIGHT,Math.max(0,hi-lo))};
 }
 
 export function Popover({open,anchor,title,onClose,onEnd,children,initialFocus,hidden,className}:{open:boolean;anchor:PopoverAnchor;title:string;onClose:()=>void;

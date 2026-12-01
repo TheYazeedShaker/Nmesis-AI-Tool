@@ -65,13 +65,17 @@ export function SelectionHeader({doc,page,ids,readOnly,mod,actions}:{doc:EditorD
  const one=layers.length===1?layers[0]:null;
  const locked=layers.every(l=>l.locked),hidden=layers.every(l=>l.hidden);
  const groups=layers.some(l=>l.kind==='group');
- return <PanelHeader icon={one?KIND_ICON[one.kind]:<Layers aria-hidden="true"/>} kind={one?LAYER_KIND[one.kind]:'Selection'} title={one?layerTitle(one):`${layers.length} layers`}
+ // Lock and Hide are in More, so the name has the room; the type's icon says when the selection is locked or hidden.
+ const state=[locked&&'locked',hidden&&'hidden'].filter(Boolean).join(' and ')||undefined;
+ return <PanelHeader icon={locked?<Lock aria-hidden="true"/>:hidden?<EyeOff aria-hidden="true"/>:one?KIND_ICON[one.kind]:<Layers aria-hidden="true"/>}
+  kind={one?LAYER_KIND[one.kind]:'Selection'} state={state} title={one?layerTitle(one):`${layers.length} layers`}
   onRename={one?name=>actions.rename(one.id,name):undefined} nameLabel={one?`${LAYER_KIND[one.kind]} name`:undefined} disabled={readOnly}>
   <PanelIconButton label="Duplicate" keys={`${mod}D`} disabled={readOnly} onClick={actions.duplicate}><Copy aria-hidden="true"/></PanelIconButton>
-  <PanelIconButton label="Lock" pressed={locked} disabled={readOnly} onClick={()=>actions.flag('locked',!locked)}>{locked?<Lock aria-hidden="true"/>:<LockOpen aria-hidden="true"/>}</PanelIconButton>
-  <PanelIconButton label="Hide" pressed={hidden} disabled={readOnly} onClick={()=>actions.flag('hidden',!hidden)}>{hidden?<EyeOff aria-hidden="true"/>:<Eye aria-hidden="true"/>}</PanelIconButton>
   <PanelIconButton label="Delete" keys="Delete" className="danger" disabled={readOnly} onClick={actions.remove}><Trash2 aria-hidden="true"/></PanelIconButton>
   <Menu label="More" size="sm" trigger={<MoreHorizontal aria-hidden="true"/>}>
+   <MenuItem icon={locked?<LockOpen/>:<Lock/>} disabled={readOnly} onSelect={()=>actions.flag('locked',!locked)}>{locked?'Unlock':'Lock'}</MenuItem>
+   <MenuItem icon={hidden?<Eye/>:<EyeOff/>} disabled={readOnly} onSelect={()=>actions.flag('hidden',!hidden)}>{hidden?'Show':'Hide'}</MenuItem>
+   <MenuSeparator/>
    <MenuItem icon={<ArrowUp/>} disabled={readOnly} detail={`${mod}]`} onSelect={()=>actions.order('forward')}>Bring forward</MenuItem>
    <MenuItem icon={<ArrowDown/>} disabled={readOnly} detail={`${mod}[`} onSelect={()=>actions.order('backward')}>Send backward</MenuItem>
    <MenuItem icon={<BringToFront/>} disabled={readOnly} detail={`${mod}Shift+]`} onSelect={()=>actions.order('front')}>Bring to front</MenuItem>
