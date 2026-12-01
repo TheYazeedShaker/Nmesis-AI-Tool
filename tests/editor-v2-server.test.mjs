@@ -5,7 +5,7 @@
 // original stays byte for byte after Save and Restore; Duplicate design makes
 // "Copy of <name>" in the same folder; autosave's working draft; the version
 // history (migration 0012); and the soft lock. Synthetic data only.
-import {test,before,after} from 'node:test';
+import {test,before,after,mock} from 'node:test';
 import assert from 'node:assert/strict';
 import {register} from 'node:module';
 import {readFileSync,readdirSync} from 'node:fs';
@@ -22,7 +22,8 @@ register('../scripts/verify/hooks.mjs',{parentURL:import.meta.url,data:{stubs:{
 const FIXTURES=new URL('./fixtures/editor-v1/',import.meta.url);
 const fixtures=readdirSync(FIXTURES).filter(f=>f.endsWith('.json')).sort().map(f=>({name:f,text:readFileSync(new URL(f,FIXTURES),'utf8')}));
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
-const ORG=id(0xc),OWNER={id:id(0xc1),email:'owner@example.test'},CREATOR={id:id(0xc2),email:'creator@example.test'},VIEWER={id:id(0xc3),email:'viewer@example.test'};
+const ORG=id(0xc),OWNER={id:id(0xc1),email:'owner@example.test'},CREATOR={id:id(0xc2),email:'creator@example.test'},VIEWER={id:id(0xc3),email:'viewer@example.test'},OUTSIDER={id:id(0xd1),email:'outsider@example.test'};
+const ORG_D=id(0xd);
 const full={legacy:false,status:'active',planId:'enterprise',planName:'Enterprise',endsOn:null,features:{'studio.enabled':true,'studio.max_output':'8k','studio.key_visuals':true}};
 const ORIGIN='http://studio.test',P='page-1';
 const LOGO={kind:'image',src:'/api/brand-kit/logos/00000000-0000-4000-8000-00000000c0de',name:'Demo logo',source:'logo',naturalWidth:400,naturalHeight:100};
@@ -49,9 +50,9 @@ before(async()=>{
  globalThis.fetch=async(url,init)=>{const u=String(url instanceof Request?url.url:url);if(u.startsWith(s3.url))return realFetch(url,init);throw new Error('Network calls are not allowed in this test: '+u)};
  state.db=sqliteDatabase();
  state.directory=memoryDirectory({
-  orgs:[{id:ORG,name:'Demo Company C',kind:'client'}],
-  members:[{userId:OWNER.id,orgId:ORG,role:'owner',status:'active'},{userId:CREATOR.id,orgId:ORG,role:'creator',status:'active'},{userId:VIEWER.id,orgId:ORG,role:'viewer',status:'active'}],
-  staff:{},entitlements:{[ORG]:full},grants:{},
+  orgs:[{id:ORG,name:'Demo Company C',kind:'client'},{id:ORG_D,name:'Demo Company D',kind:'client'}],
+  members:[{userId:OWNER.id,orgId:ORG,role:'owner',status:'active'},{userId:CREATOR.id,orgId:ORG,role:'creator',status:'active'},{userId:VIEWER.id,orgId:ORG,role:'viewer',status:'active'},{userId:OUTSIDER.id,orgId:ORG_D,role:'owner',status:'active'}],
+  staff:{},entitlements:{[ORG]:full,[ORG_D]:full},grants:{},
  });
  // Migration 0012 is checked for once a minute: before it runs (no table), nothing waits on it.
  ready=(await import('@/lib/trash-ready.ts')).designsReady;
@@ -64,6 +65,7 @@ before(async()=>{
   versions:(await import('@/app/api/edits/[id]/versions/route.ts')).GET,
   restore:(await import('@/app/api/edits/[id]/restore/route.ts')).POST,
   presence:await import('@/app/api/edits/[id]/presence/route.ts'),
+  signout:(await import('@/app/auth/signout/route.ts')).POST,
  };
  store=(await import('@/lib/portable/storage.ts')).getStorage();
  const tenancy=await import('@/lib/portable/tenancy.ts');
@@ -316,9 +318,9 @@ test('the soft lock: who else has the design open, by their own name from the se
  assert.equal((await presence('DELETE',original.id)).status,200);
  as(CREATOR);
  assert.deepEqual((await presence('POST',v1.id,{editing:true})).body.others,[],'the owner left');
- // Someone not heard from for 45 s has gone.
+ // A row last written more than 30 min ago has expired.
  as(OWNER);await presence('POST',original.id,{editing:true});
- state.db.raw.prepare('UPDATE design_presence SET seen_at=? WHERE person=?').run(Date.now()-46_000,prefix);
+ state.db.raw.prepare('UPDATE design_presence SET seen_at=? WHERE person=?').run(Date.now()-30*60_000-1,prefix);
  as(CREATOR);
  assert.deepEqual((await presence('GET',v1.id)).body.others,[]);
  // The name others see: the person's own display name, never an address.
@@ -326,6 +328,80 @@ test('the soft lock: who else has the design open, by their own name from the se
  assert.equal(displayName({account:{user:{id:'x',email:'a@example.test',name:'  Demo   Person '}}}),'Demo Person');
  assert.equal(displayName({account:{user:{id:'x',email:'a@example.test',name:'a@example.test'}}}),'A teammate');
  assert.equal(displayName({account:{user:{id:'x',email:'a@example.test'}}}),'A teammate');
+});
+
+// The soft lock without a heartbeat (fix/presence-cost): the editor says it is here on opening and
+// leaves on closing; a row expires 30 min after its last write; a Save renews the saver's row.
+const MIN=60_000;
+/** The Studio's clock, faked: tick(ms) moves it on. */
+function clock(start=Date.UTC(2026,10,30,9,0,0)){mock.timers.enable({apis:['Date'],now:start});return {tick:ms=>mock.timers.tick(ms)}}
+const editedByOwner=async(pictureId)=>{as(CREATOR);return (await presence('GET',pictureId)).body.others};
+
+test('soft lock: open, then close: the other person sees nobody',async()=>{
+ as(OWNER);const original=await picture(0x16100);
+ const v1=(await save({doc:D.createDoc(original),parentId:original.id})).body.visual;
+ assert.deepEqual((await presence('POST',v1.id,{editing:false})).body.others,[]);
+ assert.equal((await presence('POST',v1.id,{editing:true})).status,200);
+ assert.deepEqual(await editedByOwner(v1.id),[{name:'A teammate',editing:true}],'while open: "Being edited by ..."');
+ as(OWNER);assert.deepEqual((await presence('DELETE',v1.id)).body,{left:true});
+ assert.deepEqual(await editedByOwner(v1.id),[],'closed: nobody');
+});
+
+test('soft lock: open and never closed: "Being edited by ..." until 30 min after the last write, then nobody',async(t)=>{
+ const c=clock();t.after(()=>mock.timers.reset());
+ as(OWNER);const original=await picture(0x16200);
+ const v1=(await save({doc:D.createDoc(original),parentId:original.id})).body.visual;
+ await presence('POST',v1.id,{editing:false});await presence('POST',v1.id,{editing:true});
+ c.tick(29*MIN);
+ assert.deepEqual(await editedByOwner(v1.id),[{name:'A teammate',editing:true}],'29 min later: still there');
+ c.tick(MIN-1);
+ assert.deepEqual(await editedByOwner(v1.id),[{name:'A teammate',editing:true}],'one ms before 30 min');
+ c.tick(1);
+ assert.deepEqual(await editedByOwner(v1.id),[],'30 min after the last write: expired');
+ assert.equal((await presence('POST',v1.id,{editing:true})).body.others.length,0,'and it does not hold the creator back');
+});
+
+test('soft lock: a successful Save renews the saver’s row, in the same request; a failed one does not',async(t)=>{
+ const c=clock();t.after(()=>mock.timers.reset());
+ as(OWNER);const original=await picture(0x16300);
+ const v1=(await save({doc:D.createDoc(original),parentId:original.id})).body.visual;
+ const opened=(await open(v1.id)).body.design;
+ await presence('POST',v1.id,{editing:false});await presence('POST',v1.id,{editing:true});
+ const seen=()=>state.db.raw.prepare('SELECT seen_at FROM design_presence WHERE person=? AND design_id=?').get(prefix,original.id)?.seen_at;
+ const at=Number(seen());
+ c.tick(20*MIN);as(OWNER);
+ assert.equal((await save({doc:'{not json',parentId:v1.id})).status,400);
+ assert.equal(Number(seen()),at,'a save that failed renews nothing');
+ const r=await save({doc:opened,parentId:v1.id});assert.equal(r.status,200,r.raw);
+ assert.equal(Number(seen()),at+20*MIN,'renewed by the save itself');
+ c.tick(25*MIN);
+ assert.deepEqual(await editedByOwner(v1.id),[{name:'A teammate',editing:true}],'45 min after opening, 25 after the save: still there');
+ c.tick(5*MIN);
+ assert.deepEqual(await editedByOwner(v1.id),[],'30 min after the save: expired');
+ // A save by someone with no row creates none: renewing is not saying "I am here".
+ as(CREATOR);const before=state.db.raw.prepare('SELECT COUNT(*) AS n FROM design_presence').get().n;
+ assert.equal((await save({doc:(await open(v1.id)).body.design,parentId:v1.id})).status,200);
+ assert.equal(state.db.raw.prepare('SELECT COUNT(*) AS n FROM design_presence').get().n,before);
+});
+
+test('soft lock: signing out clears this person’s rows, and only theirs',async()=>{
+ as(OWNER);const original=await picture(0x16400),other=await picture(0x16401);
+ await presence('POST',original.id,{editing:true});await presence('POST',other.id,{editing:true});
+ as(CREATOR);await presence('POST',original.id,{editing:false});
+ as(OWNER);
+ const r=await routes.signout(new Request(ORIGIN+'/auth/signout',{method:'POST',headers:{origin:ORIGIN}}));
+ assert.equal(r.status,303,'off to the sign-in page');
+ const rows=state.db.raw.prepare('SELECT person FROM design_presence WHERE design_id IN (?,?)').all(original.id,other.id).map(x=>x.person);
+ assert.deepEqual(rows,[theirs],'the owner’s two rows went; the creator’s stayed');
+});
+
+test('soft lock: access rules unchanged: someone who may not see the picture gets 404, and writes nothing',async()=>{
+ as(OWNER);const original=await picture(0x16500);
+ await presence('POST',original.id,{editing:true});
+ as(OUTSIDER);
+ for(const [method,body] of [['GET'],['POST',{editing:true}],['DELETE']])assert.equal((await presence(method,original.id,body)).status,404,method);
+ as(null);assert.equal((await presence('POST',original.id,{editing:true})).status,401,'signed out');
+ assert.deepEqual(await editedByOwner(original.id),[{name:'A teammate',editing:true}],'the owner’s row is untouched');
 });
 
 test('every new address is in the route table: reads like the picture, writes for those who make work',async()=>{

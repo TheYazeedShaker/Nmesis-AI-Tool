@@ -13,7 +13,7 @@ follows the plans data.
 
 | # | Rule | Measured by `check:ui` |
 |---|---|---|
-| 1 | **The canvas is central.** Panels are fixed and never float over it. | `editorPanelOverCanvas` |
+| 1 | **The canvas is central.** Panels are fixed and never float over it. | `editorPanelOverCanvas`, `editorToastOverPanels` |
 | 2 | **Selection settings live in one place:** the right panel, 340 px, fixed width. | `editorPanelWidth` |
 | 3 | **Fixed section order:** Position & size → Appearance → Text → Effects → Arrange. W/H and X/Y stay together. | `editorSectionOrder` |
 | 4 | **Spacing uses tokens only:** 4 (label to control), 8 (within a section), 16 (panel padding), 24 (between sections). The container sets the spacing, never margins on single elements. | `editorSpacing` |
@@ -31,6 +31,19 @@ follows the plans data.
 1. The canvas column and the panels are grid tracks of `.canvas-body`. Nothing
    positioned (`fixed`, `absolute`, `sticky`) from a panel may cover the
    canvas box. Menus and dialogs opened by a person are not panels.
+   Toasts follow the design system's one rule (`components/ds/toast.tsx`): a
+   toast never covers a panel, a primary action (Generate, Save, Download) or
+   the page strip. Each layout declares its safe corner once with a
+   `ToastSlot`. The editor's is its canvas column between the notices and the
+   page strip, bottom right. The tools' (Key visual, Line-up, Film, Swap,
+   Story, all drawn by `EditorScreen`) is their stage above the versions
+   strip, top right. At most four toasts, six seconds each, over the light
+   table or the picture's corner while they show. The stack never leaves the
+   part of its slot that is on screen. Older toasts fold away and the newest's
+   words scroll rather than spill past it, and it stops short of a primary
+   button or a download link in its way. The exception: on a phone, a panel
+   opened from the menu is a sheet over the whole screen, so toasts lie over
+   it at the screen's bottom, as over a dialog.
 2. `.canvas-inspector` is `--ds-editor-panel` wide (340 px) at every desktop
    width, whatever is selected. Below 768 px the editor is not offered.
 3. Sections are `<section data-editor-section="…">` in that order; a section
@@ -84,10 +97,10 @@ choices, colour swatches, "More", buttons in words, the tabs);
 | Selected | Sections, in order |
 |---|---|
 | Nothing | Page (its size; background: your picture or a colour, the colour solid or a linear or radial gradient), Brand (its colours and fonts) |
-| A picture | Position & size (W/H, X/Y, rotation; More: align to the page) → Appearance (opacity, corner radius, flip left to right, flip upside down) → Arrange |
+| A picture | Position & size (W/H, X/Y, rotation; More: align to the page) → Appearance (opacity, corner radius, flip left to right, flip upside down) → Arrange → Credit (a photo from the Photos panel only: "Photo by <name> on <library>", both linked; information, not a setting, so it comes after the settings) |
 | A text | Position & size → Appearance (opacity) → Text (words, Type on the canvas, font (the font list), size, weight (only the weights the font has; a slider on a variable font's axis; none for a font of one weight), italic (only where the font has one), alignment, colour (with the contrast hint); More: line and letter spacing) → Effects (one at a time: None, Shadow, Outline, Lift, Neon, Background, Curve, as tiles; the chosen one's 2–5 controls) → Arrange |
 | A shape | Position & size → Appearance (fill: solid, linear or radial; outline and its width, opacity) → Arrange |
-| An icon | Position & size → Appearance (colour, line weight, opacity) → Arrange |
+| An icon | Position & size → Appearance (colour, line weight (not for a solid icon), opacity) → Arrange |
 | A line or a frame | Position & size → Appearance (colour, line weight; a line: dashed, arrowheads; a frame: corner radius; opacity) → Arrange |
 | A group, or several | Position & size (their box; X/Y move them together; align to each other, or a group to the page; distribute across or down) → Appearance (opacity for all) → Arrange (with Group or Ungroup) |
 
@@ -134,7 +147,7 @@ with each open.
 
 The Layers list is the right panel's second tab (Design, Layers), not a left
 panel. The left panels are for adding things (Brand, Elements, Text,
-Uploads); the layers are the selection's other view, so they share the
+Photos, Icons, Uploads); the layers are the selection's other view, so they share the
 selection's one home (rule 2), and the canvas keeps its width at 1024 px
 (rule 1: a fourth panel beside it would squeeze it). The tab stays as it is
 when something is selected, so picking in the list never jumps away.
@@ -159,8 +172,14 @@ Cmd while dragging moves freely. A group, or several layers, snap as one box.
 
 `check:ui` measures the rules it can on every editor page and in each kind of
 selection (nothing, a text, a picture, a shape, an icon, a line, a frame,
-several, and the Layers tab) at 1440 × 900, 1191 × 786 and 1024 × 768. The
-counts gate: each is held at zero, so any break fails the pull request.
+several, and the Layers tab) at 1440 × 900, 1191 × 786 and 1024 × 768, and
+with four toasts shown (with and without the left panel open) at 1440 × 900,
+1280 × 800 and 1024 × 768. `editorToastOverPanels` is measured on every page
+check, and with four toasts shown on every tool page at those sizes and on a
+phone (390 × 844), each counted under its own screen. Film, Swap and Story are
+Coming soon, so their pages send a person Home and are measured as Home until
+they open. The counts gate: each is held at zero, so any break fails the pull
+request.
 
 ## Spacing tokens
 
