@@ -1,10 +1,9 @@
 'use client';
 import * as React from 'react';
 import Link from 'next/link';
-import {AlertTriangle,Check,Coins,ExternalLink,LockKeyhole,X} from 'lucide-react';
+import {AlertTriangle,Coins,LockKeyhole,X} from 'lucide-react';
 import {Button,IconButton} from '@/components/ds/button';
 import {Banner} from '@/components/ds/shell';
-import {Dialog} from '@/components/ds/dialog';
 import {Checkbox,Field,Input,Radio,RadioGroup} from '@/components/ds/field';
 import {DropZone} from '@/components/ds/drop-zone';
 import {useCredits} from '@/components/credits';
@@ -60,19 +59,17 @@ export function SwapAdSection({name,seconds,onFile,busy,disabled}:{name?:string;
  </SettingsSection>;
 }
 
-export function SwapCarViews({views,onRemove,onFile,disabled,configuratorUrl}:{views:CarView[];onRemove:(id:string)=>void;onFile:(file:File)=>unknown;disabled?:boolean;configuratorUrl:string}){
+export function SwapCarViews({views,onRemove,disabled}:{views:CarView[];onRemove:(id:string)=>void;disabled?:boolean}){
  return <SettingsSection title="Car views" id="swap-views-title">
   <div className="editor-row editor-swap-views-head"><span className="ds-label">{views.length} / 8 car views</span></div>
-  <DropZone name="car picture" label="Drop, paste or upload a picture of the car" hint={views.length>=8?'You have eight car views. Remove one to add another.':'PNG, JPEG or WebP · up to 40 MB. You crop it next.'} onFile={onFile} disabled={disabled||views.length>=8}/>
   {views.length?<ol className="editor-swap-refs" aria-label="Car views">{views.map((v,i)=><li key={v.id} className="editor-swap-ref">
     {/* eslint-disable-next-line @next/next/no-img-element -- private media on signed URLs */}
     <img crossOrigin="anonymous" src={'/api/assets/'+v.id} alt={'Car reference '+(i+1)}/>
     <span className="ds-truncate" title={v.label}>{i+1}. {v.label}</span>
     <IconButton label={'Remove car reference '+(i+1)} size="sm" kind="secondary" disabled={disabled} onClick={()=>onRemove(v.id)}><X aria-hidden="true"/></IconButton>
    </li>)}</ol>
-   :<p className="ds-help">Capture a clean front three-quarter view first. Add side and rear angles if the ad shows them. Two to four angles work best.</p>}
+   :<p className="ds-help">Use a clean front three-quarter view from the configurator first. Add side and rear angles if the ad shows them. Two to four angles work best.</p>}
   <p className="ds-help">The car views define the exact model, colour and trim. The swap follows the reference ad’s movement and setting.</p>
-  <a className="ds-link editor-swap-open" href={configuratorUrl} target="_blank" rel="noreferrer">Open the configurator in a tab <ExternalLink aria-hidden="true"/></a>
  </SettingsSection>;
 }
 
@@ -126,36 +123,4 @@ export function SwapCostSection({quote,label,showNames,creditsLeft,approved,onAp
    {overBudget&&<p className="ds-error"><AlertTriangle aria-hidden="true"/>Not enough credits left this month for this swap. Ask Nmesis to add a pack.</p>}
   </>
  </SettingsSection>;
-}
-
-type Box={x:number;y:number;w:number;h:number};
-const point=(e:React.PointerEvent<HTMLDivElement>)=>{const r=e.currentTarget.getBoundingClientRect();return {x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))}};
-
-/** Frame the car: drag to crop out configurator controls, or use the whole picture. */
-export function SwapCropDialog({src,onClose,onAdd}:{src:string;onClose:()=>void;onAdd:(file:File,original:Blob)=>void}){
- const [box,setBox]=React.useState<Box|null>(null),[problem,onError]=React.useState('');
- const image=React.useRef<HTMLImageElement>(null),drag=React.useRef<{x:number;y:number}|null>(null);
- async function save(){
-  const img=image.current;if(!img||!img.naturalWidth)return;
-  onError('');const b=box||{x:0,y:0,w:1,h:1};
-  if(b.w<.1||b.h<.1){onError('Choose a larger area around the car.');return}
-  const c=document.createElement('canvas'),w=img.naturalWidth*b.w,h=img.naturalHeight*b.h;
-  c.width=Math.round(w);c.height=Math.round(h);
-  const g=c.getContext('2d');if(!g){onError('The cropped image could not be saved.');return}
-  g.drawImage(img,img.naturalWidth*b.x,img.naturalHeight*b.y,w,h,0,0,c.width,c.height);
-  const blob=await new Promise<Blob|null>(resolve=>c.toBlob(resolve,'image/jpeg',0.91));
-  if(!blob){onError('The cropped image could not be saved.');return}
-  let original:Blob;
-  try{original=await (await fetch(src)).blob()}catch{original=blob}
-  onAdd(new File([blob],'car-view.jpg',{type:'image/jpeg'}),original);
- }
- return <Dialog open wide onClose={onClose} title="Frame the car" footer={<><Button onClick={()=>setBox(null)}>Use full image</Button><Button kind="primary" icon={<Check aria-hidden="true"/>} onClick={()=>void save()}>Add car view</Button></>}>
-  <p className="ds-help">Drag to crop out configurator controls. Keep the full car visible.</p>
-  {problem&&<p className="ds-error" role="alert"><AlertTriangle aria-hidden="true"/>{problem}</p>}
-  <div className="editor-swap-crop" onPointerDown={e=>{drag.current=point(e);e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{if(!drag.current)return;const p=point(e),s=drag.current;setBox({x:Math.min(p.x,s.x),y:Math.min(p.y,s.y),w:Math.abs(p.x-s.x),h:Math.abs(p.y-s.y)})}} onPointerUp={()=>{drag.current=null}}>
-   {/* eslint-disable-next-line @next/next/no-img-element -- a local capture, not a page image */}
-   <img crossOrigin="anonymous" ref={image} src={src} alt="Capture to crop" draggable={false}/>
-   {box&&<div className="editor-swap-crop-box" style={{left:box.x*100+'%',top:box.y*100+'%',width:box.w*100+'%',height:box.h*100+'%'}}/>}
-  </div>
- </Dialog>;
 }

@@ -351,3 +351,70 @@ test('V8: the library\'s car filter lists the company\'s cars (the chosen brand\
  // A car with no work filters to nothing (the empty state says so), not to an error.
  as(A1);await expect('GET','/api/library?car='+encodeURIComponent('Demo alpha Model two'),'app/api/library/route.ts',{},r=>{assert.equal(r.status,200);assert.equal(r.body.total,0);assert.deepEqual(r.body.items,[])},'200, nothing for that car');
 });
+
+// ── Real frames: "Use this view" (app/api/frames/current, lib/studio-frame.ts) ─────────────
+// The configurator's exact frame, asked server to server with STUDIO_FRAME_SECRET, kept like an upload.
+test('V9: Use this view keeps the configurator\'s exact frame for one\'s own car only; the secret never reaches an answer or a log',async()=>{
+ const file='app/api/frames/current/route.ts';routes[file]??=await import('@/'+file);
+ const sharp=(await import('sharp')).default;
+ const SECRET='frame-secret-'+'s'.repeat(32),CFG='https://configurator.test';
+ const avif=await sharp({create:{width:1920,height:1080,channels:3,background:'#335577'}}).avif({quality:60}).toBuffer();
+ const png=await sharp({create:{width:3840,height:2160,channels:3,background:'#775533'}}).png().toBuffer();
+ const state=(over={})=>({brand:'alpha',model:'one',trim:'base',colour:'Demo_Grey',lighting:'Outdoor',view:'exterior',frameIndex:12,frameCount:81,...over});
+ const prev={secret:process.env.STUDIO_FRAME_SECRET,origin:process.env.CONFIGURATOR_API_ORIGIN};
+ const lines=[],keep={warn:console.warn,error:console.error,log:console.log,info:console.info};
+ for(const k of Object.keys(keep))console[k]=(...a)=>lines.push(a.map(x=>typeof x==='string'?x:JSON.stringify(x)).join(' '));
+ const asked=[];let answer=avif,type='image/avif',source='web';
+ providerCalls.length=0;
+ providerAnswer=async(u,init)=>{asked.push({u,auth:new Headers(init?.headers).get('authorization'),body:JSON.parse(init.body)});
+  const m=await sharp(answer).metadata();
+  return new Response(answer,{headers:{'content-type':type,'x-frame-source':source,'x-frame-size':m.width+'x'+m.height}})};
+ const post=body=>({body});
+ try{
+  process.env.CONFIGURATOR_API_ORIGIN=CFG;delete process.env.STUDIO_FRAME_SECRET;
+  as(A1);
+  // Not connected: no secret on this Studio. Said plainly; the configurator is not asked.
+  await expect('POST','/api/frames/current',file,post({state:state()}),r=>{assert.equal(r.status,503);assert.equal(r.body.error,'This configurator isn’t connected to the Studio yet.')},'503, not connected');
+  assert.equal(asked.length,0);
+  process.env.STUDIO_FRAME_SECRET=SECRET;
+  // Another company's car, and a car the company doesn't have: 404 before anything is asked.
+  await expect('POST','/api/frames/current',file,post({state:state({brand:'beta'})}),r=>{assert.equal(r.status,404);assert.equal(r.body.error,'That car isn’t here.')},'404, another company\'s car');
+  await expect('POST','/api/frames/current',file,post({state:state({model:'nine'})}),r=>{assert.equal(r.status,404)},'404, not a car of the company');
+  await expect('POST','/api/frames/current',file,post({state:state({brand:'../x'})}),r=>{assert.equal(r.status,400)},'400, not a car id');
+  await expect('POST','/api/frames/current',file,post({}),r=>{assert.equal(r.status,400)},'400, no state');
+  assert.equal(asked.length,0,'nothing asked for a refused car');
+  // The interior: not guessed; said plainly while the switch is off.
+  await expect('POST','/api/frames/current',file,post({state:state({view:'interior',yaw:10,pitch:0,hfov:90})}),r=>{assert.equal(r.status,422);assert.match(r.body.error,/interior view can’t be taken/)},'422, interior not yet');
+  assert.equal(asked.length,0);
+  // A web frame (AVIF): kept as a lossless PNG at exactly its own size, in the person's own storage.
+  const web=await expect('POST','/api/frames/current',file,post({state:{...state(),extra:'dropped'}}),r=>{assert.equal(r.status,200,r.text);assert.equal(r.body.width,1920);assert.equal(r.body.height,1080);assert.equal(r.body.url,'/api/assets/'+r.body.id);assert.equal(r.body.view,'Exterior · frame 12 of 81');assert.equal(r.body.source,'web')},'200, web frame kept');
+  assert.equal(asked[0].u,CFG+'/api/studio/frame');assert.equal(asked[0].auth,'Bearer '+SECRET,'the secret goes only in the server-to-server header');
+  assert.deepEqual(Object.keys(asked[0].body.state).sort(),['brand','colour','frameCount','frameIndex','lighting','model','trim','view'],'only the endpoint\'s fields leave the Studio');
+  const pA1=prefix(ORG_A,A1);
+  for(const key of [pA1+'images/'+web.body.id,pA1+'originals/'+web.body.id]){
+   const got=await store.get(key);assert.ok(got,key);const bytes=Buffer.from(await got.arrayBuffer());
+   const m=await sharp(bytes).metadata();assert.deepEqual([m.width,m.height],[1920,1080],'the stored file is the frame\'s own size: '+key);
+  }
+  // A master frame (PNG): the original kept byte for byte, the working copy at the same size.
+  answer=png;type='image/png';source='master';
+  const master=await expect('POST','/api/frames/current',file,post({state:state()}),r=>{assert.equal(r.status,200,r.text);assert.equal(r.body.width,3840);assert.equal(r.body.height,2160);assert.equal(r.body.source,'master')},'200, master frame kept');
+  assert.ok(Buffer.from(await (await store.get(pA1+'originals/'+master.body.id)).arrayBuffer()).equals(png),'the master is kept untouched');
+  // The configurator refusing: plain words, never its own sentence, never the secret.
+  providerAnswer=async()=>new Response(JSON.stringify({error:'There is no alpha/one on this server. '+SECRET}),{status:404,headers:{'content-type':'application/json'}});
+  await expect('POST','/api/frames/current',file,post({state:state()}),r=>{assert.equal(r.status,422);assert.match(r.body.error,/no frame for this view/)},'422, no such frame');
+  providerAnswer=async()=>new Response('{}',{status:401});
+  await expect('POST','/api/frames/current',file,post({state:state()}),r=>{assert.equal(r.status,503);assert.equal(r.body.error,'This configurator isn’t connected to the Studio yet.')},'503, wrong secret');
+  providerAnswer=async()=>{throw new TypeError('fetch failed '+SECRET)};
+  await expect('POST','/api/frames/current',file,post({state:state()}),r=>{assert.equal(r.status,504)},'504, not reached');
+  // A viewer can't keep anything (staff without the code: S2.1 walks every route).
+  as(A3);await expect('POST','/api/frames/current',file,post({state:state()}),r=>{assert.equal(r.status,403)},'403, viewer');
+  for(const row of table.filter(r=>r.path==='/api/frames/current'))assert.ok(!JSON.stringify(row).includes(SECRET));
+ }finally{
+  for(const [k,f] of Object.entries(keep))console[k]=f;
+  providerAnswer=null;providerCalls.length=0;
+  if(prev.secret===undefined)delete process.env.STUDIO_FRAME_SECRET;else process.env.STUDIO_FRAME_SECRET=prev.secret;
+  if(prev.origin===undefined)delete process.env.CONFIGURATOR_API_ORIGIN;else process.env.CONFIGURATOR_API_ORIGIN=prev.origin;
+ }
+ assert.ok(lines.length>0,'the refusals were logged');
+ for(const line of lines)assert.ok(!line.includes(SECRET)&&!line.includes(SECRET.slice(0,20)),'the secret is never logged: '+line);
+});

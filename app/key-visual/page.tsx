@@ -2,7 +2,7 @@
 import {LiveFrame} from '@/components/editor/live-frame';
 import {useState,useRef,useEffect,useCallback,useId} from 'react';
 import {useRouter} from 'next/navigation';
-import {Camera,Crop,Download,ExternalLink,Film,FileJson,FolderSync,ImagePlus,KeyRound,Monitor,MoreHorizontal,RefreshCw,RotateCw,Scissors,Sparkles,Trash2,Upload,Wand2,X,ZoomIn,Columns2,Info,LogIn,ChartNoAxesColumn,Share2} from 'lucide-react';
+import {Camera,Download,Film,FileJson,FolderSync,ImagePlus,KeyRound,MoreHorizontal,RefreshCw,RotateCw,Scissors,Sparkles,Trash2,Wand2,X,ZoomIn,Columns2,Info,LogIn,ChartNoAxesColumn,Share2} from 'lucide-react';
 import {useBackoffPoll} from '@/lib/use-backoff-poll';
 import {studioFetch} from '@/lib/studio-fetch';
 import {importPinterestReference} from '@/lib/pinterest-client';
@@ -22,7 +22,6 @@ import {submitSmartImage} from '@/lib/smart-reference-client';
 import {SmartControls,SmartPlanView,SmartReviewView} from '@/components/smart-reference';
 import type {SmartPriority,SmartPlan} from '@/lib/smart-reference';
 import {InspirationMatch} from '@/components/inspiration-match';
-import {DropZone} from '@/components/ds/drop-zone';
 import {ReferenceList} from '@/components/editor/reference-list';
 import {addReference,clearPicked,referenceLimit,removeReference,updateReference,useReferenceTray,type TrayItem} from '@/lib/reference-tray';
 import {openPanel} from '@/components/shell/shell-state';
@@ -36,10 +35,9 @@ import {costLabel,refreshCredits,useCredits} from '@/components/credits';
 import {googleImageCost,openaiImageCost} from '@/lib/credits/words';
 import {credits as creditWords,OWN_KEY} from '@/lib/ds/words';
 import {useConfiguratorPresets,isDemoConfigurator,mergePresets} from '@/lib/configurator-presets';
-import {snapshotStream,highResolutionDisplayOptions,captureSharedTab,CaptureError,logCaptureFailure} from '@/lib/live-capture';
-import {imageFromUrl,type CaptureResult} from '@/lib/capture';
+import {NOT_CONNECTED} from '@/lib/frame-words';
 import {VIEWS,localDirections,safePinterest,type View,type Direction,type Visual,type Asset,type ReferenceMode} from '@/lib/studio';
-import {readReference,uploadReference} from '@/lib/reference-upload';
+import {uploadReference} from '@/lib/reference-upload';
 import {Button,IconButton,buttonClass} from '@/components/ds/button';
 import {Banner} from '@/components/ds/shell';
 import {State} from '@/components/ds/feedback';
@@ -55,7 +53,7 @@ import {CarSettings,ChoiceChips,ConfiguratorStage,CostBadge,PromptSettings,Quali
 import {iframeConfigurator} from '@/components/editor/iframe-configurator';
 import type {ConfiguratorAdapter} from '@/components/editor/configurator';
 import {useProject} from '@/components/editor/use-project';
-import {QUALITY_SIZE,VisualsEngine,VisualsQuality,blobToDataUrl,imageCostKey,priceOf,qualityOfSize,supportsHigh,upscalePrices} from '@/components/editor/visuals-engine';
+import {QUALITY_SIZE,VisualsEngine,VisualsQuality,imageCostKey,priceOf,qualityOfSize,supportsHigh,upscalePrices} from '@/components/editor/visuals-engine';
 import './editor-visuals.css';
 
 // Key visual in the one editor (Phase 3 group 2): the car (the live
@@ -66,25 +64,21 @@ import './editor-visuals.css';
 
 const DEFAULT_BRIEF='Create a premium automotive key visual using the Pinterest image for art direction, environment, lighting and atmosphere. Preserve the exact vehicle, angle, paint and trim from the configurator. Integrate the car naturally with matching perspective, grounded contact shadows and believable reflections. Remove all configurator controls and interface elements.';
 type Status=ConnectionStatus;
-type Rect={x:number;y:number;w:number;h:number};
 type Stage='car'|'result';
 type ModelContext={registerTool?:(tool:unknown,options:{signal:AbortSignal})=>unknown};
 async function responseJson(r:Response):Promise<any>{const d:any=await r.json().catch(()=>({error:'The connection was interrupted. Your draft is preserved.'}));if(!r.ok)throw new Error(d.error||'Request failed.');return d}
-const readImage=readReference;
-// How the capture panel starts for a car: its explicit template setting (studio.car_settings).
-const startView=(c:Configurator):View=>c.template==='choose-view'?VIEWS[0]:{id:'empty',src:'',title:'Capture your chosen view',finish:'Choose color and trim in the configurator'};
+// How the car view starts for a car: its explicit template setting (studio.car_settings).
+const startView=(c:Configurator):View=>c.template==='choose-view'?VIEWS[0]:{id:'empty',src:'',title:'Your chosen view',finish:'Colour and trim from the configurator'};
 function downloadJson(data:unknown,name:string){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 const when=(iso:string)=>{const d=new Date(iso);if(Number.isNaN(d.getTime()))return '';return d.toDateString()===new Date().toDateString()?d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})};
 const higgsDraft=(r:Visual)=>['draft','quoted'].includes(r.jobStatus||''),higgsUnknown=(r:Visual)=>['unknown','submitting'].includes(r.jobStatus||''),higgsRunning=(r:Visual)=>['queued','in_progress','archiving'].includes(r.jobStatus||'');
 
-// "Use this view" on a configurator without the capture connector (most of them): the two ways that work.
-const NO_DIRECT_PICTURE='This configurator can’t send its picture directly. Capture this tab, or paste the image’s address below.';
 export default function Studio(){
  const router=useRouter();const toaster=useToast();const say=useCallback((message:string,kind:ToastKind='info')=>toaster.toast({message,kind}),[toaster]);
  const project=useProject();const sourceName=`kv-source-${useId().replace(/[^a-zA-Z0-9]/g,'')}`;
  const account=useAccount();const showProvider=providerNames(account);const w=(text:string)=>showProvider?text:plainProviderText(text);const can=(key:Parameters<typeof hasFeature>[1])=>hasFeature(account,key);
  const [configurators,setConfigurators]=useState<Configurator[]>(CONFIGURATORS);const [configurator,setConfigurator]=useState<Configurator>(CONFIGURATORS[0]);// Home sends ?car=<name> ("Start from your cars") and ?brief=<words> ("What do you want to make?").
- useConfiguratorPresets(list=>{const asked=new URLSearchParams(location.search),wanted=asked.get('car'),first=(wanted&&list.find(c=>c.name===wanted))||list[0],words=asked.get('brief');if(words)setBrief(words.slice(0,600));setConfigurators(mergePresets(list));setConfigurator(c=>isDemoConfigurator(c)||wanted?first:c);setView(v=>v.id===VIEWS[0].id||wanted?startView(first):v)});const [visualCount,setVisualCount]=useState(1);const [captureNotice,setCaptureNotice]=useState('');const [imageUrl,setImageUrl]=useState('');const [importingImage,setImportingImage]=useState(false);const [cropRatio,setCropRatio]=useState(16/9);
+ useConfiguratorPresets(list=>{const asked=new URLSearchParams(location.search),wanted=asked.get('car'),first=(wanted&&list.find(c=>c.name===wanted))||list[0],words=asked.get('brief');if(words)setBrief(words.slice(0,600));setConfigurators(mergePresets(list));setConfigurator(c=>isDemoConfigurator(c)||wanted?first:c);setView(v=>v.id===VIEWS[0].id||wanted?startView(first):v)});const [visualCount,setVisualCount]=useState(1);
  const tray=useReferenceTray();const [smartPick,setSmartPick]=useState(true);const [pickCount,setPickCount]=useState(1);const [smartState,setSmartState]=useState<{kind:'ready'|'picking'|'none'|'unavailable'}>({kind:'ready'});const pickTried=useRef(new Set<string>());
  const savedViews=useRef<Record<string,View[]>>({});const [view,setView]=useState<View>(VIEWS[0]);const [mode,setMode]=useState('live');const [brief,setBrief]=useState(DEFAULT_BRIEF);const [referenceMode,setReferenceMode]=useState<ReferenceMode>('creative');const [smartPriority,setSmartPriority]=useState<SmartPriority|null>(null);const [smartPlan,setSmartPlan]=useState<SmartPlan|null>(null);const [smartStatus,setSmartStatus]=useState('');
  const [connectionOpen,setConnectionOpen]=useState(false);const [status,setStatus]=useState<Status|null>(null);const [error,setError]=useState('');const [mood,setMood]=useState<{src:string;name:string}|null>(null);const [pin,setPin]=useState('');
@@ -95,22 +89,21 @@ export default function Studio(){
  const [directions,setDirections]=useState<Direction[]>(localDirections(DEFAULT_BRIEF,VIEWS[0].title));const [direction,setDirection]=useState(0);
  const [googleConnection,setGoogleConnection]=useState<GoogleConnectionStatus|null>(null),[googleOpen,setGoogleOpen]=useState(false);const googleReady=!!(googleConnection?.connected||googleConnection?.available);
  const [provider,setProvider]=useState<ImageProvider>('openai');const [imageModel,setImageModel]=useState<string>(OPENAI_IMAGE_MODEL);const [higgsConnection,setHiggsConnection]=useState<HiggsBudget|null>(null);const higgsConnected=!!(higgsConnection?.connected||higgsConnection?.available);const creditInfo=useCredits();const [cleaningEmpty,setCleaningEmpty]=useState(false);const [size,setSize]=useState('2048x1152');const [results,setResults]=useState<Visual[]>([]);const [busy,setBusy]=useState(false);const [completed,setCompleted]=useState(0);const [jobCount,setJobCount]=useState(3);const [historyError,setHistoryError]=useState('');const [historyLoading,setHistoryLoading]=useState(false);
- const [captureOpen,setCaptureOpen]=useState(false);const [captureFailed,setCaptureFailed]=useState(false);const imageUrlRef=useRef<HTMLInputElement>(null);const [capturing,setCapturing]=useState(false);const [cropSrc,setCropSrc]=useState('');const [crop,setCrop]=useState<Rect>({x:0,y:0,w:1,h:1});const [captureTitle,setCaptureTitle]=useState('Custom view');const [captureFinish,setCaptureFinish]=useState('Selected configurator finish');
+ const [capturing,setCapturing]=useState(false);
  const [trashOpen,setTrashOpen]=useState(false),[deletedVisuals,setDeletedVisuals]=useState<Visual[]>([]),[trashLoading,setTrashLoading]=useState(false),[trashError,setTrashError]=useState(''),[managingVisual,setManagingVisual]=useState('');
  // The editor: what the canvas shows, the version in it, and the result's own dialogs.
  const [stage,setStage]=useState<Stage>('car');const [currentId,setCurrentId]=useState<string|null>(null);const [refineOpen,setRefineOpen]=useState(false);const [compareOpen,setCompareOpen]=useState<false|'references'|'original'>(false);
  const [creatingFilm,setCreatingFilm]=useState(false);const [shareOpen,setShareOpen]=useState(false);const [refinement,setRefinement]=useState('');const [refinementImages,setRefinementImages]=useState<RefinementReference[]>([]);const [readingReferences,setReadingReferences]=useState(false);const refinementOwner=useRef('');const imagePollIndex=useRef(0);const [upscaleOpen,setUpscaleOpen]=useState(false);const [areaOpen,setAreaOpen]=useState(false);const [areaBusy,setAreaBusy]=useState(false);
- const iframeRef=useRef<HTMLIFrameElement>(null);const uploadRef=useRef<HTMLInputElement>(null);const cropImage=useRef<HTMLImageElement>(null);const dragStart=useRef<{x:number;y:number}|null>(null);const assets=useRef(new Map<string,Asset>());const originals=useRef(new Map<string,string>());const pendingAssets=useRef(new Map<string,Promise<Asset>>());const working=useRef(false);
+ const iframeRef=useRef<HTMLIFrameElement>(null);const assets=useRef(new Map<string,Asset>());const originals=useRef(new Map<string,string>());const pendingAssets=useRef(new Map<string,Promise<Asset>>());const working=useRef(false);
  useEffect(()=>{setSmartPlan(null)},[view.src,mood?.src,brief,provider,imageModel,size,smartPriority]);
  const current=useRef({view,brief,results,configurator,visualCount});current.current={view,brief,results,configurator,visualCount};
  const captureVersion=useRef(0);
  // The configurator is reached only through the adapter (components/editor/configurator.ts).
  const adapter=useRef<ConfiguratorAdapter|null>(null);
  useEffect(()=>{const a=iframeConfigurator(()=>iframeRef.current,()=>current.current.configurator.url);adapter.current=a;return()=>{a.dispose();if(adapter.current===a)adapter.current=null}},[]);
- const [importingPin,setImportingPin]=useState(false);const [pinError,setPinError]=useState('');const [preparing,setPreparing]=useState(false);const [sharing,setSharing]=useState(false);const [askingToShare,setAskingToShare]=useState(false);
- const pinVersion=useRef(0);const pinRequest=useRef<{url:string;promise:Promise<{src:string;name:string}>}|null>(null);const pinAbort=useRef<AbortController|null>(null);const streamRef=useRef<MediaStream|null>(null);const handleRef=useRef('');const preparingRef=useRef(false);
- function stopSharing(){streamRef.current?.getTracks().forEach(t=>t.stop());streamRef.current=null;setSharing(false)}
- useEffect(()=>{handleRef.current=crypto.randomUUID();const media=navigator.mediaDevices as MediaDevices&{setCaptureHandleConfig?:(v:unknown)=>void};try{media?.setCaptureHandleConfig?.({handle:handleRef.current,exposeOrigin:true,permittedOrigins:[location.origin]})}catch{/* Optional: without a capture handle the shared tab is still cropped by position. */}const stop=()=>streamRef.current?.getTracks().forEach(t=>t.stop());window.addEventListener('pagehide',stop);return()=>{stop();pinAbort.current?.abort();window.removeEventListener('pagehide',stop)}},[]);
+ const [importingPin,setImportingPin]=useState(false);const [pinError,setPinError]=useState('');const [preparing,setPreparing]=useState(false);
+ const pinVersion=useRef(0);const pinRequest=useRef<{url:string;promise:Promise<{src:string;name:string}>}|null>(null);const pinAbort=useRef<AbortController|null>(null);const preparingRef=useRef(false);
+ useEffect(()=>()=>{pinAbort.current?.abort()},[]);
  function updatePin(value:string){moodAbort.current?.abort();moodFile.current=null;setMoodUpload('');setMoodUploadError('');pinVersion.current++;pinAbort.current?.abort();pinRequest.current=null;setPin(value);setMood(null);setPinError('');setImportingPin(false)}
  function importPin(value:string){
   const url=value.trim();if(pinRequest.current?.url===url)return pinRequest.current.promise;
@@ -120,44 +113,23 @@ export default function Studio(){
  // The import's own failure shows as pinError; this early start only saves time.
  useEffect(()=>{if(!pin.trim()||!status?.storage)return;const timer=setTimeout(()=>{void importPin(pin).catch(()=>undefined)},650);return()=>clearTimeout(timer)},[pin,status?.storage]);
  async function autoGenerate(){
-  if(preparingRef.current||working.current||moodUpload||moodUploadError||cropSrc)return;
+  if(preparingRef.current||working.current||moodUpload||moodUploadError)return;
   if(provider==='openai'&&!status?.generation){setConnectionOpen(true);return}if(provider==='google'&&!googleReady){if(googleConnection?.ownKeys)setGoogleOpen(true);else setError(w('Nano Banana isn’t available in your Studio right now. Ask Nmesis.'));return}if(provider==='higgsfield'&&!higgsConnected){setError(w('Connect Higgsfield in Film studio first.'));return}if(!pin.trim()&&!mood&&!tray.length){setError('Add a reference first: a photo that shows the look you want.');return}
   preparingRef.current=true;setPreparing(true);setError('');const version=captureVersion.current;
   try{
    let chosen=view;
-   if(mode==='live'){
-    // The configurator's own picture first, through the adapter (it answers within half a second when the configurator has no capture connection), then this tab, shared once.
-    const shot=await adapter.current?.capture().catch(()=>null);
-    let source:CaptureResult;
-    if(shot)source={image:await blobToDataUrl(shot.blob),angle:shot.state.view,finish:shot.state.colour};
-    else{
-     if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('This browser can’t take the picture by itself. Choose Captured view and add a picture of the car.');
-     let stream=streamRef.current;
-     if(!stream||stream.getVideoTracks()[0]?.readyState!=='live'){
-      // The browser is about to ask to share this tab: say why, only now.
-      setAskingToShare(true);
-      try{stream=await navigator.mediaDevices.getDisplayMedia(highResolutionDisplayOptions())}finally{setAskingToShare(false)}
-      streamRef.current=stream;setSharing(true);
-      stream.getVideoTracks()[0].addEventListener('ended',()=>{if(streamRef.current===stream){streamRef.current=null;setSharing(false)}},{once:true});
-     }
-     source={image:await snapshotStream(stream,iframeRef.current,handleRef.current)};
-     if(stream.getVideoTracks()[0]?.readyState!=='live'){streamRef.current=null;setSharing(false)}
-    }
-    if(version!==captureVersion.current)throw new Error('The vehicle changed. Choose its angle and generate again.');
-    chosen={id:crypto.randomUUID(),src:source.image,title:source.angle||'Your chosen angle',finish:source.finish||'Exact color and trim shown in the capture'};
-    setView(chosen);savedViews.current[configurator.id]=[chosen,...(savedViews.current[configurator.id]||[])].slice(0,6);
-   }
+   if(mode==='live'){chosen=await takeFrame();setView(chosen)}
    if(!chosen.src)throw new Error('Choose a car reference first.');
    const moods=pin.trim()?[await importPin(pin)]:tray.length?await Promise.all(tray.map(resolveReference)):mood?[mood]:[];if(!moods.length)throw new Error('Add a reference first: a photo that shows the look you want.');
    if(version!==captureVersion.current)throw new Error('The vehicle changed. Choose its angle and generate again.');
    await generate(undefined,{view:chosen,mood:moods[0],moods});
-  }catch(e){stopSharing();const name=(e as Error).name;setError(name==='NotAllowedError'?'Sharing was cancelled. Click Generate again and choose this tab, so the Studio can take the picture.':name==='InvalidStateError'?'Bring this studio tab to the front, then click Generate again.':(e as Error).message)}
+  }catch(e){setError((e as Error).message)}
   finally{preparingRef.current=false;setPreparing(false)}
  }
  // In live mode the configurator must be on screen to be captured: show it first.
  function startGenerate(){if(mode==='live'&&stage!=='car'){setStage('car');setAreaOpen(false);requestAnimationFrame(()=>requestAnimationFrame(()=>void autoGenerate()));return}void autoGenerate()}
 
- function chooseConfigurator(c:Configurator){stopSharing();clearPicked();captureVersion.current++;setConfigurator(c);setView(savedViews.current[c.id]?.[0]||startView(c));setMode('live');setStage('car');setCaptureTitle('Custom view');setCaptureFinish('Selected configurator finish');setCropSrc('');setCaptureOpen(false);setCaptureNotice('');setImageUrl('');setError('');setDirections(localDirections(brief,'selected vehicle view'));setDirection(0)}
+ function chooseConfigurator(c:Configurator){clearPicked();captureVersion.current++;setConfigurator(c);setView(savedViews.current[c.id]?.[0]||startView(c));setMode('live');setStage('car');setError('');setDirections(localDirections(brief,'selected vehicle view'));setDirection(0)}
  const refreshStatus=useCallback(async()=>{try{const r=await studioFetch('/api/status');if(r.status===401){setStatus({generation:false,storage:false,signedOut:true});return}setStatus(await responseJson(r))}catch{setError('Studio connection is unavailable. Your draft is still here.')}},[]);
  const refreshGoogle=useCallback(async()=>{try{setGoogleConnection(await responseJson(await studioFetch('/api/google/connection')))}catch{setGoogleConnection(null)}},[]);
  useEffect(()=>{void refreshGoogle()},[refreshGoogle]);
@@ -207,27 +179,11 @@ export default function Studio(){
   }catch(e){if(version===pinVersion.current&&(e as Error).name!=='AbortError')setMoodUploadError((e as Error).name==='TimeoutError'?'Upload took too long. Your preview is still here—retry saving it.':(e as Error).message)}
   finally{if(version===pinVersion.current)setMoodUpload('')}
  }
- // A car picture to review and crop; the drop zone shows its problems under itself.
- async function readCapture(file:File){const version=captureVersion.current;const src=await readImage(file);if(version!==captureVersion.current)return;setCropSrc(src);setCrop({x:0,y:0,w:1,h:1});setCaptureOpen(false)}
- async function receiveCapture(file?:File){if(!file)return;try{await readCapture(file)}catch(e){setError((e as Error).message)}}
- // A capture that does not work says why (each step of lib/live-capture.ts has its own sentence; one
- // catch-all used to hide them all), logs the step to the console, and moves to the image's address,
- // which works with any configurator.
- async function screenCapture(){setCapturing(true);setCaptureOpen(false);setCaptureFailed(false);setError('');let stream:MediaStream|undefined;try{
-  if(!navigator.mediaDevices?.getDisplayMedia)throw new CaptureError('unsupported','This browser can’t capture a tab.');
-  stream=await navigator.mediaDevices.getDisplayMedia(highResolutionDisplayOptions());
-  const image=await captureSharedTab(stream,iframeRef.current,handleRef.current);setCropSrc(image);setCrop({x:0,y:0,w:1,h:1});setCaptureOpen(false);
- }catch(e){setCaptureOpen(true);const err=e as Error;logCaptureFailure('Key visual',err);if(err.name==='NotAllowedError'){say('Capture cancelled. Your selected view is unchanged.');return}
-  setCaptureFailed(true);setCaptureNotice(err.name==='InvalidStateError'?'Bring the studio tab to the front, then try again. Or paste the image’s address below.':`Live capture didn’t work for this configurator. ${err instanceof CaptureError?err.message:'The browser stopped the capture.'} Paste the image’s address below instead: it works with any configurator.`)}finally{stream?.getTracks().forEach(t=>t.stop());setCapturing(false)}}
- // After a failed capture, the image's address is where to go next: its field takes the focus.
- useEffect(()=>{if(captureOpen&&captureFailed)requestAnimationFrame(()=>imageUrlRef.current?.focus())},[captureOpen,captureFailed]);
- function reviewCapture(result:CaptureResult){setCropSrc(result.image);setCaptureTitle(typeof result.angle==='string'?result.angle.slice(0,100):'Custom view');setCaptureFinish(typeof result.finish==='string'?result.finish.slice(0,120):'Selected configurator finish');setCrop({x:0,y:0,w:1,h:1});setCaptureOpen(false)}
- // Use this view: the configurator's picture through the adapter; when it has none, the other ways in.
- async function captureView(){setCaptureFailed(false);if(mode!=='live'){setCaptureNotice('');setCaptureOpen(true);return}const a=adapter.current;if(!a){setCaptureNotice(NO_DIRECT_PICTURE);setCaptureOpen(true);return}setCapturing(true);setCaptureNotice('');const version=captureVersion.current;
- try{const shot=await a.capture();const image=await blobToDataUrl(shot.blob);if(version!==captureVersion.current)return;reviewCapture({image,angle:shot.state.view,finish:shot.state.colour});say('Current configurator image extracted. Review it before use.','ok')}catch{if(version===captureVersion.current){setCaptureNotice(NO_DIRECT_PICTURE);setCaptureOpen(true)}}finally{setCapturing(false)}}
- async function importImage(){setImportingImage(true);setCaptureNotice('');const version=captureVersion.current;try{const file=await imageFromUrl(imageUrl);if(version===captureVersion.current)await receiveCapture(file)}catch(e){setCaptureNotice((e as Error).message)}finally{setImportingImage(false)}}
- async function applyCrop(){const img=cropImage.current;if(capturing||!img||!img.complete||!img.naturalWidth||crop.w<.02||crop.h<.02){say('Select a larger area of the image.','bad');return}setCapturing(true);const version=captureVersion.current;try{const c=document.createElement('canvas');const w=img.naturalWidth*crop.w,h=img.naturalHeight*crop.h;c.width=Math.round(w);c.height=Math.round(h);c.getContext('2d')!.drawImage(img,img.naturalWidth*crop.x,img.naturalHeight*crop.y,w,h,0,0,c.width,c.height);const src=c.toDataURL('image/png');originals.current.set(src,cropSrc);const asset=status?.storage?await ensureAsset(src):null;if(version!==captureVersion.current)return;const captured={id:crypto.randomUUID(),src:asset?.url||src,title:captureTitle.trim()||'Custom view',finish:captureFinish.trim()||'Selected configurator finish'};savedViews.current[configurator.id]=[captured,...(savedViews.current[configurator.id]||[])].slice(0,6);chooseView(captured);setCropSrc('');say('Car reference saved. Your original screenshot is kept.','ok')}catch(e){say((e as Error).message,'bad')}finally{setCapturing(false)}}
- function cropPoint(e:React.PointerEvent<HTMLDivElement>){const b=e.currentTarget.getBoundingClientRect();return{x:Math.max(0,Math.min(1,(e.clientX-b.left)/b.width)),y:Math.max(0,Math.min(1,(e.clientY-b.top)/b.height))}}
+ // Use this view: the configurator's exact frame (app/api/frames/current), kept like an upload and saved as an angle.
+ // When the configurator sends no view or isn't connected, it says so, and nothing else is offered.
+ async function takeFrame(){const a=adapter.current;if(!a)throw new Error(NOT_CONNECTED);const version=captureVersion.current;const shot=await a.capture();if(version!==captureVersion.current)throw new Error('The vehicle changed. Choose its angle and generate again.');
+  const chosen:View={id:shot.id,src:shot.url,title:shot.view||'Your chosen angle',finish:shot.finish||'Exact colour and trim from the configurator'};savedViews.current[configurator.id]=[chosen,...(savedViews.current[configurator.id]||[]).filter(v=>v.id!==chosen.id)].slice(0,6);return chosen}
+ async function captureView(){if(capturing||preparing)return;setCapturing(true);setError('');try{const chosen=await takeFrame();setView(chosen);setMode('live');say('This view is ready: the exact frame from the configurator.','ok')}catch(e){setError((e as Error).message)}finally{setCapturing(false)}}
  async function generate(parent?:Visual,prepared?:{view:View;mood:{src:string;name:string};moods?:{src:string;name:string}[]}){const productView=prepared?.view||view;const moodReference=prepared?.mood||mood;if(working.current)return;if(!parent&&!productView.src){setError('Add a picture of the car before generating.');return}if(provider==='google'&&!googleReady){if(googleConnection?.ownKeys)setGoogleOpen(true);else setError(w('Nano Banana isn’t available in your Studio right now. Ask Nmesis.'));return}if(!(provider==='openai'?status?.generation:provider==='google'?googleConnection?.connected:higgsConnected)){setError(provider==='openai'?w('Connect OpenAI to generate with ChatGPT.'):w('Connect Higgsfield in Film studio to use this generator.'));return}if(!parent&&!moodReference){setError('Add an inspiration image or Pinterest pin link first.');return}if(parent&&!refinement.trim()){say('Describe what you would like to change.','bad');return}if(parent&&(readingReferences||refinementImages.length>refinementReferenceLimit(provider,imageModel))){say('Wait for your references to load, or choose a model that supports them.','bad');return}
  working.current=true;setBusy(true);setCompleted(0);setError('');const originalRefinement=refinement;const originalReferences=parent?[...refinementImages]:[];const count=generationCount(visualCount,!!parent);setJobCount(count);
  try{
@@ -410,19 +366,12 @@ export default function Studio(){
  const advancedSummary=[yourIdea?'Your idea: '+(yourIdea.length>40?yourIdea.slice(0,40)+'…':yourIdea):'Your idea',smartPriority?'smart prompt':'art direction',showProvider?'image generator, model and size':''].filter(Boolean).join(' · ');
  const settings=<>
   <CarSettings title="Car and view" cars={configurators.map(c=>c.name)} car={configurator.name} onCar={name=>{const c=configurators.find(x=>x.name===name);if(c&&!busy&&!capturing&&!preparing)chooseConfigurator(c)}} options={{colours:[],trims:[],views:[],frames:0}} state={{}} onColour={()=>undefined} onTrim={()=>undefined} onView={()=>undefined} controlsInEditor={false} idPrefix="kv-car">
-   <div className="ds-contents" onPaste={e=>{const file=clipboardImage(e.clipboardData);if(file){e.preventDefault();if(!busy&&!preparing&&!capturing&&!cropSrc)void receiveCapture(file)}}}>
-    <ChoiceChips legend="View" name={sourceName} choices={[{id:'live',name:'Live configurator'},{id:'capture',name:'Your picture'}]} value={mode} onChange={v=>{if(!lock){setMode(v);setStage('car')}}}/>
-    <p className="ds-help">{mode==='live'?'Turn the car in the configurator. Generate takes a picture of that view.':view.src?'Your picture of the car · '+view.title:'Add a picture of the car.'}</p>
-    {mode==='capture'&&<DropZone name="car picture" label="Drop, paste or upload a picture of the car" hint="PNG, JPEG or WebP · up to 40 MB. You can crop it next."
-     value={view.src||null} valueName={view.title} valueAlt={view.title} valueMeta={view.finish}
-     onFile={readCapture} disabled={lock||capturing||!!cropSrc}/>}
+   <div className="ds-contents">
+    {saved.length>0&&<ChoiceChips legend="View" name={sourceName} choices={[{id:'live',name:'Live configurator'},{id:'capture',name:'Saved angle'}]} value={mode} onChange={v=>{if(!lock){setMode(v);setStage('car')}}}/>}
+    <p className="ds-help">{mode==='live'?'Turn the car in the configurator. Use this view, or Generate, takes that exact frame from the configurator.':'Saved angle · '+view.title}</p>
     {mode==='capture'&&saved.length>0&&<div className="ds-stack"><span className="ds-label">Saved angles <span className="ds-muted">{saved.length}</span></span>
      <ul className="editor-visuals-angles" aria-label="Saved angles">{saved.map(v=><li key={v.id}><button type="button" className="editor-visuals-angle" aria-pressed={view.id===v.id&&mode==='capture'} disabled={lock} onClick={()=>chooseView(v)}><span className="editor-visuals-thumb">{/* eslint-disable-next-line @next/next/no-img-element -- private media */}
 <img crossOrigin="anonymous" src={v.src} alt="" loading="lazy"/></span><span className="ds-truncate">{v.title}</span></button></li>)}</ul></div>}
-    {mode==='live'&&<div className="editor-row">
-     <Button size="sm" kind="quiet" icon={<Monitor aria-hidden="true"/>} disabled={capturing||lock} onClick={()=>{setCaptureNotice('');setCaptureOpen(true)}}>More ways to add the car</Button>
-     {sharing&&<Button size="sm" kind="quiet" onClick={stopSharing}>Stop sharing</Button>}
-    </div>}
    </div>
   </CarSettings>
   <div className="ds-contents" onPaste={e=>{const file=clipboardImage(e.clipboardData);if(file){e.preventDefault();if(!lock)void receiveMood(file)}}}>
@@ -478,7 +427,6 @@ export default function Studio(){
 
  const notices=<>
   <AccountNotices variant="ds"/>
-  {askingToShare&&<Banner icon={<Monitor aria-hidden="true"/>}>Your browser will ask to share this tab once, so the Studio can take the picture. Choose this tab and Share.</Banner>}
   {error&&<Banner kind="bad" icon={<Info aria-hidden="true"/>}><span role="alert">{error}</span> <IconButton label="Dismiss message" size="sm" onClick={()=>setError('')}><X aria-hidden="true"/></IconButton></Banner>}
   {status?.signedOut&&<Banner icon={<LogIn aria-hidden="true"/>}>Sign in to save references and generate visuals. <a className="ds-link" href="/signin" target="_top">Sign in</a></Banner>}
  </>;
@@ -490,8 +438,8 @@ export default function Studio(){
    history={<>{historyError&&<p className="ds-error" role="alert">{historyError}</p>}<VersionHistory versions={versions} current={stage==='result'?shown?.id||null:null} onPick={pickVersion}/></>}
    settings={settings}
    cost={cost} verb={generateVerb} busy={lock} onGenerate={startGenerate} blocked={blocked} payer={provider}
-   disabled={!status||!!moodUpload||!!cropSrc||(!pin.trim()&&!mood&&!tray.length)}
-   note={mode==='live'?'Takes a picture of the car as it is shown, adds your references and generates.':'Uses your picture of the car and your references.'}/>
+   disabled={!status||!!moodUpload||(!pin.trim()&&!mood&&!tray.length)}
+   note={mode==='live'?'Takes the configurator’s exact frame of this view, adds your references and generates.':'Uses your saved angle and your references.'}/>
 
   <Dialog open={trashOpen} onClose={()=>{if(!managingVisual)setTrashOpen(false)}} title="Deleted images">
    <p className="ds-help">Restore any image to your library. Original files stay available to existing edits and references.</p>
@@ -503,42 +451,6 @@ export default function Studio(){
   {ready&&<SharePanel open={shareOpen} onClose={()=>setShareOpen(false)} item={{kind:'visual',id:ready.id,title:ready.title,src:ready.src,mine:ready.mine!==false}}/>}
   <GoogleConnection open={googleOpen} onOpenChange={setGoogleOpen} status={googleConnection} onUpdate={refreshGoogle}/>
   <ConnectionSettings open={connectionOpen} onOpenChange={setConnectionOpen} status={status} onUpdate={refreshStatus}/>
-  <input hidden ref={uploadRef} type="file" accept="image/png,image/jpeg,image/webp" aria-label="Upload a car reference" onChange={e=>{void receiveCapture(e.target.files?.[0]);e.target.value=''}}/>
-
-  <Dialog open={captureOpen} onClose={()=>setCaptureOpen(false)} title="Capture your chosen view">
-   <div className="ds-stack">
-    <p className="ds-help">Take a picture of {configurator.name} as it is shown. Your browser asks which tab to share: choose the one with the car. Sharing stops as soon as the picture is taken, and you check the crop before it is used.</p>
-    {captureNotice&&<p className={captureFailed?'ds-error':'ds-note'} role={captureFailed?'alert':'status'}>{captureNotice}</p>}
-    <div className="editor-row"><Button kind={captureFailed?undefined:'primary'} busy={capturing} icon={<Monitor aria-hidden="true"/>} onClick={()=>void screenCapture()}>{capturing?'Capturing…':captureFailed?'Try capturing again':'Capture a browser tab'}</Button><Button icon={<Upload aria-hidden="true"/>} onClick={()=>uploadRef.current?.click()}>Upload a screenshot</Button></div>
-    <section className="ds-stack" aria-labelledby="kv-capture-url-title">
-     <h3 id="kv-capture-url-title" className="ds-section-title">Paste the image’s address</h3>
-     <p className="ds-help">Works with any configurator. In the configurator, right-click the car, choose Inspect, then copy the address of the car image. A panorama’s file shows the whole sphere: for an exact interior angle, upload a screenshot.</p>
-     <Field label="Image address"><Input ref={imageUrlRef} type="url" value={imageUrl} onChange={e=>setImageUrl(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&imageUrl.trim()&&!importingImage){e.preventDefault();void importImage()}}} placeholder="https://…/car-view.webp"/></Field>
-     <div><Button kind={captureFailed?'primary':undefined} busy={importingImage} disabled={!imageUrl.trim()} onClick={()=>void importImage()}>{importingImage?'Getting the image…':'Use this image'}</Button></div>
-    </section>
-    <p className="ds-help">For a larger image, open the configurator in its own browser tab, set your angle there, then capture that tab. You’ll review the image before using it.</p>
-    <a className="ds-link" href={configurator.url} target="_blank" rel="noreferrer">Open the configurator <ExternalLink aria-hidden="true"/></a>
-    <Fold name="kv-capture-connector" title="Enable direct image capture" summary="For configurators you manage">
-     <div className="ds-stack"><p className="ds-help">Add the capture connector to a configurator you manage. Then “Use this view” can read its current image or rendered view without a screenshot.</p>
-      <a className="ds-link" href="/integration/nmesis-capture.js" download>Download capture connector</a></div>
-    </Fold>
-   </div>
-  </Dialog>
-
-  <Dialog open={!!cropSrc} onClose={()=>setCropSrc('')} title="Review your car reference" wide
-   footer={<Button kind="primary" busy={capturing} icon={<Crop aria-hidden="true"/>} onClick={()=>void applyCrop()}>{capturing?'Saving original and preparing reference…':'Use this car reference'}</Button>}>
-   <div className="ds-stack">
-    <p className="ds-help">This is the image the generator will receive. Check the car, angle and color. Drag to crop out any controls or page content. No generation has started.</p>
-    <div className="editor-visuals-crop" style={{aspectRatio:cropRatio,width:`min(100%, ${52*cropRatio}vh)`}} onPointerDown={e=>{const p=cropPoint(e);dragStart.current=p;e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{if(!dragStart.current)return;const p=cropPoint(e),s=dragStart.current;setCrop({x:Math.min(p.x,s.x),y:Math.min(p.y,s.y),w:Math.abs(p.x-s.x),h:Math.abs(p.y-s.y)})}} onPointerUp={()=>{dragStart.current=null}}>
-     {/* eslint-disable-next-line @next/next/no-img-element -- a local capture being cropped */}
-     <img crossOrigin="anonymous" ref={cropImage} src={cropSrc||undefined} alt="Capture to crop" onLoad={e=>setCropRatio(e.currentTarget.naturalWidth/e.currentTarget.naturalHeight)} draggable={false}/>
-     <div className="editor-visuals-crop-selection" style={{left:crop.x*100+'%',top:crop.y*100+'%',width:crop.w*100+'%',height:crop.h*100+'%'}}/>
-    </div>
-    <div className="editor-visuals-fields">{(['x','y','w','h'] as const).map((key,i)=><Field key={key} label={['Left','Top','Width','Height'][i]+' %'}><Input type="number" min="0" max="100" value={Math.round(crop[key]*100)} onChange={e=>{const n=Math.max(0,Math.min(1,Number(e.target.value)/100));setCrop(c=>{const a={...c,[key]:n};return{x:a.x,y:a.y,w:Math.min(a.w,1-a.x),h:Math.min(a.h,1-a.y)}})}}/></Field>)}</div>
-    <div className="editor-visuals-fields"><Field label="View name"><Input value={captureTitle} onChange={e=>setCaptureTitle(e.target.value)} maxLength={100}/></Field><Field label="Color / trim notes"><Input value={captureFinish} onChange={e=>setCaptureFinish(e.target.value)} maxLength={120}/></Field></div>
-   </div>
-  </Dialog>
-
   <Dialog open={upscaleOpen&&!!ready} onClose={()=>setUpscaleOpen(false)} title="Upscale" wide>
    {ready&&<div className="ds-stack">
     <p className="ds-help">{upscaleCosts.map(c=>c.credits===null?null:`${c.label} · ${creditWords(c.credits)}`).filter(Boolean).join(' · ')||'The cost shows before the upscale starts.'}</p>

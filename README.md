@@ -5,7 +5,7 @@ The automotive creative studio, exported as a standard Next.js codebase for GitH
 ## What is included
 
 - Key visuals with OpenAI, Higgsfield and Google Nano Banana model selection.
-- Configurator picker, browser screenshot capture, crop and reference uploads.
+- Configurator picker, the configurator's exact frame ("Use this view", docs/real-frames.md) and reference uploads.
 - Pinterest inspiration import, reference matching, smart prompt planning and three reference priorities.
 - Multiple-car lineup visuals, image comparison, reference reuse, refinements of the selected version, and area editing.
 - Object selection, content-aware editing, extra refinement references, Topaz upscaling and external upscale imports.
@@ -128,7 +128,7 @@ A company whose plan includes its own keys (`studio.own_keys`, Enterprise) may c
 
 Nmesis staff open a client's workspace only while that client's owner allows support access (Company settings, 7 days, renewable); it is read-only and every opening is listed for the owner.
 
-Select one of your company's configurators, capture a car view, paste a Pinterest link or upload an inspiration, and generate. Screen sharing still requires the browser's permission. An iframe may be blocked by the configurator owner's embedding policy. Managed configurators can use `public/integration/nmesis-capture.js` for direct capture (install it from your new studio domain and set `data-studio-origin` to that domain); otherwise use tab capture or an uploaded screenshot. Pinterest must expose a publicly retrievable image; a local inspiration upload remains available if it does not.
+Select one of your company's configurators, turn the car and choose Use this view (the configurator's exact frame, fetched server to server; docs/real-frames.md), paste a Pinterest link or upload an inspiration, and generate. An iframe may be blocked by the configurator owner's embedding policy. Pinterest must expose a publicly retrievable image; a local inspiration upload remains available if it does not.
 
 ## Develop and verify
 
@@ -153,7 +153,6 @@ The repository includes provider-request, refinement, selection, budget, storage
 - `drizzle/`: database schema migrations.
 - `scripts/`: setup validation and schema migration.
 - `tests/`: automated regression coverage.
-- `integration/` and `public/integration/`: configurator capture connector.
 - `archive/` (not in Git): the historical pre-Vercel source, kept only on the owner's machine because it contains third-party names. Keep it for source recovery only.
 
 No previous user data is migrated. The archive intentionally excludes generated images, uploaded references, private storage records, database rows, API keys, dependencies, builds and Git credentials.

@@ -42,7 +42,7 @@ test('the line-up page is the one editor: gate, frame, adapter-only capture, Sav
  // The configurator is reached only through the adapter.
  for (const s of [page, capture, parts]) assert.doesNotMatch(s, /requestFrameCapture|<CarCapture/);
  assert.match(capture, /iframeConfigurator\(\(\)=>frame\.current,\(\)=>config\.url\)/);
- assert.match(capture, /adapter\.current\?\.capture\(\)/);
+ assert.match(capture, /const a=adapter\.current;if\(!a\)return;/);assert.match(capture, /await a\.capture\(\)/);
  assert.match(capture, /<ConfiguratorStage /);
  // Standard and High detail are the 2K and 4K sizes the screen already had; prices come from the price book.
  assert.match(parts, /QUALITY_SIZE:Record<Quality,string>=\{standard:'2048x1152',high:'3840x2160'\}/);

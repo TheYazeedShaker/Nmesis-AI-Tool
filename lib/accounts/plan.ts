@@ -70,6 +70,8 @@ export const ROUTE_FEATURES:RouteRule[]=[
  // The editor's recent fonts and colours: the person's own list (their storage folder in the company), read and added to from the editor.
  {path:/^\/api\/account\/recent$/,methods:['GET','PUT'],feature:null},
  {path:/^\/api\/assets$/,feature:null},
+ // "Use this view": the configurator's exact frame, kept like an upload (app/api/frames/current, lib/studio-frame.ts).
+ {path:/^\/api\/frames\/current$/,methods:['POST'],feature:null},
  // The canvas editor saves a design as a new picture (nothing generated, no credits).
  {path:/^\/api\/edits$/,methods:['POST'],feature:null},
  // A picture saved from the editor reopens with its layers (read only; like the picture itself, the library may open it).

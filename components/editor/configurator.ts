@@ -2,7 +2,8 @@
 // a remote-control mode for the configurator iframe (`?mode=remote`, the
 // protocol in the NMESIS repository's docs/remote-control.md, not ready yet).
 // The editor talks only to this interface, which has the protocol's functions;
-// today's adapter drives the in-iframe capture flow. Switching to remote
+// today's adapter asks the configurator which view it is on (studio:state) and
+// keeps that exact frame through the Studio's server (/api/frames/current). Switching to remote
 // control later is a new adapter, with no editor changes.
 
 export type ConfiguratorChoice={id:string;name:string;/** A colour's swatch, from the configurator. */swatch?:string};
@@ -14,7 +15,8 @@ export type ConfiguratorOptions={
  frames:number;
 };
 export type ConfiguratorState={colour?:string;trim?:string;view?:string;frame?:number};
-export type Capture={blob:Blob;width:number;height:number;state:ConfiguratorState};
+/** The configurator's exact frame, already kept in the person's storage like an upload (/api/assets/<id>). */
+export type Capture={id:string;url:string;width:number;height:number;/** "Exterior · frame 12 of 81" */view:string;/** trim · colour · lighting */finish:string;state:ConfiguratorState};
 
 export interface ConfiguratorAdapter{
  /** What this car offers. Empty lists when the configurator cannot say (today's iframe). */
@@ -23,7 +25,7 @@ export interface ConfiguratorAdapter{
  setTrim(id:string):Promise<void>;
  setView(id:string):Promise<void>;
  setFrame(frame:number):Promise<void>;
- /** The car as it is shown now, as a picture. */
+ /** The configurator's exact frame of the view shown now, kept in storage. Throws a plain sentence when it can't (never a screenshot). */
  capture():Promise<Capture>;
  /** Whether the person sets colour, trim and view inside the configurator itself (today) or the editor does (remote control). */
  readonly controlsInEditor:boolean;

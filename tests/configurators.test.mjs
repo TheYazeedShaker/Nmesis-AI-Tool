@@ -2,7 +2,6 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {normalizeConfiguratorUrl,generationCount,CONFIGURATORS,carConfigurators} from '../lib/configurators.ts';
 import {generationPrompt,localDirections} from '../lib/studio.ts';
-import {captureResponse,requestFrameCapture} from '../lib/capture.ts';
 test('one visual makes one job; three makes three; refinements always make one',()=>{
  for(const count of [1,3])assert.equal(Array.from({length:generationCount(count)}).length,count);
  assert.equal(generationCount(3,true),1);assert.throws(()=>generationCount(99));
@@ -17,28 +16,6 @@ test('new vehicle identity replaces the original hard-coded model',()=>{
  assert.ok(prompt.includes('Demo Coupe X'));assert.ok(!prompt.includes('DEMO-SUV'));
  assert.ok(!localDirections('Cool city','Exterior front')[2].query.includes('interior'));
 });
-test('capture responses cannot introduce external URLs or executable content',()=>{
- assert.equal(captureResponse({image:'https://outside.example/tracker'}),false);
- assert.equal(captureResponse({image:'data:image/svg+xml;base64,test'}),false);
- assert.equal(captureResponse({image:'data:image/png;base64,AA=='}),true);
-});
-test('capture messages require the expected origin, window and request id',async()=>{
- let handler,request;const source={postMessage(message,origin){request={message,origin}}};
- globalThis.window={addEventListener(name,fn){handler=fn},removeEventListener(){handler=null}};
- try{
-  const promise=requestFrameCapture({contentWindow:source},'https://config.example/view');
-  assert.equal(request.origin,'https://config.example');
-  assert.equal(request.message.type,'nmesis:capture-probe');
-  handler({source,origin:request.origin,data:{type:'nmesis:capture-ready'}});
-  assert.equal(request.message.quality,'original');assert.equal(request.message.width,7680);
-  const data={type:'nmesis:capture-result',requestId:request.message.requestId,image:'data:image/png;base64,AA=='};
-  handler({source,origin:'https://wrong.example',data});assert.ok(handler);
-  handler({source:{},origin:request.origin,data});assert.ok(handler);
-  handler({source,origin:request.origin,data:{...data,requestId:'wrong'}});assert.ok(handler);
-  handler({source,origin:request.origin,data});assert.deepEqual(await promise,data);assert.equal(handler,null);
- }finally{delete globalThis.window}
-});
-
 test('strict inspiration matching replaces creative camera rules and removes variant drift',()=>{
  const input={vehicle:'Demo Coupe X',brief:'Match the inspiration faithfully.',angle:'Exterior front',finish:'Blue',scene:'Different sunset',variant:0,hasMood:true,referenceMode:'match-inspiration'};
  const strict=generationPrompt(input),normal=generationPrompt({...input,referenceMode:'creative'});

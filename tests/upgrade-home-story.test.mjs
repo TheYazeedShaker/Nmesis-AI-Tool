@@ -119,8 +119,8 @@ test('Story: Generate ("Plan the shots") is the one primary action; the canvas h
  assert.doesNotMatch(car,/Create your story/);
  assert.doesNotMatch(car,/onNext/);
  assert.doesNotMatch(page,/onNext=/);
- // StoryCar's only primary button is in its crop dialog's footer.
- assert.deepEqual(car.match(/kind="primary"[^>]*>[^<]*/g),['kind="primary" icon={<Check aria-hidden="true"/>} busy={busy===\'upload\'} onClick={()=>void addView()}>Add car view']);
+ // StoryCar has no primary button of its own: "Use this view" is the configurator stage's, and there is no crop step any more (the frame is kept as it is).
+ assert.equal(car.match(/kind="primary"/g),null);
 });
 
 test('Story’s canvas bar: name, stage switch and Save to project, the rest under one “More actions” menu', () => {
