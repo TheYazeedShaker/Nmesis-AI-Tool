@@ -8,10 +8,8 @@ import {TrashControls} from '@/components/trash-controls';
 import {AccountNotices,PlanGate,providerNames,useAccount} from '@/components/studio-account';
 import {plainProviderText} from '@/lib/provider-words';
 import {studioFetch} from '@/lib/studio-fetch';
-import {readReference,uploadReference} from '@/lib/reference-upload';
 import {CONFIGURATORS,type Configurator} from '@/lib/configurators';
 import {useConfiguratorPresets,isDemoConfigurator,mergePresets} from '@/lib/configurator-presets';
-import {snapshotStream,highResolutionDisplayOptions,captureSharedTab} from '@/lib/live-capture';
 import {type Swap} from '@/lib/swaps';
 import {costLabel,refreshCredits,useCredits} from '@/components/credits';
 import {creditsLabel} from '@/lib/credits/words';
@@ -24,7 +22,7 @@ import {CarSettings,ConfiguratorStage,CostBadge,PromptSettings,QUALITY_LABEL,Sav
 import {iframeConfigurator} from '@/components/editor/iframe-configurator';
 import type {ConfiguratorAdapter,ConfiguratorOptions} from '@/components/editor/configurator';
 import {useProject} from '@/components/editor/use-project';
-import {SwapAdSection,SwapAlert,SwapCarViews,SwapConnectionSection,SwapCostSection,SwapCropDialog,SwapQuality,busySwap,pendingSwap,qualityOf,resolutionOf,statusWords,swapVersions,type CarView,type SwapConnection,type SwapResolution} from '@/components/editor/swap-parts';
+import {SwapAdSection,SwapAlert,SwapCarViews,SwapConnectionSection,SwapCostSection,SwapQuality,busySwap,pendingSwap,qualityOf,resolutionOf,statusWords,swapVersions,type CarView,type SwapConnection,type SwapResolution} from '@/components/editor/swap-parts';
 import './editor-swap.css';
 
 // Swap, in the one editor (Phase 3 group 2): the reference ad, the configurator
@@ -38,11 +36,7 @@ type Stage='ad'|'car'|'result';
 // bring getOptions() and controlsInEditor true.
 const NO_OPTIONS:ConfiguratorOptions={colours:[],trims:[],views:[],frames:0},IFRAME_CONTROLS_IN_EDITOR=false;
 async function api<T=Record<string,unknown>>(url:string,method='GET',body?:unknown):Promise<T>{const r=await studioFetch(url,{method,headers:body?{'Content-Type':'application/json'}:{},...(body?{body:JSON.stringify(body)}:{})});const d=await r.json() as T&{error?:string};if(!r.ok)throw new Error(d.error||'The studio could not complete this request.');return d}
-async function uploadImage(file:File,original?:Blob){return (await uploadReference(file,original)).id}
 function durationOf(file:File){return new Promise<{seconds:number;width:number;height:number}>((resolve,reject)=>{const url=URL.createObjectURL(file),v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{const seconds=v.duration,width=v.videoWidth,height=v.videoHeight;URL.revokeObjectURL(url);resolve({seconds,width,height})};v.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('This MP4 could not be previewed.'))};v.src=url})}
-// Said just before the browser asks to share this tab, and only then.
-const SHARE_NOTICE='Your browser will ask to share this tab once, so the Studio can take the picture. Choose this tab and Share.';
-function dataUrlOf(blob:Blob){return new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=()=>reject(new Error('The captured view could not be read.'));r.readAsDataURL(blob)})}
 
 export default function Page(){return <PlanGate feature="studio.swap"><CarSwap/></PlanGate>}
 
@@ -50,15 +44,14 @@ function CarSwap(){
  const router=useRouter(),toast=useToast(),project=useProject();
  const showNames=providerNames(useAccount());const w=(text:string)=>showNames?text:plainProviderText(text);
  const creditInfo=useCredits();const creditsLeft=creditInfo&&!creditInfo.unlimited&&creditInfo.billing.higgsfield==='credits'?creditInfo.meter?.left:undefined;
- const [items,setItems]=useState<Configurator[]>(CONFIGURATORS),[config,setConfig]=useState<Configurator>(CONFIGURATORS[0]),[source,setSource]=useState<{id:string;name:string;duration:number}|null>(null),[refs,setRefs]=useState<CarView[]>([]),[notes,setNotes]=useState(''),[resolution,setResolution]=useState<SwapResolution>('720p'),[swaps,setSwaps]=useState<Swap[]>([]),[selected,setSelected]=useState(''),[connection,setConnection]=useState<SwapConnection|null>(null),[key,setKey]=useState(''),[busy,setBusy]=useState(''),[error,setError]=useState(''),[approved,setApproved]=useState(false),[cropImage,setCropImage]=useState(''),[uploadLabel,setUploadLabel]=useState(''),[captureOpen,setCaptureOpen]=useState(false),[stage,setStage]=useState<Stage>('ad');
+ const [items,setItems]=useState<Configurator[]>(CONFIGURATORS),[config,setConfig]=useState<Configurator>(CONFIGURATORS[0]),[source,setSource]=useState<{id:string;name:string;duration:number}|null>(null),[refs,setRefs]=useState<CarView[]>([]),[notes,setNotes]=useState(''),[resolution,setResolution]=useState<SwapResolution>('720p'),[swaps,setSwaps]=useState<Swap[]>([]),[selected,setSelected]=useState(''),[connection,setConnection]=useState<SwapConnection|null>(null),[key,setKey]=useState(''),[busy,setBusy]=useState(''),[error,setError]=useState(''),[approved,setApproved]=useState(false),[stage,setStage]=useState<Stage>('ad');
  useConfiguratorPresets(list=>{setItems(mergePresets(list));setConfig(c=>isDemoConfigurator(c)?list[0]:c)});
- const frame=useRef<HTMLIFrameElement>(null),adInput=useRef<HTMLInputElement>(null),imageInput=useRef<HTMLInputElement>(null),action=useRef(false),captureHandle=useRef(''),adapter=useRef<ConfiguratorAdapter|null>(null);const active=swaps.find(s=>s.id===selected)||null;
+ const frame=useRef<HTMLIFrameElement>(null),adInput=useRef<HTMLInputElement>(null),action=useRef(false),adapter=useRef<ConfiguratorAdapter|null>(null);const active=swaps.find(s=>s.id===selected)||null;
  const notify=useCallback((message:string)=>toast.toast({message,kind:'ok'}),[toast]);
  const setJob=useCallback((swap:Swap)=>setSwaps(prev=>[swap,...prev.filter(s=>s.id!==swap.id)].sort((a,b)=>b.createdAt-a.createdAt)),[]);
  const loadConnection=useCallback(async()=>{const d=await api<SwapConnection>('/api/video-connection');setConnection(d)},[]);
  // The configurator, only through its adapter (a new one for each car's page).
  useEffect(()=>{const a=iframeConfigurator(()=>frame.current,()=>config.url);adapter.current=a;return()=>{a.dispose();if(adapter.current===a)adapter.current=null}},[config.url]);
- useEffect(()=>{captureHandle.current=crypto.randomUUID();const media=navigator.mediaDevices as MediaDevices&{setCaptureHandleConfig?:(v:unknown)=>void};try{media?.setCaptureHandleConfig?.({handle:captureHandle.current,exposeOrigin:true,permittedOrigins:[location.origin]})}catch{captureHandle.current=''}},[]);
  useEffect(()=>{let mounted=true;const known=CONFIGURATORS;void Promise.all([api<{swaps:Swap[]}>('/api/swaps'),api<SwapConnection>('/api/video-connection')]).then(([a,c])=>{if(!mounted)return;setSwaps(a.swaps);setConnection(c);const id=new URLSearchParams(location.search).get('id');const saved=a.swaps.find(s=>s.id===id);if(saved){setSelected(saved.id);setStage('result');setSource({id:saved.data.sourceId,name:'Saved reference ad',duration:saved.data.sourceDuration});setRefs(saved.data.imageIds.map((id,i)=>({id,label:'Car view '+(i+1)})));setNotes(saved.data.notes);setResolution(saved.data.resolution);const vehicle=known.find(x=>x.url===saved.data.configurator)||{id:crypto.randomUUID(),name:saved.data.vehicle,url:saved.data.configurator};setConfig(vehicle);if(!known.some(x=>x.url===vehicle.url))setItems(p=>p.some(x=>x.url===vehicle.url)?p:[...p,vehicle])}}).catch(e=>{if(mounted)setError(e.message)});return()=>{mounted=false}},[]);
  useBackoffPoll(async()=>{if(action.current)return 'same';const job=swaps.find(pendingSwap);if(!job)return 'idle';action.current=true;try{const d=await api<{swap:Swap}>(`/api/swaps/${job.id}/refresh`,'POST');setJob(d.swap);return d.swap.status!==job.status?'changed':'same'}catch(e){setError((e as Error).message);return 'same'}finally{action.current=false}},{base:12000,max:60000,enabled:swaps.some(pendingSwap)});
  const editable=!active||['draft','quoted'].includes(active.status);
@@ -71,22 +64,15 @@ function CarSwap(){
  function reset(){setSelected('');setSource(null);setRefs([]);setNotes('');setApproved(false);history.replaceState(null,'','/swap')}
  async function run(label:string,fn:()=>Promise<void>){if(action.current)return;action.current=true;setBusy(label);setError('');try{await fn()}catch(e){setError((e as Error).message)}finally{setBusy('');action.current=false}}
  async function uploadAd(file?:File){if(!file)return;await run('ad',async()=>{if(!file.name.toLowerCase().endsWith('.mp4')||(file.type&&file.type!=='video/mp4'&&file.type!=='application/octet-stream')||file.size>48_000_000)throw new Error('Choose an MP4 under 48 MB.');const {seconds,width,height}=await durationOf(file);if(!Number.isFinite(seconds)||seconds<4||seconds>30)throw new Error('Use a reference ad between 4 and 30 seconds.');if(width*height<409600)throw new Error(w(`This ad is ${width}×${height}. Higgsfield needs at least 409,600 pixels per frame. Try a higher-resolution original, such as 720×1280 portrait video.`));const form=new FormData();form.set('video',file);const r=await studioFetch('/api/swap-source',{method:'POST',body:form});const d=await r.json() as {id:string;duration:number;error?:string};if(!r.ok)throw new Error(d.error||'The ad could not be uploaded.');setSource({id:d.id,name:file.name,duration:d.duration});setSelected('');setApproved(false);setStage('car');notify('Reference ad saved privately. Now capture the car you want in it.')})}
- async function addImage(file:File,original:Blob,label='Car view'){await run('image',async()=>{if(refs.length>=8)throw new Error('Use up to eight car views.');const id=await uploadImage(file,original);setRefs(prev=>[...prev,{id,label}]);changed();notify('Car view added. Change the configurator angle and capture another view if you like.')})}
- async function screenCapture(){setCaptureOpen(false);setError('');let stream:MediaStream|undefined;try{if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('This browser cannot capture tabs. Upload a screenshot instead.');toast.toast({message:SHARE_NOTICE});stream=await navigator.mediaDevices.getDisplayMedia(highResolutionDisplayOptions());const image=await captureSharedTab(stream,frame.current,captureHandle.current);setCropImage(image);setUploadLabel('Captured car view');}catch(e){setError((e as Error).name==='NotAllowedError'?'Tab sharing was canceled.':(e as Error).message)}finally{stream?.getTracks().forEach(t=>t.stop())}}
+ // Use this view: the configurator's exact frame, kept like an upload and added as a car view, never cropped.
+ // When the configurator isn't connected to the Studio, it says so, and nothing else is offered.
  async function capture(){
   if(busy)return;if(refs.length>=8){setError('Use up to eight car views.');return}
+  const a=adapter.current;if(!a)return;
   setBusy('capture');setError('');
-  try{
-   // The configurator's own picture first; when it sends none, the screen-capture fallback.
-   const shot=adapter.current?await adapter.current.capture().catch(()=>null):null;
-   if(shot){setCropImage(await dataUrlOf(shot.blob));setUploadLabel(shot.state.view||'Configurator view');notify('Current configurator frame captured. Crop out the interface if needed.')}
-   else if(navigator.mediaDevices?.getDisplayMedia&&'setCaptureHandleConfig' in navigator.mediaDevices){let stream:MediaStream|undefined;toast.toast({message:SHARE_NOTICE});try{stream=await navigator.mediaDevices.getDisplayMedia(highResolutionDisplayOptions());const captured=await snapshotStream(stream,frame.current,captureHandle.current);setCropImage(captured);setUploadLabel('Configurator view');notify('Current view captured. Crop out any remaining controls if needed.')}finally{stream?.getTracks().forEach(t=>t.stop())}}
-   else setCaptureOpen(true);
-  }catch(e){setCaptureOpen(true);if((e as Error).name!=='NotAllowedError')setError((e as Error).message)}finally{setBusy('')}
+  try{const shot=await a.capture();setRefs(prev=>[...prev,{id:shot.id,label:shot.view||'Configurator view'}]);changed();notify('Car view added: the exact frame from the configurator. Turn the car and use another view if you like.')}
+  catch(e){setError((e as Error).message)}finally{setBusy('')}
  }
- // A picture of the car to crop; the drop zone shows its own problems.
- async function readScreenshot(file:File){const src=await readReference(file);setCropImage(src);setUploadLabel(file.name);setCaptureOpen(false)}
- async function uploadScreenshot(file?:File){if(!file)return;try{await readScreenshot(file)}catch(e){setError((e as Error).message)}}
  async function prepare(){await run('quote',async()=>{if(!source||!refs.length)throw new Error('Upload an ad and add at least one car view.');if(!connection?.connected&&!connection?.available)throw new Error('Car swap isn’t available in your Studio right now. Ask Nmesis.');let job=active;if(!job||job.status!=='draft'){const d=await api<{swap:Swap}>('/api/swaps','POST',{title:`${config.name} · car swap`,vehicle:config.name,configurator:config.url,sourceId:source.id,sourceDuration:source.duration,imageIds:refs.map(r=>r.id),notes,resolution});job=d.swap;setJob(job);setSelected(job.id);history.replaceState(null,'','/swap?id='+job.id)}const q=await api<{swap:Swap}>(`/api/swaps/${job.id}/quote`,'POST');setJob(q.swap);setApproved(false);await loadConnection()})}
  async function act(name:string,target:Swap|null=active){if(!target)return;await run(name,async()=>{const d=await api<{swap:Swap}>(`/api/swaps/${target.id}/${name}`,'POST',name==='render'?{approvedEstimate:target.credits,approvedRevision:target.revision}:undefined);setJob(d.swap);if(name==='render'){refreshCredits();setStage('result')}setApproved(false);await loadConnection()})}
  async function saveKey(){await run('connection',async()=>{await api('/api/video-connection','POST',{key});setKey('');await loadConnection();notify(w('Higgsfield connected. Your key is stored privately and is never shown to collaborators.'))})}
@@ -129,8 +115,6 @@ function CarSwap(){
      <LiveFrame frameRef={frame} url={config.url} name={config.name} visible={stage==='car'}/>
     </ConfiguratorStage>
     <p className="ds-help">Set the colour, trim and angle in the configurator, then press Use this view. {refs.length} / 8 car views.</p>
-    {captureOpen&&<div className="editor-swap-fallback" role="status"><p>This configurator does not expose a direct image. Capture its tab or upload a screenshot.</p>
-     <div className="editor-row"><Button size="sm" onClick={()=>void screenCapture()}>Capture browser tab</Button><Button size="sm" onClick={()=>imageInput.current?.click()}>Upload screenshot</Button><a className={buttonClass({kind:'quiet',size:'sm'})} href={config.url} target="_blank" rel="noreferrer">Open configurator</a></div></div>}
    </div>
   </div>
   <div className="editor-swap-pane" hidden={stage!=='result'}>
@@ -148,7 +132,7 @@ function CarSwap(){
  const settings=<>
   <SwapAdSection name={adId?source?.name||'Saved reference ad':undefined} seconds={adSeconds} busy={busy==='ad'} disabled={!!busy&&busy!=='ad'} onFile={file=>uploadAd(file)}/>
   <CarSettings cars={items.map(x=>x.name)} car={config.name} onCar={name=>{const c=items.find(x=>x.name===name);if(c)selectConfig(c)}} options={NO_OPTIONS} state={{}} onColour={id=>void adapter.current?.setColour(id).catch((e:Error)=>setError(e.message))} onTrim={id=>void adapter.current?.setTrim(id).catch((e:Error)=>setError(e.message))} onView={id=>void adapter.current?.setView(id).catch((e:Error)=>setError(e.message))} controlsInEditor={IFRAME_CONTROLS_IN_EDITOR} idPrefix="swap-car"/>
-  <SwapCarViews views={refs} disabled={!!busy} configuratorUrl={config.url} onFile={readScreenshot} onRemove={id=>{setRefs(prev=>prev.filter(x=>x.id!==id));changed()}}/>
+  <SwapCarViews views={refs} disabled={!!busy} onRemove={id=>{setRefs(prev=>prev.filter(x=>x.id!==id));changed()}}/>
   <PromptSettings label="Anything to keep?" value={notes} max={700} inspiration={false} placeholder="Keep the wet-road reflections; preserve the final overhead shot…" onChange={v=>{setNotes(v);changed()}}/>
   <SwapQuality value={qualityOf(resolution)} disabled={!!busy} onChange={q=>{setResolution(resolutionOf(q));changed()}}/>
   <Advanced name="swap" summary="Video connection"><SwapConnectionSection connection={connection} w={w} keyValue={key} onKey={setKey} onSave={()=>void saveKey()} disabled={!!busy}/></Advanced>
@@ -172,7 +156,5 @@ function CarSwap(){
    disabled={quoted?!!busy||!approved||overBudget:!!busy||!source||!refs.length} blocked={blocked} payer="higgsfield"
    onGenerate={()=>void(quoted?act('render'):prepare())} note={note}/>
   <input hidden ref={adInput} type="file" accept="video/mp4,.mp4" aria-label="Reference ad" onChange={e=>{void uploadAd(e.target.files?.[0]);e.target.value=''}}/>
-  <input hidden ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp" aria-label="Car view image" onChange={e=>{void uploadScreenshot(e.target.files?.[0]);e.target.value=''}}/>
-  {cropImage&&<SwapCropDialog src={cropImage} onClose={()=>setCropImage('')} onAdd={(file,original)=>{setCropImage('');void addImage(file,original,uploadLabel)}}/>}
  </WorkspaceFrame>;
 }

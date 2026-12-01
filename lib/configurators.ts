@@ -17,6 +17,8 @@ export function liveConfiguratorUrl(c:{id?:string;url?:string}|null|undefined):s
  if(!c?.url||c.id===DEMO_CONFIGURATOR.id||c.url===DEMO_CONFIGURATOR.url)return null;
  try{return normalizeConfiguratorUrl(c.url)}catch{return null}
 }
+/** The live frame's address with ?studio=1, so the configurator tells the Studio which view it is on (studio:state). */
+export function studioFrameUrl(url:string){const u=new URL(url);u.searchParams.set('studio','1');return u.href}
 type Warn=(message:string,detail:Record<string,unknown>)=>void;
 // Server only: cars from the directory as configurators. Paths are joined to the
 // deployment's CONFIGURATOR_ORIGIN (accounts.cars stores a path, not an address);
