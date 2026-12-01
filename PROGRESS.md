@@ -2,9 +2,13 @@
 
 > Read at session start; update at every stop. Refresh _Status_, append _Decisions_ and _Known issues_, rewrite _Next session_. **The repository is public: write this as if a customer will read it.** No credentials, no infrastructure identifiers, nothing about vendors or prospects.
 
-**Last updated:** 2026-11-29 (check:ui: `editor-close-after-edit` keeps its offline tab offline until the tab is gone, `fix/close-after-edit-offline` → `development`, #74; #68 merged)
+**Last updated:** 2026-11-30 (soft lock without a heartbeat, `fix/presence-cost` → `development`, #75; #73 and #74 merged)
 
-**Latest (2026-11-29, `fix/close-after-edit-offline`, #74):**
+**Latest (2026-11-30, soft lock without a heartbeat, `fix/presence-cost` → `development`):**
+- The editor no longer says it is here every 20 s. It sends presence on opening (as before), on "Edit anyway" (as before) and on leaving (DELETE on `pagehide` and when the editor closes, once); a page brought back from the back/forward cache says it is here again. Sign-out clears the person's rows (`app/auth/signout/route.ts`). A row expires 30 min after its last write (`PRESENCE_TTL_MS`, `seen_at`, no migration); a successful Save renews the saver's row in the same request. The client logic is `lib/editor/presence-session.ts` (no timers). Someone who opened read only learns that the editor left when they open or reload the design, not live: accepted by the owner (2026-11-30). Live check on a Preview (two people, presence calls counted over 10 minutes with one save) is pending with the owner.
+- Tests: `tests/editor-presence-session.test.mjs` (no calls and no timer over 10 idle minutes, one DELETE on leaving, "Edit anyway", back/forward cache), `tests/editor-v2-server.test.mjs` (open then close, 30-minute expiry on a fake clock, Save renews, sign-out, 404 for someone outside the company).
+
+**Earlier (2026-11-29, `fix/close-after-edit-offline`, merged as #74):**
 - **Why `editor-close-after-edit` sometimes found its offline change in the Studio: the harness, not the Studio.** Playwright's offline mode (`context.setOffline`) doesn't hold to the end of a closing tab. The journey now records, every run, what the reopened tab saw and sent, in this device's storage, since a closing tab outlives what Playwright sees. Its first CI run (no other change) showed:
   - **Chromium:** at `beforeunload` and `pagehide` the tab says `navigator.onLine` false and sends no draft. 3 ms from the close, as Playwright reports the tab closed, the tab hears `online` and sends its draft with `navigator.onLine` true (that time the page was gone before it landed).
   - **WebKit:** Playwright reports the tab closed, and the harness turns offline off, before the tab's `pagehide` has run.
@@ -79,7 +83,7 @@ The same run's Chromium shard failed `editor-close-after-edit` ("offline, the ch
 - **Version history:** saved versions with when and who, Restore makes a new version (one undo step on the canvas); nothing is deleted.
 - **Duplicate:** Ctrl/Cmd+D and Alt-drag (a layer, offset and selected, one step), "Duplicate page" (right after, scrolled to), "Duplicate design" ("Copy of <name>" in the same folder; the editor switches to the copy in place with "You're now editing the copy" and "Back to original").
 - **Pages:** a page strip under the canvas (add, duplicate, move earlier/later, delete); Download is the current page or all pages as a ZIP of PNGs (`lib/editor/zip.ts`).
-- **Soft lock:** someone else in the company editing the design opens it read only with "Being edited by <name>" and "Edit anyway" (`components/canvas/use-presence.ts`, `POST /api/edits/<picture>/presence`).
+- **Soft lock:** someone else in the company editing the design opens it read only with "Being edited by <name>" and "Edit anyway" (`components/canvas/use-presence.ts`, `POST /api/edits/<picture>/presence`). No heartbeat since `fix/presence-cost`: open, Edit anyway, leave; rows expire after 30 min; Save renews.
 - **Shortcuts:** Ctrl/Cmd+] and [ (Shift: front/back), T adds text, arrows nudge 1 px (Shift: 10 px).
 - Migration `0012_designs.sql` (versions and presence); before it runs, Save, autosave and duplicates work, the version history says it isn't on yet and the soft lock is off. Owner step: `npm run db:migrate`.
 - **CI fix (same PR):** the three editor journeys read helpers declared as `const` after `check-ui.mjs`'s main block, which runs and exits before they exist ("Cannot access 'EDITOR_STEPS' before initialization"); they are function declarations now, and `tests/ui-harness.test.mjs` fails on any top-level `const`/`let` after the main block. `GET /api/edits/<picture>/draft` answers `{draft: null}` when there is no draft yet (a 404 put a console and HTTP error on every editor open). The canvas bar wraps its actions onto a second row when the editor is 900 px wide or less (a container query on the editor; it spilled Save off the edge at 768).
@@ -430,7 +434,7 @@ _Carried_
 
 ## Next session — start here
 
-0000000. check:ui offline close (`fix/close-after-edit-offline` → `development`, #74): owner reviews once CI is green. Harness only: the cause is proven in the PR (the reopened tab sends only after Playwright's offline mode ends as it closes), and the journey now keeps that tab behind a gate until its context is closed. No owner step. The toast placement is #73, its own PR.
+0000000. check:ui offline close (`fix/close-after-edit-offline`, #74, merged 2026-11-30). Harness only: the cause is proven in the PR (the reopened tab sends only after Playwright's offline mode ends as it closes), and the journey now keeps that tab behind a gate until its context is closed. No owner step. The toast placement is #73, its own PR.
 
 000000. `fix/editor-toasts` (#73, merged 2026-11-30). No migration, no hosted step. Its "Not done": screens other than the editor and the tools keep the window's corner and are counted only when a toast happens to show in a page check (a dialog's footer or the library's bulk bar under the corner is not measured); a collapsed stack (the newest in front) would cover less of the picture.
 

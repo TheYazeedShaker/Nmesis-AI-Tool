@@ -14,6 +14,7 @@ import {foldersReady} from '@/lib/trash-ready';
 import {EDIT_MAX_BYTES,editedVisual,fullSize} from '@/lib/editor/save';
 import {pagesOnBase,readDesign} from '@/lib/editor/reopen';
 import {designIdOf,recordVersion} from '@/lib/editor/versions';
+import {renew} from '@/lib/editor/presence';
 
 // Save from the canvas editor: the exported design (PNG of its first page, the
 // original's full size, uploaded straight to storage by the signed upload path)
@@ -25,7 +26,9 @@ import {designIdOf,recordVersion} from '@/lib/editor/versions';
 // Save makes the next version of the picture opened, in the same design;
 // `copy` ("Duplicate design") makes "Copy of <name>", a design of its own in the
 // same folder as the picture opened. A version row is kept (migration 0012) so
-// the editor can list the design's versions. Nothing is generated and no credits are used.
+// the editor can list the design's versions. A save also renews the saver's
+// soft-lock row on the design opened (lib/editor/presence.ts), in this same
+// request. Nothing is generated and no credits are used.
 export async function POST(request:Request){try{
  const ctx=await context(request,true),store=bucket(ctx.BUCKET);
  if(request.headers.get('origin')!==new URL(request.url).origin)throw new StudioError('Save from your studio.',403);
@@ -58,6 +61,8 @@ export async function POST(request:Request){try{
  await indexQuietly(ctx,fromVisual(ctx.prefix,visual));
  if(copy)await fileWithParent(ctx,parentId,id,now.getTime());
  await recordVersion(ctx,{designId,versionId:id,kind:copy?'copy':'save',parentId:copy?null:parentId,now:now.getTime()});
+ // The design opened (for a copy, the one it was copied from): the saver is still in it. The save stands either way.
+ await renew(ctx,designIdOf(parent,kept?.design.base),now.getTime()).catch(e=>console.warn('[edits] presence not renewed',{reason:e instanceof Error?e.name:'unknown'}));
  return Response.json({visual},{headers:{'Cache-Control':'private, no-store'}});
 }catch(e){return fail(e)}}
 
