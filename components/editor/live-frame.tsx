@@ -3,7 +3,7 @@ import * as React from 'react';
 import {Car,RotateCw} from 'lucide-react';
 import {Button} from '@/components/ds/button';
 import {State} from '@/components/ds/feedback';
-import {liveConfiguratorUrl} from '@/lib/configurators';
+import {liveConfiguratorUrl,studioFrameUrl} from '@/lib/configurators';
 import {useConfiguratorsAnswered} from '@/lib/configurator-presets';
 
 // The live configurator's iframe, for every tool. Why it sometimes stayed black
@@ -33,7 +33,8 @@ export function LiveFrame({url, name, frameRef, visible = true, badge = true}: {
   const address = liveConfiguratorUrl({url});
   const answered = useConfiguratorsAnswered();
   if (!address) return <NoCar waiting={!answered}/>;
-  return <Frame url={address} name={name} frameRef={frameRef} visible={visible} badge={badge}/>;
+  // ?studio=1: the configurator then says which view it is on (studio:state), for "Use this view" (components/editor/iframe-configurator.ts).
+  return <Frame url={studioFrameUrl(address)} name={name} frameRef={frameRef} visible={visible} badge={badge}/>;
 }
 
 /** The car view with no car to load: still loading the company's cars, or none to show. */

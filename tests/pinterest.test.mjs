@@ -1,6 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {checkedPinterestUrl,pinMetadata,publicFetch,boundedBytes} from '../lib/pinterest.ts';
-import {captureBounds} from '../lib/live-capture.ts';
 import {encode} from 'fast-png';
 const fixture=encode({width:4,height:2,data:new Uint8Array(32).fill(200),channels:4});
 function element(parent=null){let style=null;return{parentElement:parent,isConnected:true,getAttribute:()=>style,setAttribute:(k,v)=>style=v,removeAttribute:()=>style=null,style:{setProperty:(k,v)=>{style=(style||'')+k+':'+v+';'}},getBoundingClientRect:()=>({left:0,top:0,width:1000,height:800})}}
@@ -8,7 +7,6 @@ test('pin metadata accepts attribute order and escaped image links',()=>{const m
 test('pin fetch rejects private hosts, credentials, ports and deceptive domains',()=>{for(const u of ['http://pinterest.com/pin/1/','https://pinterest.com.evil.test/pin/1','https://127.0.0.1','https://user@pinterest.com','https://pinterest.com:444/pin/1'])assert.throws(()=>checkedPinterestUrl(u));assert.throws(()=>pinMetadata('<meta property="og:image" content="https://localhost/secret">'));assert.equal(checkedPinterestUrl('https://www.pinterest.co.uk/pin/1/').hostname,'www.pinterest.co.uk')});
 test('redirect destination is revalidated before requesting',async()=>{let calls=0;await assert.rejects(publicFetch('https://pin.it/example',false,async()=>{calls++;return new Response(null,{status:302,headers:{location:'https://127.0.0.1/secret'}})}));assert.equal(calls,1)});
 test('stream size is enforced without content length',async()=>{await assert.rejects(boundedBytes(new Response(new Uint8Array(100)),50));assert.equal((await boundedBytes(new Response(new Uint8Array(10)),50)).length,10)});
-test('capture crop matches scaled video coordinates and rejects clipped views',()=>{assert.deepEqual(captureBounds({left:100,top:50,width:600,height:400},{width:1000,height:800},{width:2000,height:1600}),{x:200,y:100,w:1200,h:800});assert.throws(()=>captureBounds({left:0,top:-10,width:600,height:400},{width:1000,height:800},{width:2000,height:1600}))});
 test('Pinterest shortlink follows its specific API redirect before reaching the pin',async()=>{
  const urls=[];const fetcher=async url=>{urls.push(url);return urls.length===1?new Response(null,{status:308,headers:{location:'https://api.pinterest.com/url_shortener/39YYRhN0f/redirect/'}}):urls.length===2?new Response(null,{status:302,headers:{location:'https://www.pinterest.com/pin/123456/'}}):new Response('<html>pin</html>')};
  const result=await publicFetch('https://pin.it/39YYRhN0f',false,fetcher);assert.equal(result.url,'https://www.pinterest.com/pin/123456/');assert.equal(urls.length,3);

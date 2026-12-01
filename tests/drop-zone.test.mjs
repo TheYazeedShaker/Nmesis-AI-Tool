@@ -146,9 +146,9 @@ test('the Pinterest link: without the plan feature the link and its button are d
 });
 
 // ── Where pictures are added ───────────────────────────────────────────────
-test('every tool adds pictures through the drop zone; the old paste box is gone', () => {
+test('every tool adds pictures through the drop zone (the car itself comes from the configurator: tests/real-frames.test.mjs); the old paste box is gone', () => {
   assert.ok(!existsSync(new URL('components/clipboard-image-input.tsx', ROOT)));
-  for (const f of ['app/key-visual/page.tsx', 'components/editor/lineup-capture.tsx', 'components/editor/swap-parts.tsx', 'components/editor/storyboard-car.tsx', 'components/editor/storyboard-settings.tsx', 'app/films/page.tsx', 'components/refinement-references.tsx', 'components/editor/reference-list.tsx']) {
+  for (const f of ['components/editor/swap-parts.tsx', 'components/editor/storyboard-settings.tsx', 'app/films/page.tsx', 'components/refinement-references.tsx', 'components/editor/reference-list.tsx']) {
     const s = read(f);
     assert.match(s, /<DropZone /, f);
     assert.doesNotMatch(s, /clipboard-image-input|ClipboardImageInput/, f);
@@ -159,21 +159,10 @@ test('every tool adds pictures through the drop zone; the old paste box is gone'
   assert.match(read('app/key-visual/page.tsx'), /<ReferenceList /, 'app/key-visual/page.tsx');
 });
 
-test('the settings say what happens in plain words; the share prompt is explained only just before the browser asks', () => {
+test('the settings say what happens in plain words; no tool asks to share a tab', () => {
   const kv = read('app/key-visual/page.tsx');
-  assert.match(kv, /'Turn the car in the configurator\. Generate takes a picture of that view\.'/);
+  assert.match(kv, /'Turn the car in the configurator. Use this view, or Generate, takes that exact frame from the configurator.'/);
   for (const f of ['app/key-visual/page.tsx', 'app/lineup/page.tsx', 'app/swap/page.tsx', 'app/films/page.tsx', 'app/storyboard/page.tsx', 'components/editor/lineup-capture.tsx', 'components/editor/storyboard-car.tsx', 'components/editor/swap-parts.tsx']) {
-    assert.doesNotMatch(read(f), /isolated capture|share This Tab|choose This Tab/, f);
-  }
-  const notice = 'Your browser will ask to share this tab once, so the Studio can take the picture. Choose this tab and Share.';
-  assert.ok(kv.includes(`{askingToShare&&<Banner icon={<Monitor aria-hidden="true"/>}>${notice}</Banner>}`));
-  assert.match(kv, /setAskingToShare\(true\);\n\s*try\{stream=await navigator\.mediaDevices\.getDisplayMedia\(/);
-  for (const f of ['components/editor/lineup-capture.tsx', 'components/editor/storyboard-car.tsx', 'app/swap/page.tsx']) {
-    const s = read(f);
-    assert.ok(s.includes(`const SHARE_NOTICE='${notice}';`), f);
-    // Every call that makes the browser ask is preceded by the notice.
-    const calls = [...s.matchAll(/getDisplayMedia\(highResolutionDisplayOptions\(\)\)/g)].map((m) => m.index);
-    assert.ok(calls.length >= 2, f);
-    for (const at of calls) assert.match(s.slice(Math.max(0, at - 260), at), /SHARE_NOTICE/, `${f}: the notice comes first`);
+    assert.doesNotMatch(read(f), /isolated capture|share this tab|choose this tab|getDisplayMedia|screenshot/i, f);
   }
 });
