@@ -2,8 +2,8 @@
 import * as React from 'react';
 import {Group as GroupIcon,Image as ImageIcon} from 'lucide-react';
 import {State} from '@/components/ds/feedback';
-import {assetSrc,ICON_GRID,siblings,TEXT_STYLES,type EditorDoc,type Layer} from '@/lib/editor/doc';
-import {LAYER_KIND} from './design-panel';
+import {assetSrc,ICON_GRID,siblings,type EditorDoc,type Layer} from '@/lib/editor/doc';
+import {LAYER_KIND,layerTitle} from './design-panel';
 
 // The Layers tab of the right panel: every layer on the page, front first,
 // groups with their layers inside. Its own words on every control (the name,
@@ -111,8 +111,7 @@ export function LayersPanel({doc,page,selected,readOnly,mod,baseLabel,onSelect,o
 }
 
 /** What the list calls a layer: its name; a text keeps showing its words until it is given a name of its own. */
-const STYLE_NAMES=new Set(Object.values(TEXT_STYLES).map(t=>t.label));
-function shownWords(l:Layer){return l.kind==='text'&&STYLE_NAMES.has(l.name)?l.text:l.name}
+const shownWords=layerTitle;
 
 function RenameBox({name,onDone}:{name:string;onDone:(name:string|null)=>void}){
  const ref=React.useRef<HTMLInputElement>(null);

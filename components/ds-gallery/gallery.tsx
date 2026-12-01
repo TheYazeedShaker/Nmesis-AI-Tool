@@ -15,6 +15,7 @@ import { JobCard } from '@/components/ds/job-card';
 import { BulkBar, MediaGrid, MediaTile, Viewer } from '@/components/ds/media';
 import { Menu, MenuItem, MenuSeparator } from '@/components/ds/menu';
 import { Tabs } from '@/components/ds/tabs';
+import { ChoiceRow, InspectorFooter, InspectorSection, InspectorShell, NumberPair, PanelAction, PanelHeader, PanelIconButton, SliderField } from '@/components/ds/inspector';
 import { Banner, CompanySwitcher, CreditMeter, DEFAULT_NAV, PhoneNav, SupportStatus, TopBar, ViewingAs } from '@/components/ds/shell';
 import { WIRE_HREFS } from './wireframes';
 import { SCREENS, SCREEN_TITLES } from './screens';
@@ -27,7 +28,7 @@ const SECTIONS = [
   ['tokens', 'Tokens'], ['shell', 'App shell'], ['wireframes', 'Wireframes'], ['page', 'Page header, sections'], ['forms', 'Form fields'],
   ['controls', 'Choices and sliders'], ['buttons', 'Buttons'], ['destructive', 'Destructive actions'], ['toasts', 'Toasts'], ['jobs', 'Job card'],
   ['media', 'Media tiles and grid'], ['viewer', 'Viewer'], ['states', 'Empty, no results, error'], ['upsell', 'Upsell and badges'],
-  ['skeletons', 'Skeletons'], ['tabs', 'Tabs'], ['panels', 'Drawer and modal'], ['menu', 'Menu'],
+  ['skeletons', 'Skeletons'], ['tabs', 'Tabs'], ['panels', 'Drawer and modal'], ['menu', 'Menu'], ['right-panel', 'Right panel'],
 ] as const;
 
 function Both({ children, label, stack }: { children: (theme: 'light' | 'dark') => React.ReactNode; label?: string; stack?: boolean }) {
@@ -367,9 +368,36 @@ export function Gallery() {
             <Block id="tabs" title="Tabs" lede="The open tab is in the address."><Tabs label="Usage" tabs={[{ id: 'people', label: 'By person', panel: <p>By person.</p> }, { id: 'tools', label: 'By tool', panel: <p>By tool.</p> }, { id: 'packs', label: 'Packs', panel: <p>Packs.</p> }]} /></Block>
             <Block id="panels" title="Drawer and modal" lede="Full screen under 480px; the page behind does not scroll."><Panels /></Block>
             <Block id="menu" title="Menu"><MenuSpecimen /></Block>
+            <Block id="right-panel" title="Right panel" lede="docs/right-panel-rules.md: 340 px, a header, one scrolling body, a footer only where there is a primary action. Here Generate can’t run yet and says why."><RightPanelSpecimen /></Block>
           </div>
         </div>
       </ConfirmProvider>
     </ToastProvider>
   );
+}
+
+/** The right panel's pieces together, as a tool page uses them: a header, sections (one folded), and the sticky
+ *  footer whose button stays focusable and says why it can't run (docs/right-panel-rules.md, rule 19). */
+function RightPanelSpecimen() {
+  const [ratio, setRatio] = React.useState<'auto' | '16:9' | '1:1' | '4:5'>('auto');
+  const [count, setCount] = React.useState(2);
+  const [xy, setXy] = React.useState({ x: 120, y: 80 });
+  return <Both label="Right panel">{() => (
+    <div className="ds-gallery-panel">
+      <InspectorShell label="Key visual settings" header={<PanelHeader icon={<Sparkles aria-hidden="true" />} kind="Tool" title="Key visual">
+        <PanelIconButton label="Copy settings" onClick={() => {}}><Copy aria-hidden="true" /></PanelIconButton>
+      </PanelHeader>} footer={<InspectorFooter><PanelAction icon={<Sparkles aria-hidden="true" />} blocked="Choose a view first" onRun={() => {}}>Generate · 12 credits</PanelAction></InspectorFooter>}>
+        <InspectorSection section="format" title="Format">
+          <ChoiceRow label="Aspect ratio" value={ratio} onChange={setRatio} choices={[{ value: 'auto', label: 'Auto' }, { value: '16:9', label: '16:9' }, { value: '1:1', label: '1:1' }, { value: '4:5', label: '4:5' }]} />
+          <SliderField label="How many" min={1} max={4} value={count} onChange={setCount} />
+        </InspectorSection>
+        <InspectorSection section="position" title="Position and size" fold="open">
+          <NumberPair first={{ label: 'X', unit: 'px', min: 0, max: 4000, value: xy.x, onChange: (x) => setXy((v) => ({ ...v, x })) }} second={{ label: 'Y', unit: 'px', min: 0, max: 4000, value: xy.y, onChange: (y) => setXy((v) => ({ ...v, y })) }} />
+        </InspectorSection>
+        <InspectorSection section="advanced" title="Advanced" fold="closed">
+          <SliderField label="Seed" min={0} max={999} value={42} onChange={() => {}} />
+        </InspectorSection>
+      </InspectorShell>
+    </div>
+  )}</Both>;
 }

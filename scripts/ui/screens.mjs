@@ -109,6 +109,9 @@ export const PERF_LAYERS = 50;
 export const EDITOR_JOURNEYS = [
   { id: 'editor-open-v1-design', role: 'owner', from: 'editor' },
   { id: 'editor-rule-states', role: 'owner', from: 'editor' },
+  // The right panel by keyboard (feat/right-panel-system): a segmented control's arrows, a section header's Enter
+  // and Space, a number field's arrows (docs/right-panel-rules.md, rules 11, 12 and 27).
+  { id: 'panel-keyboard', role: 'owner', from: 'editor' },
   { id: 'editor-toasts', role: 'owner', from: 'editor' },
   { id: 'tool-toasts', role: 'owner', from: 'editor' },
   { id: 'editor-layers-keyboard', role: 'owner', from: 'editor' },

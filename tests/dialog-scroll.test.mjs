@@ -71,7 +71,7 @@ test('every scroll area in the design system is known, and none sits in a dialog
     ['.ds-dialog-body', 'the one scroll area of a dialog'],
     ['.ds-popover-body', 'the one scroll area of an editor popover (the font list, the colour picker): a non-modal dialog over the right panel, never inside a dialog body'],
     ['.ds-tabs', 'a row of tabs, sideways'],
-    ['.canvas-inspector', 'the canvas editor’s Design inspector (layers and the selected layer), beside or under the canvas; never a dialog'],
+    ['.ds-inspector-body', 'the right panel’s one scroll (docs/right-panel-rules.md, rule 25): the canvas editor’s Design and Layers, a tool’s settings; beside or under the canvas, never a dialog'],
     ['.canvas-page-list', 'the canvas editor’s pages under the canvas, sideways when there are many; never in a dialog or the inspector'],
     ['.elements-bar', 'the Elements panel’s categories, sideways only (overflow-y hidden); the panel is never a dialog'],
     ['.ds-scroller', 'Home’s strips, sideways'],
