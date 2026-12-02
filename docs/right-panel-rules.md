@@ -135,7 +135,7 @@ zero (`scripts/ui/ratchet.mjs`), so one break fails the pull request.
 | `editorUnlabelled` | 6, 10, 24 | a control with no words: its own, a label, its group's label, or an icon button's name and tooltip |
 | `panelStructure` | 3, 11, 12 | a header or body missing, a section header that is not a button in a heading with `aria-expanded` and `aria-controls`, a radio group without exactly one Tab stop |
 | `panelFocusCovered` | 23, 27 | a control in the body that, once focused, is covered by the header or the footer or cut off by the body |
-| `controlsCovered` | 3, 24 | a control, anywhere on the page, that something else is drawn over where the pointer would reach it; a popover or menu opened from a panel's body may lie over that body only, never the panel's header or footer nor the page's bars |
+| `controlsCovered` | 3, 24 | something static drawn over a control, anywhere on the page; or an overlay a person opened (a menu, a dialog, a listbox or a popover, its opener marked open) outside its place: one opened from a panel's body beyond that body, any other over its own opener or a page bar it was not opened from. The controls an opened overlay covers inside its place do not count |
 | `editorNestedScroll` | 25 | a scroll area inside the panel, or the panel scrolling sideways |
 | `editorToastOverPanels` | 1 | a toast over a panel, a primary action or the page strip |
 | `editorSaveStatus` | editor rule 9 | the canvas bar without its save status |

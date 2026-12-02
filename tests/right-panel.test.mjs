@@ -109,8 +109,18 @@ test('check:ui: the new counts are ratcheted at zero, the rule states open every
   // Measured where they are after the focus (which can scroll the page too), and the page's scroll put back.
   assert.match(checks, /el\.focus\(\{ focusVisible: false \}\);[\s\S]{0,400}zones = \[head, foot\]\.filter\(Boolean\)\.map\(\(z\) => z\.getBoundingClientRect\(\)\);[\s\S]{0,600}under the header or footer/);
   assert.match(checks, /if \(window\.scrollX !== pageX \|\| window\.scrollY !== pageY\) window\.scrollTo\(pageX, pageY\);/);
-  // Nothing is drawn over a control; a popover or menu from a panel's body lies over that body only.
-  assert.match(checks, /const places = \[\.\.\.document\.querySelectorAll\('\[aria-haspopup\]\[aria-expanded="true"\]'\)\]\.map\(\(o\) => o\.closest\('\[data-panel-body\]'\) \|\| document\.documentElement\);/);
+  // Nothing static is drawn over a control. An overlay a person opened covers what is under it on purpose, but stays
+  // in its place: one from a panel's body inside that body (the colour list over the Layers tab fails here); any
+  // other never over its own opener or a page bar (the account menu). Its opener is found by aria-controls first,
+  // since the account button says it is open without aria-haspopup (the full sweep's 13 reports).
+  const covered = checks.slice(checks.indexOf('const OVERLAY = '), checks.indexOf('out.controlsCovered.push({ el: describe(el), by: describe(hit) });'));
+  assert.match(covered, /const OVERLAY = '\[role="menu"\], \[role="dialog"\], \[role="listbox"\], \[data-editor-popover\]/);
+  assert.match(covered, /const named = expanded\.find\(\(t\) => !o\.contains\(t\) && \(t\.getAttribute\('aria-controls'\) \|\| ''\)/);
+  assert.match(covered, /outside: 'its panel body'/);
+  assert.match(covered, /over: 'its own opener'/);
+  assert.match(covered, /!bar\.contains\(from\) && overlaps\(r, bar\.getBoundingClientRect\(\)\)/);
+  assert.match(covered, /if \(opened\.some\(\(o\) => o\.contains\(hit\) && !o\.contains\(el\)\)\) continue;/);
+  assert.doesNotMatch(covered, /\[aria-haspopup\]\[aria-expanded="true"\]/);
   assert.match(read('docs/right-panel-rules.md'), /^\| `controlsCovered` \|/m);
   const ui = read('scripts/check-ui.mjs');
   // Only the sections' own headers: a popover's button says aria-expanded too, and its popover was never closed.

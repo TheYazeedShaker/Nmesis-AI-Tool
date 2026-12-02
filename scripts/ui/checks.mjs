@@ -538,18 +538,54 @@ export function editorRules() {
     if (window.scrollX !== pageX || window.scrollY !== pageY) window.scrollTo(pageX, pageY);
     if (was && was !== document.body && typeof was.focus === 'function') was.focus({ preventScroll: true }); else if (document.activeElement && body.contains(document.activeElement)) document.activeElement.blur();
   }
-  // Every control is what the pointer reaches at its middle: nothing drawn over it (CI on feat/right-panel-system:
-  // the colour list, opened upwards from a row low in the panel, lay over the Design and Layers tabs and the page's
-  // top bar). Only what is in view is pointed at: inside the window and every box that clips it (a control scrolled
-  // below its panel is reached by scrolling). A modal dialog covers the page behind it on purpose, so then only what
-  // is in it counts. A menu or popover a person opened lies over what is under it on purpose, within its place: one
-  // opened from a panel's body over that body only, never the panel's header or footer nor the page's bars; one
-  // opened from anywhere else over the page. Toasts have their own rule (above).
+  // Every control is what the pointer reaches at its middle (CI on feat/right-panel-system: the colour list, opened
+  // upwards from a row low in the panel, lay over the Design and Layers tabs and the page's top bar). Three parts:
+  // - Something static drawn over a control counts, once per control.
+  // - An overlay a person opened (a menu, a non-modal dialog, a listbox or a popover, its opener saying
+  //   aria-expanded="true") lies over what is under it on purpose: the controls it covers don't count.
+  // - But each such overlay stays inside its place, or counts once: one opened from a panel's body inside that body
+  //   (never the panel's header with its tabs, nor its footer); any other never over its own opener, nor over a page
+  //   bar it was not opened from (the top bar, the phone's bar, the canvas bars).
+  // Only what is in view is pointed at: inside the window and every box that clips it (a control scrolled below its
+  // panel is reached by scrolling). A modal dialog covers the page on purpose, so then only what is in it counts.
+  // Toasts have their own rule (above).
   const modal = (d) => { if (d.getAttribute('aria-modal') === 'true' || d.getAttribute('role') === 'alertdialog') return true; try { return d.matches(':modal'); } catch { return d.tagName === 'DIALOG'; } };
   const modals = [...document.querySelectorAll('dialog[open], [role="dialog"], [role="alertdialog"]')].filter((d) => shown(d) && modal(d));
   const scope = modals.length ? modals[modals.length - 1] : document;
-  const LAYER = '.ds-layer, [role="menu"], [role="listbox"], [role="dialog"], [role="tooltip"], .studio-account-pop, [data-radix-popper-content-wrapper]';
-  const places = [...document.querySelectorAll('[aria-haspopup][aria-expanded="true"]')].map((o) => o.closest('[data-panel-body]') || document.documentElement);
+  const OVERLAY = '[role="menu"], [role="dialog"], [role="listbox"], [data-editor-popover], [data-radix-popper-content-wrapper]';
+  const BARS = '.ds-topbar, .studio-phonebar, .canvas-bar, .ds-canvas-bar';
+  const expanded = [...document.querySelectorAll('[aria-expanded="true"]')].filter(shown);
+  // Its opener: the control whose aria-controls names it (or something in it); else the nearest control that says it
+  // opens a popup (the editor's font and colour popovers name none). No opener: nobody opened it, so it is static.
+  const openerOf = (o) => {
+    const ids = new Set([o, ...o.querySelectorAll('[id]')].map((e) => e.id).filter(Boolean));
+    const named = expanded.find((t) => !o.contains(t) && (t.getAttribute('aria-controls') || '').split(/\s+/).some((id) => ids.has(id)));
+    if (named) return named;
+    const b = o.getBoundingClientRect();
+    let best = null, far = Infinity;
+    for (const t of expanded) {
+      if (!t.hasAttribute('aria-haspopup') || o.contains(t)) continue;
+      const q = t.getBoundingClientRect(), d = Math.hypot(Math.max(b.left - q.right, q.left - b.right, 0), Math.max(b.top - q.bottom, q.top - b.bottom, 0));
+      if (d < far) { far = d; best = t; }
+    }
+    return best;
+  };
+  const overlaps = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+  const opened = [];
+  for (const o of document.querySelectorAll(OVERLAY)) {
+    if (!shown(o) || modal(o) || o.parentElement?.closest(OVERLAY)) continue;
+    const from = openerOf(o);
+    if (!from) continue;
+    opened.push(o);
+    const r = o.getBoundingClientRect(), body = from.closest('[data-panel-body]');
+    if (body) {
+      const v = body.getBoundingClientRect();
+      if (r.top < v.top - 1 || r.bottom > v.bottom + 1 || r.left < v.left - 1 || r.right > v.right + 1) out.controlsCovered.push({ el: describe(o), from: describe(from), outside: 'its panel body' });
+      continue;
+    }
+    if (overlaps(r, from.getBoundingClientRect())) out.controlsCovered.push({ el: describe(o), from: describe(from), over: 'its own opener' });
+    for (const bar of document.querySelectorAll(BARS)) if (shown(bar) && !bar.contains(from) && overlaps(r, bar.getBoundingClientRect())) out.controlsCovered.push({ el: describe(o), from: describe(from), over: describe(bar) });
+  }
   const inView = (el) => {
     const a = { top: 0, left: 0, bottom: innerHeight, right: innerWidth };
     for (let n = el.parentElement; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
@@ -568,8 +604,8 @@ export function editorRules() {
     if (!hit || hit === el || el.contains(hit) || hit.contains(el) || hit.closest('.ds-toasts')) continue;
     const label = el.id ? document.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null;
     if ((label && label.contains(hit)) || el.closest('label')?.contains(hit)) continue;
-    const layer = hit.closest(LAYER);
-    if (layer && !layer.contains(el) && places.some((p) => p.contains(el))) continue;
+    // Under an overlay a person opened: on purpose (its place is held above).
+    if (opened.some((o) => o.contains(hit) && !o.contains(el))) continue;
     out.controlsCovered.push({ el: describe(el), by: describe(hit) });
   }
   for (const k of Object.keys(out)) out[k] = out[k].slice(0, 12);
