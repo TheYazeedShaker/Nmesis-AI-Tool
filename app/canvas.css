@@ -20,7 +20,7 @@
   .canvas-bar { flex-wrap: wrap; row-gap: var(--ds-space-8); padding-block: var(--ds-space-8); }
   .canvas-bar-actions { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-end; row-gap: var(--ds-space-8); margin-left: 0; }
 }
-/* The right panel is the one home for the selection's settings: fixed at 340 px (docs/editor-rules.md, rule 2). */
+/* The right panel is the one home for the selection's settings: fixed at 340 px (docs/right-panel-rules.md, rules 1 and 2). */
 .canvas-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--ds-editor-panel); }
 /* The light table: a faint dot grid under the picture, so its edges read on any background. */
 .canvas-area {
@@ -52,13 +52,8 @@
 .canvas-keys { max-width: var(--ds-measure); text-align: center; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--ds-space-8); }
 .canvas-skeleton { width: min(100%, var(--ds-page-max)); aspect-ratio: 16 / 9; border-radius: var(--ds-radius-md); background: var(--ds-skeleton); }
 .canvas-editor > .canvas-skeleton, .canvas-editor-state { margin: auto; padding: var(--ds-space-24); }
-.canvas-inspector {
-  min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: var(--ds-editor-section-gap); padding: var(--ds-editor-pad);
-  background: var(--ds-panel); border-left: var(--ds-border-width) solid var(--ds-border);
-}
-/* The right panel's tabs (Design, Layers) stay in view while a long list scrolls under them. */
-.canvas-inspector { scroll-padding-top: calc(var(--ds-control-h) + var(--ds-editor-pad)); }
-.canvas-inspector > .ds-inspector-tabs { position: sticky; top: 0; z-index: var(--ds-z-raised); flex: none; background: var(--ds-panel); }
+/* The right panel is the design system's (components/ds/inspector.tsx InspectorShell): a grid track here, its body the one scroll. */
+.canvas-inspector { min-height: 0; }
 .canvas-design { display: flex; flex-direction: column; gap: var(--ds-editor-section-gap); min-width: 0; }
 .canvas-align-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ds-editor-row-gap); }
 .canvas-align-grid > .ds-btn { min-width: 0; padding: 0 var(--ds-space-8); }

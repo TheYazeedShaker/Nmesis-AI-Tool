@@ -420,39 +420,146 @@
 .ds-slider > input[type="range"]::-webkit-slider-thumb { appearance: none; width: var(--ds-space-20); height: var(--ds-space-20); margin-top: calc(var(--ds-space-8) * -1); border-radius: var(--ds-radius-round); background: var(--ds-accent); border: var(--ds-focus-width) solid var(--ds-accent-edge); }
 .ds-slider > input[type="range"]::-moz-range-thumb { width: var(--ds-space-16); height: var(--ds-space-16); border-radius: var(--ds-radius-round); background: var(--ds-accent); border: var(--ds-focus-width) solid var(--ds-accent-edge); }
 .ds-slider-value { width: 9ch; flex: none; text-align: right; font-variant-numeric: var(--ds-numeric); }
-/* The slider's number as a box to type in (the editor's panel, rule 11 of docs/editor-rules.md). */
+/* The slider's number as a box to type in (the right panel, rule 8 of docs/right-panel-rules.md). */
 .ds-slider-edit { gap: var(--ds-space-8); }
 .ds-slider-number { width: calc(var(--ds-space-64) + var(--ds-space-24)); flex: none; }
 .ds-slider-number > input, .ds-affix.ds-slider-number > span { padding: 0 var(--ds-space-8); }
 
-/* ── Editor panel (components/ds/inspector.tsx, docs/editor-rules.md) ─────────
-   Every space comes from the four editor tokens and is set by a container
-   (gap, the panel's padding); nothing inside has a margin of its own. */
+/* ── Right panel (components/ds/inspector.tsx, docs/right-panel-rules.md) ──
+   One docked panel, 340 px. Every size is a --ds-editor-* token and every
+   space is one of the four spacing tokens, set by a container (gap, padding);
+   nothing inside has a margin of its own. Inside it every control is one row
+   high (--ds-control-h is the row's height here), the footer's button the
+   action's height. */
+.ds-inspector {
+  --ds-control-h: var(--ds-editor-row-h); --ds-control-h-sm: var(--ds-editor-row-h);
+  min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--ds-panel); border-left: var(--ds-border-width) solid var(--ds-border);
+}
+/* The header: fixed above the body, a hairline under it (rule 3). */
+.ds-inspector-head { flex: none; display: flex; flex-direction: column; padding: 0 var(--ds-editor-pad); border-bottom: var(--ds-border-width) solid var(--ds-border); }
+.ds-inspector-header { display: flex; align-items: center; gap: var(--ds-editor-label-gap); height: var(--ds-editor-header-h); min-width: 0; }
+.ds-inspector-type { flex: none; display: inline-grid; place-items: center; width: var(--ds-editor-hit); height: var(--ds-editor-hit); border-radius: var(--ds-radius-md); background: var(--ds-panel-2); color: var(--ds-muted); }
+.ds-inspector-type > svg { width: var(--ds-icon); height: var(--ds-icon); }
+.ds-inspector-heading { flex: 1 1 auto; margin: 0; padding: 0 var(--ds-space-8); font-size: var(--ds-text-md); line-height: var(--ds-leading-md); font-weight: var(--ds-weight-semibold); color: var(--ds-text-strong); }
+/* The name reads as the header's title and types as a field: its box shows on hover and focus. */
+.ds-inspector-name {
+  flex: 1 1 auto; min-width: 0; height: var(--ds-editor-row-h); padding: 0 var(--ds-space-8);
+  border: var(--ds-border-width) solid transparent; border-radius: var(--ds-radius-md); background: transparent;
+  color: var(--ds-text-strong); font: inherit; font-size: var(--ds-text-md); font-weight: var(--ds-weight-semibold); text-overflow: ellipsis;
+}
+.ds-inspector-name:hover:not(:disabled) { border-color: var(--ds-border-strong); }
+.ds-app .ds-inspector-name:focus-visible { outline: none; border-color: var(--ds-ring); box-shadow: 0 0 0 var(--ds-border-width) var(--ds-ring), var(--ds-shadow-focus); background: var(--ds-panel); }
+.ds-inspector-name:disabled { cursor: default; }
+.ds-inspector-tools { flex: none; display: flex; align-items: center; gap: var(--ds-editor-label-gap); }
+/* The panel's two modes (Design, Layers): a segmented row above the header's row. */
+.ds-inspector-headtabs { display: flex; flex-direction: column; padding-top: var(--ds-editor-row-gap); }
+.ds-inspector-tabs {
+  display: flex; height: var(--ds-editor-row-h); padding: var(--ds-space-2); border-radius: var(--ds-radius-pill); background: var(--ds-panel-2);
+  border: var(--ds-border-width) solid var(--ds-border);
+}
+.ds-inspector-tab {
+  flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--ds-radius-pill);
+  background: transparent; color: var(--ds-muted); font: inherit; font-size: var(--ds-text-base); font-weight: var(--ds-weight-medium); cursor: pointer;
+}
+.ds-inspector-tab:hover { color: var(--ds-text); }
+.ds-inspector-tab[aria-selected="true"] { background: var(--ds-panel); color: var(--ds-text-strong); box-shadow: var(--ds-shadow-1); }
+/* The body: the panel's one scroll (rule 25). A focused control scrolls fully into view, clear of the edges. */
+.ds-inspector-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: var(--ds-editor-section-gap); padding: var(--ds-editor-pad);
+  scroll-padding-block: var(--ds-editor-pad);
+}
+/* The footer: fixed under the body, a hairline above it (rules 3 and 18). */
+.ds-inspector-foot { flex: none; padding: var(--ds-editor-pad); border-top: var(--ds-border-width) solid var(--ds-border); background: var(--ds-panel); }
+.ds-inspector-foot-body { display: flex; flex-direction: column; gap: var(--ds-editor-label-gap); }
+.ds-inspector-action { min-height: var(--ds-editor-action-h); height: var(--ds-editor-action-h); }
+/* Can't run now: still focusable, quiet, and the reason in words under it (rule 19). */
+.ds-inspector-action[data-blocked] { background: var(--ds-btn-disabled-bg); color: var(--ds-btn-disabled-text); border-color: var(--ds-btn-disabled-edge); cursor: not-allowed; }
+.ds-inspector-why, .ds-inspector-note { margin: 0; font-size: var(--ds-text-sm); line-height: var(--ds-leading-sm); color: var(--ds-muted); }
+.ds-inspector-why { color: var(--ds-text); }
+
 .ds-inspector-panel { display: flex; flex-direction: column; gap: var(--ds-editor-section-gap); min-width: 0; }
 .ds-inspector-section { display: flex; flex-direction: column; gap: var(--ds-editor-row-gap); min-width: 0; }
 .ds-inspector-title {
-  margin: 0; font-family: var(--ds-font-display); font-size: var(--ds-text-sm); line-height: var(--ds-leading-sm);
-  font-weight: var(--ds-weight-semibold); letter-spacing: var(--ds-tracking-label); text-transform: uppercase; color: var(--ds-muted);
+  display: flex; align-items: center; min-height: var(--ds-editor-row-h); margin: 0;
+  font-size: var(--ds-text-md); line-height: var(--ds-leading-md); font-weight: var(--ds-weight-semibold); color: var(--ds-text-strong);
 }
+/* A section that folds: its whole header is the button, the caret at its end (rule 11). */
+.ds-inspector-toggle {
+  flex: 1 1 auto; display: flex; align-items: center; justify-content: space-between; gap: var(--ds-editor-row-gap);
+  height: var(--ds-editor-row-h); padding: 0; border: 0; border-radius: var(--ds-radius-sm); background: transparent;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.ds-inspector-toggle > svg { width: var(--ds-icon); height: var(--ds-icon); flex: none; color: var(--ds-muted); transition: transform var(--ds-dur-fast) var(--ds-ease); }
+.ds-inspector-toggle[aria-expanded="false"] > svg { transform: rotate(-90deg); }
+.ds-inspector-toggle:hover > svg { color: var(--ds-text); }
+.ds-inspector-fold { display: flex; flex-direction: column; gap: var(--ds-editor-row-gap); min-width: 0; }
+.ds-inspector-fold[hidden] { display: none; }
+/* Labels above their controls: 12 px, regular, muted (rule 6). */
 .ds-inspector-row { display: flex; flex-direction: column; gap: var(--ds-editor-label-gap); min-width: 0; }
-.ds-inspector-label { font-weight: var(--ds-weight-medium); color: var(--ds-text); font-size: var(--ds-text-sm); line-height: var(--ds-leading-sm); }
+.ds-inspector-label { font-weight: var(--ds-weight-regular); color: var(--ds-muted); font-size: var(--ds-text-sm); line-height: var(--ds-leading-sm); }
 .ds-inspector-row > .ds-input, .ds-inspector-row > .ds-select, .ds-inspector-row > .ds-affix, .ds-inspector-row > .ds-textarea, .ds-inspector-row > .ds-slider { width: 100%; }
-/* A text box grows with its words: the panel is the one scroll (rule 8). */
-.ds-inspector-row > .ds-textarea { field-sizing: content; min-height: calc(var(--ds-control-h) * 2); resize: none; }
-.ds-inspector-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--ds-editor-row-gap); }
+.ds-inspector .ds-input, .ds-inspector .ds-select, .ds-inspector .ds-affix { height: var(--ds-editor-row-h); min-height: 0; }
+.ds-inspector .ds-affix > input { min-height: 0; }
+/* A text box grows with its words: the panel is the one scroll (rule 25). */
+.ds-inspector-row > .ds-textarea { field-sizing: content; min-height: calc(var(--ds-editor-row-h) * 2); resize: none; }
+/* Two numbers on a row, equal columns, a third for the lock-ratio button (rule 7). */
+.ds-inspector-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--ds-editor-hit); gap: var(--ds-editor-row-gap); align-items: end; }
+/* A number with its one-letter label inside the field, at its start. */
+.ds-affix-lead { align-items: center; }
+.ds-affix-lead > .ds-affix-label { flex: none; display: inline-grid; place-items: center; width: var(--ds-space-24); align-self: stretch; color: var(--ds-muted); font-size: var(--ds-text-sm); cursor: text; }
+.ds-affix-lead > .ds-affix-input { flex: 1 1 auto; min-width: 0; height: 100%; border: 0; background: transparent; padding: 0 var(--ds-space-4) 0 0; color: var(--ds-text); font: inherit; font-variant-numeric: var(--ds-numeric); }
+.ds-app .ds-affix-lead > .ds-affix-input:focus-visible { outline: none; }
+.ds-affix-lead > span { border-left: 0; background: transparent; padding: 0 var(--ds-space-8) 0 0; }
+.ds-affix-lead:has(> input:disabled) { background-color: var(--ds-panel-2); }
+/* Numbers are typed, not spun: no spin buttons inside the panel (the arrow keys step them, rule 27). */
+.ds-inspector input[type="number"] { appearance: textfield; }
+.ds-inspector input[type="number"]::-webkit-inner-spin-button, .ds-inspector input[type="number"]::-webkit-outer-spin-button { appearance: none; }
+/* The slider and its number on one row; the number about 56 px (rule 8). */
+.ds-inspector .ds-slider-number { width: var(--ds-editor-number-w); }
+.ds-inspector .ds-slider-number > input { padding: 0 var(--ds-space-4); text-align: right; }
+.ds-inspector .ds-affix.ds-slider-number > span { padding: 0 var(--ds-space-4); }
+.ds-inspector .ds-slider > input[type="range"] { height: var(--ds-editor-row-h); }
 .ds-inspector-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-editor-row-gap); }
-.ds-inspector-switch { display: flex; width: 100%; align-items: center; }
+.ds-inspector-switch { display: flex; width: 100%; align-items: center; min-height: var(--ds-editor-row-h); padding: 0; }
 .ds-inspector-switch > .ds-choice-text { flex: 1 1 auto; }
-/* Choices in words, side by side and sharing the row's width. */
-.ds-inspector-segmented { display: flex; width: 100%; }
-.ds-inspector-segmented > button { flex: 1 1 0; min-width: 0; }
+/* Choices in words, side by side, one row high and sharing the row's width (rule 12). */
+.ds-segmented.ds-inspector-segmented { display: flex; width: 100%; height: var(--ds-editor-row-h); }
+.ds-segmented.ds-inspector-segmented > button { flex: 1 1 0; min-width: 0; min-height: 0; }
 .ds-segmented > button[aria-checked="true"] { background: var(--ds-panel); color: var(--ds-text-strong); box-shadow: var(--ds-shadow-1); }
 .ds-segmented > button:disabled { opacity: 0.5; cursor: not-allowed; }
-/* Colours: a group of choices (the brand's first), then Custom for any colour. */
+/* An icon alone: 28 px to see, 32 px to hit; its name as a tooltip on hover and focus (rule 10). */
+.ds-inspector-icon {
+  position: relative; flex: none; display: inline-grid; place-items: center; width: var(--ds-editor-hit); height: var(--ds-editor-hit); padding: 0;
+  border: 0; border-radius: var(--ds-radius-md); background: transparent; color: var(--ds-text); cursor: pointer;
+}
+.ds-inspector-icon::before {
+  content: ""; position: absolute; inset: calc((var(--ds-editor-hit) - var(--ds-editor-icon-btn)) / 2); border-radius: var(--ds-radius-md);
+  transition: background-color var(--ds-dur-fast) var(--ds-ease);
+}
+.ds-inspector-icon > svg { position: relative; width: var(--ds-icon); height: var(--ds-icon); }
+.ds-inspector-icon:hover:not(:disabled)::before { background: var(--ds-panel-2); }
+.ds-inspector-icon[aria-pressed="true"]::before { background: var(--ds-selected-bg); box-shadow: inset 0 0 0 var(--ds-border-width) var(--ds-selected-mark); }
+.ds-inspector-icon[aria-pressed="true"] { color: var(--ds-selected-text); }
+.ds-inspector-icon:disabled { color: var(--ds-muted); cursor: not-allowed; }
+.ds-inspector-icon.danger { color: var(--ds-danger); }
+.ds-inspector-icon.danger:hover:not(:disabled)::before { background: var(--ds-danger-soft); }
+.ds-app .ds-inspector-icon:focus-visible { outline: var(--ds-focus-width) solid var(--ds-ring); outline-offset: calc(var(--ds-space-2) * -1); }
+/* The icon button's name, shown on hover and on keyboard focus, hanging from its right edge (or its left). */
+.ds-tip {
+  position: absolute; top: calc(100% + var(--ds-space-4)); right: 0; z-index: var(--ds-z-dropdown); display: none; align-items: center; gap: var(--ds-space-8);
+  padding: var(--ds-space-4) var(--ds-space-8); border-radius: var(--ds-radius-sm); background: var(--ds-text-strong); color: var(--ds-panel);
+  font-size: var(--ds-text-sm); line-height: var(--ds-leading-sm); font-weight: var(--ds-weight-medium); white-space: nowrap; pointer-events: none; box-shadow: var(--ds-shadow-2);
+}
+.ds-inspector-icon[data-tip-at="start"] > .ds-tip { right: auto; left: 0; }
+.ds-tip > kbd { font: inherit; font-weight: var(--ds-weight-regular); }
+.ds-inspector-icon:hover > .ds-tip, .ds-inspector-icon:focus-visible > .ds-tip { display: inline-flex; }
+/* Colours: a group of 28 px choices (the brand's first), then Custom for any colour (rule 9). */
 .ds-swatch-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-editor-row-gap); }
 .ds-swatches { display: flex; flex-wrap: wrap; gap: var(--ds-editor-label-gap); }
 .ds-swatch {
-  display: inline-grid; place-items: center; width: var(--ds-control-h-sm); height: var(--ds-control-h-sm); min-width: var(--ds-control-h-sm); padding: 0;
+  display: inline-grid; place-items: center; width: var(--ds-editor-swatch); height: var(--ds-editor-swatch); min-width: var(--ds-editor-swatch); padding: 0;
   border: var(--ds-border-width) solid var(--ds-border-strong); border-radius: var(--ds-radius-round); background: var(--swatch); cursor: pointer;
 }
 .ds-swatch[aria-checked="true"] { box-shadow: 0 0 0 var(--ds-space-2) var(--ds-panel), 0 0 0 var(--ds-space-4) var(--ds-text-strong); }
@@ -461,17 +568,8 @@
 .ds-swatch-none { background: linear-gradient(to top right, transparent calc(50% - var(--ds-border-width)), var(--ds-danger) 50%, transparent calc(50% + var(--ds-border-width))), var(--ds-panel); }
 /* The tick reads on light and dark colours alike: it carries its own contrasting ring. */
 .ds-swatch > svg { width: var(--ds-icon); height: var(--ds-icon); color: var(--ds-on-media); filter: drop-shadow(0 0 var(--ds-space-2) var(--ds-media-shade)); }
-.ds-swatch-custom { display: inline-flex; align-items: center; gap: var(--ds-editor-label-gap); min-height: var(--ds-control-h-sm); cursor: pointer; font-size: var(--ds-text-sm); color: var(--ds-text); }
-.ds-swatch-input { width: var(--ds-control-h-sm); height: var(--ds-control-h-sm); padding: 0; border: var(--ds-border-width) solid var(--ds-border-strong); border-radius: var(--ds-radius-round); background: var(--ds-panel); cursor: pointer; }
-/* "More": rare settings, folded. */
-.ds-more-summary {
-  display: flex; align-items: center; gap: var(--ds-editor-label-gap); min-height: var(--ds-control-h-sm); width: fit-content;
-  list-style: none; cursor: pointer; font-size: var(--ds-text-sm); font-weight: var(--ds-weight-medium); color: var(--ds-text); border-radius: var(--ds-radius-sm);
-}
-.ds-more-summary::-webkit-details-marker { display: none; }
-.ds-more-summary > svg { width: var(--ds-icon); height: var(--ds-icon); color: var(--ds-muted); transition: transform var(--ds-dur-fast) var(--ds-ease); }
-.ds-more[open] > .ds-more-summary > svg { transform: rotate(90deg); }
-.ds-more-body { display: flex; flex-direction: column; gap: var(--ds-editor-row-gap); padding-top: var(--ds-editor-row-gap); }
+.ds-swatch-custom { display: inline-flex; align-items: center; gap: var(--ds-editor-label-gap); min-height: var(--ds-editor-swatch); cursor: pointer; font-size: var(--ds-text-sm); color: var(--ds-text); }
+.ds-swatch-input { width: var(--ds-editor-swatch); height: var(--ds-editor-swatch); padding: 0; border: var(--ds-border-width) solid var(--ds-border-strong); border-radius: var(--ds-radius-round); background: var(--ds-panel); cursor: pointer; }
 
 /* ── Buttons ───────────────────────────────────────────────────────────── */
 .ds-btn {
@@ -1022,6 +1120,9 @@
 .ds-gallery-toc { position: sticky; top: calc(var(--ds-topbar-h) + var(--ds-space-16)); display: flex; flex-direction: column; gap: var(--ds-space-2); max-height: calc(100dvh - var(--ds-topbar-h) - var(--ds-space-32)); overflow-y: auto; }
 .ds-gallery-toc a { display: flex; align-items: center; min-height: var(--ds-control-h-sm); padding: 0 var(--ds-space-8); border-radius: var(--ds-radius-sm); color: var(--ds-muted); text-decoration: none; font-size: var(--ds-text-sm); }
 .ds-gallery-toc a:hover { background: var(--ds-panel-2); color: var(--ds-text); }
+/* The right panel specimen: the panel's own width, a short height so its body scrolls under the footer. */
+.ds-gallery-panel { display: flex; width: var(--ds-editor-panel); max-width: 100%; height: 420px; border: var(--ds-border-width) solid var(--ds-border); border-radius: var(--ds-radius-md); overflow: hidden; }
+.ds-gallery-panel > .ds-inspector { flex: 1 1 auto; border-left: 0; }
 @media (max-width: 1024px) { .ds-gallery { grid-template-columns: minmax(0, 1fr); } .ds-gallery-toc { display: none; } }
 .ds-specimen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ds-space-16); }
 .ds-specimen.stack { grid-template-columns: minmax(0, 1fr); }

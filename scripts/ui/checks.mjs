@@ -329,15 +329,17 @@ export function providerNamesOnPage({ source }) {
   return found.filter((f) => { const k = f.where + f.text; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 40);
 }
 
-// The editor rules that can be measured (docs/editor-rules.md). On every page: no toast over a
-// panel, a primary action or the page strip (rule 1, the toasts' rule in components/ds/toast.tsx).
-// On any page with the canvas editor: the right panel's width (rule 2), nothing from a panel over
-// the canvas (rule 1), the section order (rule 3), spacing from the four editor tokens and no
-// margins on single elements (rule 4), a plain-word label on every control (rule 5), one vertical
-// scroll with nothing nested or sideways (rule 8) and the save status in the canvas bar
-// (rule 9). Self-contained: it runs in the page. Each list holds what broke the rule.
+// The right panel rules that can be measured (docs/right-panel-rules.md, "What check:ui measures"), and the
+// editor's own (docs/editor-rules.md). On every page: no toast over a panel, a primary action or the page strip
+// (the toasts' rule in components/ds/toast.tsx). On the canvas editor: the save status in the canvas bar and
+// nothing from a panel over the canvas. On every right panel ([data-panel]): its width, a header and a body,
+// the element-first section order, spacing from the four tokens with nothing touching, one row height for
+// every control, targets of 24 px, a label on every control, folding headers and radio groups as the keyboard
+// needs them, one scroll, and every control in full view once focused. On every page: every control is what the
+// pointer reaches, nothing drawn over it. Self-contained: it runs in the page.
+// Each list holds what broke the rule.
 export function editorRules() {
-  const out = { editorPanelWidth: [], editorPanelOverCanvas: [], editorToastOverPanels: [], editorSectionOrder: [], editorSpacing: [], editorUnlabelled: [], editorNestedScroll: [], editorSaveStatus: [] };
+  const out = { editorPanelWidth: [], editorPanelOverCanvas: [], editorToastOverPanels: [], editorSectionOrder: [], editorSpacing: [], editorUnlabelled: [], editorNestedScroll: [], editorSaveStatus: [], panelTouching: [], panelControlHeight: [], panelTargets: [], panelStructure: [], panelFocusCovered: [], controlsCovered: [] };
   const describe = (el) => {
     const cls = typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '';
     const name = (el.getAttribute('aria-label') || el.innerText || el.value || el.getAttribute('title') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
@@ -369,74 +371,242 @@ export function editorRules() {
       }
     }
   }
-  const editor = document.querySelector('.canvas-editor:not(.canvas-editor-state)');
-  if (!editor || !editor.getBoundingClientRect().width) return out;
   const words = (el) => !!el && shown(el) && el.innerText.trim().length > 0;
   const tokenPx = (name) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || NaN;
-  const panel = editor.querySelector('.canvas-inspector'), box = editor.querySelector('.canvas-box');
-  // Rule 9: the save status, always visible in the canvas bar.
-  const status = editor.querySelector('.canvas-bar [data-save-status]');
-  if (!status || !words(status)) out.editorSaveStatus.push({ el: status ? describe(status) : 'no [data-save-status] in .canvas-bar' });
-  if (!panel || !shown(panel)) return out;
-  const p = panel.getBoundingClientRect(), beside = box && box.getBoundingClientRect().right <= p.left + 1;
-  // Rule 2: 340 px whenever the panel sits beside the canvas (desktop widths).
-  const want = tokenPx('--ds-editor-panel');
-  if (beside && Math.abs(p.width - want) > 1) out.editorPanelWidth.push({ el: describe(panel), width: Math.round(p.width), want });
-  // Rule 1: what is drawn at points across the canvas is the canvas (or its own text box), never a panel.
-  if (box && shown(box)) {
-    const b = box.getBoundingClientRect(), seen = new Set();
-    for (let i = 1; i < 5; i++) for (let j = 1; j < 5; j++) {
-      const top = document.elementFromPoint(b.left + (b.width * i) / 5, b.top + (b.height * j) / 5);
-      if (!top || box.contains(top) || top.closest('[role="dialog"],[role="menu"],[role="tooltip"],.ds-toast,dialog[open]')) continue;
-      const d = describe(top);
-      if (!seen.has(d)) { seen.add(d); out.editorPanelOverCanvas.push({ el: d }); }
-    }
+  const editor = document.querySelector('.canvas-editor:not(.canvas-editor-state)');
+  const inEditor = !!editor && editor.getBoundingClientRect().width > 0;
+  const box = inEditor ? editor.querySelector('.canvas-box') : null;
+  // Rule 9 of the editor: the save status, always visible in the canvas bar.
+  if (inEditor) {
+    const status = editor.querySelector('.canvas-bar [data-save-status]');
+    if (!status || !words(status)) out.editorSaveStatus.push({ el: status ? describe(status) : 'no [data-save-status] in .canvas-bar' });
   }
-  // Rule 3: sections in the fixed order (a section that does not apply is left out, never moved).
-  const ORDER = ['position', 'appearance', 'text', 'effects', 'arrange'];
-  const order = [...panel.querySelectorAll('[data-editor-section]')].map((s) => ORDER.indexOf(s.getAttribute('data-editor-section'))).filter((i) => i >= 0);
-  for (let i = 1; i < order.length; i++) if (order[i] < order[i - 1]) out.editorSectionOrder.push({ el: ORDER[order[i]] + ' after ' + ORDER[order[i - 1]] });
-  // Rule 4: the panel's padding is --ds-editor-pad; gaps between rows, sections and a label
-  // and its control are one of the four tokens; nothing inside the panel sets its own margin
-  // (the inside of a control, its own box, is not layout).
-  const allowed = new Set(['--ds-editor-label-gap', '--ds-editor-row-gap', '--ds-editor-pad', '--ds-editor-section-gap'].map(tokenPx));
-  const pad = getComputedStyle(panel);
-  if (['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'].some((k) => parseFloat(pad[k]) !== tokenPx('--ds-editor-pad'))) out.editorSpacing.push({ el: describe(panel), padding: pad.padding });
-  const CONTROL = 'button, input, select, textarea, [role="slider"], [role="switch"], [role="radio"], [role="tab"], summary, .ds-btn, svg';
-  for (const el of panel.querySelectorAll('*')) {
-    if (!shown(el) || el.parentElement?.closest(CONTROL)) continue;
-    const cs = getComputedStyle(el);
-    const margin = ['marginTop', 'marginRight', 'marginBottom', 'marginLeft'].map((k) => parseFloat(cs[k]) || 0);
-    if (margin.some((m) => Math.abs(m) > 0.5)) out.editorSpacing.push({ el: describe(el), margin: cs.margin });
-    if (!/flex|grid/.test(cs.display) || el.matches(CONTROL)) continue;
-    for (const g of [cs.rowGap, cs.columnGap]) { const v = parseFloat(g); if (v > 0.5 && !allowed.has(v)) out.editorSpacing.push({ el: describe(el), gap: g }); }
-  }
-  // Rule 5: every control has words a person can read: its own (a button, a tab), or a visible label.
-  // A choice in a labelled group of choices (a colour swatch: role="radio" in a role="radiogroup") is
-  // labelled by the group's visible words, as a radio input is by its legend; its own name is its value.
-  // A button is never labelled by words beside it: an icon-only row stays an icon-only row.
-  const rowLabel = (el) => el.closest('[data-editor-row]')?.querySelector('[data-editor-label]');
-  const labelledBy = (el) => (el.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean).map((id) => document.getElementById(id)).some(words);
-  const labelled = (el) => {
-    if (el.matches('[role="radio"]:not(input)')) {
-      const group = el.closest('[role="radiogroup"]');
-      return words(el) || (!!group && (labelledBy(group) || words(rowLabel(group))));
+  // Every right panel on the page (docs/right-panel-rules.md): the editor's, a tool page's, the gallery's specimen.
+  const panels = [...document.querySelectorAll('[data-panel]')].filter(shown);
+  // A panel's own sizes are read inside it: on a touch screen its row and hit heights are the touch size.
+  const inside = (panel, name) => parseFloat(getComputedStyle(panel).getPropertyValue(name)) || NaN;
+  const near = (a, b) => Math.abs(a - b) <= 1;
+  for (const panel of panels) {
+    const p = panel.getBoundingClientRect();
+    const head = panel.querySelector(':scope > [data-panel-header]'), body = panel.querySelector(':scope > [data-panel-body]'), foot = panel.querySelector(':scope > [data-panel-footer]');
+    // Rule 2: 340 px whenever the panel sits beside the canvas or the results (the editor's beside its canvas;
+    // any other at 1024 px and wider, where it is docked, not a sheet).
+    const want = tokenPx('--ds-editor-panel');
+    const editors = inEditor && editor.contains(panel);
+    const beside = editors ? !!box && box.getBoundingClientRect().right <= p.left + 1 : window.innerWidth >= 1024 && !panel.closest('.ds-specimen-pane');
+    if (beside && Math.abs(p.width - want) > 1) out.editorPanelWidth.push({ el: describe(panel), width: Math.round(p.width), want });
+    // Rule 1: what is drawn at points across the canvas is the canvas (or its own text box), never a panel.
+    if (editors && box && shown(box)) {
+      const b = box.getBoundingClientRect(), seen = new Set();
+      for (let i = 1; i < 5; i++) for (let j = 1; j < 5; j++) {
+        const top = document.elementFromPoint(b.left + (b.width * i) / 5, b.top + (b.height * j) / 5);
+        if (!top || box.contains(top) || top.closest('[role="dialog"],[role="menu"],[role="tooltip"],.ds-toast,dialog[open]')) continue;
+        const d = describe(top);
+        if (!seen.has(d)) { seen.add(d); out.editorPanelOverCanvas.push({ el: d }); }
+      }
     }
-    if (el.matches('button, summary, .ds-btn, [role="tab"]')) return words(el) || [...(el.labels || [])].some(words);
-    if ([...(el.labels || [])].some(words)) return true;
-    if (labelledBy(el)) return true;
-    const legend = el.closest('fieldset')?.querySelector('legend');
-    return words(legend) || words(rowLabel(el));
+    // Rule 3: a header and a body, the body the panel's one scroll.
+    if (!head || !body) { out.panelStructure.push({ el: describe(panel), missing: !head ? 'header' : 'body' }); continue; }
+    // Rules 13 and 14: sections in the element-first order; Position and size and Opacity never before the element's own.
+    const ORDER = ['page', 'layers', 'align', 'group', 'text', 'paragraph', 'photo', 'colours', 'stroke', 'effects', 'corners', 'position', 'opacity', 'credit', 'inputs', 'prompt', 'format', 'style', 'tool', 'advanced'];
+    const ids = [...body.querySelectorAll('[data-editor-section]')].filter(shown).map((s) => s.getAttribute('data-editor-section'));
+    const order = ids.map((id) => ORDER.indexOf(id));
+    for (let i = 0; i < order.length; i++) {
+      if (order[i] < 0) out.editorSectionOrder.push({ el: ids[i] + ' is not a known section' });
+      else if (i > 0 && order[i] < order[i - 1]) out.editorSectionOrder.push({ el: ids[i] + ' after ' + ids[i - 1] });
+    }
+    if (ids.length > 1 && ['position', 'opacity'].includes(ids[0])) out.editorSectionOrder.push({ el: ids[0] + ' comes first' });
+    // Rule 4: the body's padding is --ds-editor-pad on every side, the header's and footer's at their sides; gaps
+    // are one of the four tokens; nothing inside sets its own margin (the inside of a control is not layout).
+    const allowed = new Set(['--ds-editor-label-gap', '--ds-editor-row-gap', '--ds-editor-pad', '--ds-editor-section-gap'].map(tokenPx));
+    const pad = tokenPx('--ds-editor-pad');
+    const padOf = (el, sides) => sides.some((k) => Math.abs(parseFloat(getComputedStyle(el)[k]) - pad) > 0.5);
+    if (padOf(body, ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'])) out.editorSpacing.push({ el: describe(body), padding: getComputedStyle(body).padding });
+    for (const z of [head, foot]) if (z && padOf(z, ['paddingRight', 'paddingLeft'])) out.editorSpacing.push({ el: describe(z), padding: getComputedStyle(z).padding });
+    const CONTROL = 'button, input, select, textarea, [role="slider"], [role="switch"], [role="radio"], [role="tab"], summary, .ds-btn, svg, [role="radiogroup"], [role="tablist"], .ds-segmented, .ds-affix, .ds-slider, .ds-switch, .ds-check, .ds-tip';
+    for (const el of panel.querySelectorAll('*')) {
+      if (!shown(el) || el.parentElement?.closest(CONTROL)) continue;
+      const cs = getComputedStyle(el);
+      const margin = ['marginTop', 'marginRight', 'marginBottom', 'marginLeft'].map((k) => parseFloat(cs[k]) || 0);
+      if (margin.some((m) => Math.abs(m) > 0.5) && !el.matches('.ds-sr-only')) out.editorSpacing.push({ el: describe(el), margin: cs.margin });
+      if (!/flex|grid/.test(cs.display) || el.matches(CONTROL)) continue;
+      for (const g of [cs.rowGap, cs.columnGap]) { const v = parseFloat(g); if (v > 0.5 && !allowed.has(v)) out.editorSpacing.push({ el: describe(el), gap: g }); }
+      // Rule 4, "nothing touching": two things laid out side by side or one under the other keep a gap of at least
+      // the smallest token (4 px) between them; none overlaps another.
+      // Only what a person sees as one thing is compared (a control, a label, words, a picture); a wrapper's own
+      // box is not (what is inside it is compared in its turn).
+      const leaf = (k) => k.matches(CONTROL + ', p, label, span, h2, h3, h4, img, kbd, .ds-badge') || !k.children.length;
+      const kids = [...el.children].filter((k) => shown(k) && leaf(k) && !['absolute', 'fixed'].includes(getComputedStyle(k).position) && !k.matches('.ds-sr-only'));
+      for (let i = 0; i < kids.length; i++) for (let j = i + 1; j < kids.length; j++) {
+        const a = kids[i].getBoundingClientRect(), b = kids[j].getBoundingClientRect();
+        if (!a.width || !a.height || !b.width || !b.height) continue;
+        const gx = Math.max(b.left - a.right, a.left - b.right), gy = Math.max(b.top - a.bottom, a.top - b.bottom);
+        if (Math.max(gx, gy) < tokenPx('--ds-editor-label-gap') - 0.5) out.panelTouching.push({ el: describe(kids[i]), with: describe(kids[j]), gap: Math.round(Math.max(gx, gy)) });
+      }
+    }
+    // Rules 5, 9 and 10: every control in the body one row high; an icon button's hit area the hit size; a swatch
+    // 28 px; the footer's primary button the action's height. A text box, a slider's track and a preset tile
+    // (a picture to pick) are not rows.
+    const rowH = inside(panel, '--ds-editor-row-h'), hit = inside(panel, '--ds-editor-hit'), swatch = inside(panel, '--ds-editor-swatch'), action = inside(panel, '--ds-editor-action-h');
+    const ROWS = '.ds-input, .ds-select, .ds-affix, .ds-btn:not(.ds-inspector-action), .ds-inspector-segmented, .ds-inspector-tabs, .ds-colour-button, .ds-font-button, .ds-inspector-toggle, .ds-inspector-switch, .ds-inspector-name';
+    for (const el of panel.querySelectorAll(ROWS)) {
+      if (!shown(el) || el.parentElement?.closest('.ds-affix, .ds-inspector-segmented, .ds-menu-list, [role="dialog"]')) continue;
+      const h = el.getBoundingClientRect().height;
+      if (!near(h, rowH)) out.panelControlHeight.push({ el: describe(el), height: Math.round(h), want: rowH });
+    }
+    for (const el of panel.querySelectorAll('.ds-inspector-icon, .ds-inspector-type')) {
+      const r = el.getBoundingClientRect();
+      if (shown(el) && el.matches('.ds-inspector-icon') && (!near(r.width, hit) || !near(r.height, hit))) out.panelControlHeight.push({ el: describe(el), size: `${Math.round(r.width)}x${Math.round(r.height)}`, want: hit });
+    }
+    for (const el of panel.querySelectorAll('.ds-swatch')) {
+      const r = el.getBoundingClientRect();
+      if (shown(el) && !el.closest('[role="dialog"]') && (!near(r.width, swatch) || !near(r.height, swatch))) out.panelControlHeight.push({ el: describe(el), size: `${Math.round(r.width)}x${Math.round(r.height)}`, want: swatch });
+    }
+    if (foot) for (const el of foot.querySelectorAll('.ds-inspector-action')) if (shown(el) && !near(el.getBoundingClientRect().height, action)) out.panelControlHeight.push({ el: describe(el), height: Math.round(el.getBoundingClientRect().height), want: action });
+    const header = head.querySelector('[data-panel-title]');
+    if (header && !near(header.getBoundingClientRect().height, inside(panel, '--ds-editor-header-h'))) out.panelStructure.push({ el: describe(header), height: Math.round(header.getBoundingClientRect().height), want: inside(panel, '--ds-editor-header-h') });
+    // Rule 24: everything to click is at least 24 x 24 (WCAG 2.5.8).
+    const min = tokenPx('--ds-tap-min') || 24;
+    for (const el of panel.querySelectorAll('button, a[href], input:not([type="hidden"]), select, textarea, summary, [role="radio"], [role="tab"]')) {
+      if (!shown(el) || el.closest('.ds-affix, [role="dialog"]') && !el.matches('.ds-affix-input')) continue;
+      const target = el.matches('.ds-affix-input') ? el.closest('.ds-affix') : el.matches('input[type="checkbox"]') && el.closest('label') ? el.closest('label') : el;
+      const r = target.getBoundingClientRect();
+      if (r.width < min - 0.5 || r.height < min - 0.5) out.panelTargets.push({ el: describe(el), size: `${Math.round(r.width)}x${Math.round(r.height)}` });
+    }
+    // Rules 6, 10 and 24: every control has words a person can read: its own (a button, a tab), or a visible label.
+    // A choice in a labelled group of choices (a colour swatch: role="radio" in a role="radiogroup") is
+    // labelled by the group's visible words, as a radio input is by its legend; its own name is its value.
+    // An icon button is labelled by its name and the tooltip that shows it (its own .ds-tip, or its title).
+    const rowLabel = (el) => el.closest('[data-editor-row]')?.querySelector('[data-editor-label]');
+    const labelledBy = (el) => (el.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean).map((id) => document.getElementById(id)).some(words);
+    const iconNamed = (el) => !!(el.getAttribute('aria-label') || '').trim() && (!!el.querySelector(':scope > .ds-tip')?.textContent.trim() || !!(el.getAttribute('title') || '').trim());
+    const labelled = (el) => {
+      if (el.matches('[role="radio"]:not(input)')) {
+        const group = el.closest('[role="radiogroup"]');
+        return words(el) || (!!group && (labelledBy(group) || words(rowLabel(group))));
+      }
+      if (el.matches('.ds-inspector-icon, .ds-btn.icon')) return words(el) || iconNamed(el);
+      if (el.matches('button, summary, .ds-btn, [role="tab"]')) return words(el) || [...(el.labels || [])].some(words);
+      if ([...(el.labels || [])].some(words)) return true;
+      if (labelledBy(el)) return true;
+      if (el.matches('.ds-inspector-name') && (el.getAttribute('aria-label') || '').trim()) return true;
+      const legend = el.closest('fieldset')?.querySelector('legend');
+      return words(legend) || words(rowLabel(el));
+    };
+    for (const el of panel.querySelectorAll('button, input:not([type="hidden"]), select, textarea, [role="slider"], [role="switch"], [role="radio"], [role="tab"], summary')) {
+      if (shown(el) && !labelled(el)) out.editorUnlabelled.push({ el: describe(el) });
+    }
+    // Rules 11 and 12: a section header that folds is a button in a heading, with aria-expanded and aria-controls
+    // naming the part it folds (shown when expanded, hidden when not); a radio group has exactly one Tab stop.
+    // (A button that opens a popover or a menu, aria-haspopup, is not a section header.)
+    for (const t of body.querySelectorAll('[data-editor-section] > :is(h2, h3, h4) [aria-expanded], [data-editor-section] .ds-inspector-toggle')) {
+      if (!shown(t) || t.closest('.ds-menu, [role="dialog"]') || t.hasAttribute('aria-haspopup')) continue;
+      const part = document.getElementById(t.getAttribute('aria-controls') || '');
+      if (!t.matches('h2 > button, h3 > button, h4 > button')) out.panelStructure.push({ el: describe(t), why: 'not a button in a heading' });
+      else if (!part) out.panelStructure.push({ el: describe(t), why: 'aria-controls names nothing' });
+      else if ((t.getAttribute('aria-expanded') === 'true') === part.hidden) out.panelStructure.push({ el: describe(t), why: 'aria-expanded says the opposite of what shows' });
+    }
+    for (const g of panel.querySelectorAll('[role="radiogroup"], [role="tablist"]')) {
+      if (!shown(g) || g.closest('[role="dialog"]')) continue;
+      const stops = [...g.querySelectorAll('[role="radio"], [role="tab"]')].filter((r) => r.tabIndex === 0 && !r.disabled);
+      if (stops.length !== 1 && g.querySelector('[role="radio"]:not(:disabled), [role="tab"]:not(:disabled)')) out.panelStructure.push({ el: describe(g), tabStops: stops.length });
+      if (g.matches('.ds-inspector-segmented') && g.querySelectorAll('[role="radio"]').length > 4) out.panelStructure.push({ el: describe(g), why: 'more than four choices in a segmented control' });
+    }
+    // Rule 25: one vertical scroll (the body's), never sideways, nothing nested.
+    if (body.scrollWidth > body.clientWidth + 1) out.editorNestedScroll.push({ el: describe(body) + ' scrolls sideways', by: body.scrollWidth - body.clientWidth });
+    if (panel.scrollWidth > panel.clientWidth + 1) out.editorNestedScroll.push({ el: describe(panel) + ' scrolls sideways', by: panel.scrollWidth - panel.clientWidth });
+    for (const el of panel.querySelectorAll('*')) {
+      if (el === body) continue;
+      const cs = getComputedStyle(el);
+      const scrolls = (/auto|scroll/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1) || (/auto|scroll/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 1);
+      if (scrolls && shown(el)) out.editorNestedScroll.push({ el: describe(el) });
+    }
+    // Rules 23 and 27: each control in the body, once focused (as the keyboard would), is in full view: not under
+    // the header or the footer, and not cut off by the body's edges. The page's own focus and scroll are put back.
+    const was = document.activeElement, top = body.scrollTop, pageX = window.scrollX, pageY = window.scrollY;
+    const focusable = [...body.querySelectorAll('button, input:not([type="hidden"]), select, textarea, a[href], [tabindex="0"]')].filter((el) => shown(el) && !el.disabled && el.tabIndex >= 0).slice(0, 80);
+    for (const el of focusable) {
+      el.focus({ focusVisible: false });
+      if (document.activeElement !== el) continue;
+      // Measured after the focus, which scrolls the body and, when the panel is not all in view, the page too.
+      const r = el.getBoundingClientRect(), v = body.getBoundingClientRect(), zones = [head, foot].filter(Boolean).map((z) => z.getBoundingClientRect());
+      const covered = zones.some((z) => r.left < z.right && r.right > z.left && r.top < z.bottom - 0.5 && r.bottom > z.top + 0.5);
+      const cut = r.top < v.top - 0.5 || r.bottom > v.bottom + 0.5;
+      if (covered || cut) out.panelFocusCovered.push({ el: describe(el), why: covered ? 'under the header or footer' : 'cut off by the body' });
+    }
+    body.scrollTop = top;
+    if (window.scrollX !== pageX || window.scrollY !== pageY) window.scrollTo(pageX, pageY);
+    if (was && was !== document.body && typeof was.focus === 'function') was.focus({ preventScroll: true }); else if (document.activeElement && body.contains(document.activeElement)) document.activeElement.blur();
+  }
+  // Every control is what the pointer reaches at its middle (CI on feat/right-panel-system: the colour list, opened
+  // upwards from a row low in the panel, lay over the Design and Layers tabs and the page's top bar). Three parts:
+  // - Something static drawn over a control counts, once per control.
+  // - An overlay a person opened (a menu, a non-modal dialog, a listbox or a popover, its opener saying
+  //   aria-expanded="true") lies over what is under it on purpose: the controls it covers don't count.
+  // - But each such overlay stays inside its place, or counts once: one opened from a panel's body inside that body
+  //   (never the panel's header with its tabs, nor its footer); any other never over its own opener, nor over a page
+  //   bar it was not opened from (the top bar, the phone's bar, the canvas bars).
+  // Only what is in view is pointed at: inside the window and every box that clips it (a control scrolled below its
+  // panel is reached by scrolling). A modal dialog covers the page on purpose, so then only what is in it counts.
+  // Toasts have their own rule (above).
+  const modal = (d) => { if (d.getAttribute('aria-modal') === 'true' || d.getAttribute('role') === 'alertdialog') return true; try { return d.matches(':modal'); } catch { return d.tagName === 'DIALOG'; } };
+  const modals = [...document.querySelectorAll('dialog[open], [role="dialog"], [role="alertdialog"]')].filter((d) => shown(d) && modal(d));
+  const scope = modals.length ? modals[modals.length - 1] : document;
+  const OVERLAY = '[role="menu"], [role="dialog"], [role="listbox"], [data-editor-popover], [data-radix-popper-content-wrapper]';
+  const BARS = '.ds-topbar, .studio-phonebar, .canvas-bar, .ds-canvas-bar';
+  const expanded = [...document.querySelectorAll('[aria-expanded="true"]')].filter(shown);
+  // Its opener: the control whose aria-controls names it (or something in it); else the nearest control that says it
+  // opens a popup (the editor's font and colour popovers name none). No opener: nobody opened it, so it is static.
+  const openerOf = (o) => {
+    const ids = new Set([o, ...o.querySelectorAll('[id]')].map((e) => e.id).filter(Boolean));
+    const named = expanded.find((t) => !o.contains(t) && (t.getAttribute('aria-controls') || '').split(/\s+/).some((id) => ids.has(id)));
+    if (named) return named;
+    const b = o.getBoundingClientRect();
+    let best = null, far = Infinity;
+    for (const t of expanded) {
+      if (!t.hasAttribute('aria-haspopup') || o.contains(t)) continue;
+      const q = t.getBoundingClientRect(), d = Math.hypot(Math.max(b.left - q.right, q.left - b.right, 0), Math.max(b.top - q.bottom, q.top - b.bottom, 0));
+      if (d < far) { far = d; best = t; }
+    }
+    return best;
   };
-  for (const el of panel.querySelectorAll('button, input:not([type="hidden"]), select, textarea, [role="slider"], [role="switch"], [role="radio"], [role="tab"], summary')) {
-    if (shown(el) && !labelled(el)) out.editorUnlabelled.push({ el: describe(el) });
+  const overlaps = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+  const opened = [];
+  for (const o of document.querySelectorAll(OVERLAY)) {
+    if (!shown(o) || modal(o) || o.parentElement?.closest(OVERLAY)) continue;
+    const from = openerOf(o);
+    if (!from) continue;
+    opened.push(o);
+    const r = o.getBoundingClientRect(), body = from.closest('[data-panel-body]');
+    if (body) {
+      const v = body.getBoundingClientRect();
+      if (r.top < v.top - 1 || r.bottom > v.bottom + 1 || r.left < v.left - 1 || r.right > v.right + 1) out.controlsCovered.push({ el: describe(o), from: describe(from), outside: 'its panel body' });
+      continue;
+    }
+    if (overlaps(r, from.getBoundingClientRect())) out.controlsCovered.push({ el: describe(o), from: describe(from), over: 'its own opener' });
+    for (const bar of document.querySelectorAll(BARS)) if (shown(bar) && !bar.contains(from) && overlaps(r, bar.getBoundingClientRect())) out.controlsCovered.push({ el: describe(o), from: describe(from), over: describe(bar) });
   }
-  // Rule 8: one vertical scroll (the panel's own), never sideways, nothing nested.
-  if (panel.scrollWidth > panel.clientWidth + 1) out.editorNestedScroll.push({ el: describe(panel) + ' scrolls sideways', by: panel.scrollWidth - panel.clientWidth });
-  for (const el of panel.querySelectorAll('*')) {
-    const cs = getComputedStyle(el);
-    const scrolls = (/auto|scroll/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1) || (/auto|scroll/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 1);
-    if (scrolls && shown(el)) out.editorNestedScroll.push({ el: describe(el) });
+  const inView = (el) => {
+    const a = { top: 0, left: 0, bottom: innerHeight, right: innerWidth };
+    for (let n = el.parentElement; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (!/auto|scroll|hidden|clip/.test(cs.overflowX + ' ' + cs.overflowY)) continue;
+      const q = n.getBoundingClientRect();
+      a.top = Math.max(a.top, q.top); a.left = Math.max(a.left, q.left); a.bottom = Math.min(a.bottom, q.bottom); a.right = Math.min(a.right, q.right);
+    }
+    const r = el.getBoundingClientRect();
+    return r.top >= a.top && r.left >= a.left && r.bottom <= a.bottom && r.right <= a.right;
+  };
+  const CONTROLS = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=menuitem], [role=switch], [role=checkbox], [tabindex]:not([tabindex="-1"])';
+  for (const el of [...scope.querySelectorAll(CONTROLS)].slice(0, 600)) {
+    if (!shown(el) || Number(getComputedStyle(el).opacity) <= 0.01 || !inView(el)) continue;
+    const r = el.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (!hit || hit === el || el.contains(hit) || hit.contains(el) || hit.closest('.ds-toasts')) continue;
+    const label = el.id ? document.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null;
+    if ((label && label.contains(hit)) || el.closest('label')?.contains(hit)) continue;
+    // Under an overlay a person opened: on purpose (its place is held above).
+    if (opened.some((o) => o.contains(hit) && !o.contains(el))) continue;
+    out.controlsCovered.push({ el: describe(el), by: describe(hit) });
   }
   for (const k of Object.keys(out)) out[k] = out[k].slice(0, 12);
   return out;

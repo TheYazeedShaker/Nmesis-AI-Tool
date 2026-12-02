@@ -30,7 +30,13 @@
     "editorSpacing": 0,
     "editorUnlabelled": 0,
     "editorNestedScroll": 0,
-    "editorSaveStatus": 0
+    "editorSaveStatus": 0,
+    "panelTouching": 0,
+    "panelControlHeight": 0,
+    "panelTargets": 0,
+    "panelStructure": 0,
+    "panelFocusCovered": 0,
+    "controlsCovered": 0
   },
   "byScreen": {
     "account-menu": {"focusWithoutIndicator":2},

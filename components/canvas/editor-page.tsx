@@ -31,10 +31,11 @@ import {fitTextHeight} from './measure';
 import {editorHref} from './open-in-editor';
 import {PageStrip} from './page-strip';
 import {SaveStatus} from './save-status';
-import {DesignPanel,type PanelActions} from './design-panel';
+import {DesignPanel,SelectionHeader,type PanelActions} from './design-panel';
 import {LayersPanel,type SelectMode} from './layers-panel';
 import {ShortcutsDialog} from './shortcuts';
-import {InspectorTabPanel,InspectorTabs} from '@/components/ds/inspector';
+import {InspectorShell,InspectorTabPanel,InspectorTabs,PanelMemory} from '@/components/ds/inspector';
+import {personHash} from './recent';
 import {VersionHistory,type Version} from './version-history';
 import {deviceCopy,useAutosave} from './use-autosave';
 import {editedBy,usePresence} from './use-presence';
@@ -211,6 +212,8 @@ function Editor({opened,mayEdit,onRetry,onSwitched,onBack}:{opened:Ready;mayEdit
  const [versionsOpen,setVersionsOpen]=React.useState(false);
  const [keysOpen,setKeysOpen]=React.useState(false);
  const [tab,setTab]=React.useState<'design'|'layers'>('design');
+ // Which panel sections this person keeps open, on this device (docs/right-panel-rules.md, rule 11).
+ const who=useAccount()?.user?.email||'',panelMemory=who?'nmesis.panel.sections.'+personHash(who):'';
  const [hint,setHint]=React.useState(()=>mayEdit&&!hintSeen());
  const canvasBox=React.useRef<HTMLDivElement>(null),handle=React.useRef<StageHandle>({stage:null,ui:null,colourAt:()=>null,averageUnder:()=>null});
  // The soft lock: someone else editing opens it read only, with "Edit anyway".
@@ -310,6 +313,11 @@ function Editor({opened,mayEdit,onRetry,onSwitched,onBack}:{opened:Ready;mayEdit
  function removeSelected(){
   if(!selection.length||readOnly)return;const n=selection.length;
   if(change(d=>{for(const id of selection)edit.remove(d,id)})){setPicked([]);if(n>1)toaster.toast({kind:'ok',message:`${n} layers deleted.`,action:{label:'Undo',run:()=>setHistory(undo)}})}
+ }
+ /** The header's Lock and Hide: every selected layer at once, one undo step. */
+ function flagSelected(flag:'hidden'|'locked',on:boolean){
+  if(!selection.length||readOnly)return;
+  change(d=>{for(const id of selection)edit.setFlags(d,id,flag==='hidden'?{hidden:on}:{locked:on})});
  }
  function order(to:'forward'|'backward'|'front'|'back'){
   if(!selection.length||readOnly)return;
@@ -469,6 +477,7 @@ function Editor({opened,mayEdit,onRetry,onSwitched,onBack}:{opened:Ready;mayEdit
  const selectedWords=!selection.length?'':picked1?`, ${picked1.name} selected`:`, ${selection.length} layers selected`;
  const baseLabel=bg?.kind==='colour'?'A plain colour':doc.base!==visual.id?'The original picture (kept as it is)':'Your picture (kept as it is)';
  const actions:PanelActions={change,endGesture,duplicate:duplicateSelected,remove:removeSelected,group,ungroup,order,align,distribute,typeOnCanvas:startTyping,
+  flag:flagSelected,rename:(lid,name)=>change(d=>edit.rename(d,lid,name)),showLayers:()=>setTab('layers'),
   pickFromCanvas,fontMissing:fonts.missing,family:l=>fonts.family(l.font,l.fontWeight,l.italic).family,behind};
  const scaleNow=shownWidth>0?shownWidth/doc.width:0;
  const focusCanvas=()=>canvasBox.current?.focus({preventScroll:true});
@@ -526,8 +535,11 @@ function Editor({opened,mayEdit,onRetry,onSwitched,onBack}:{opened:Ready;mayEdit
     <PageStrip doc={doc} current={page} readOnly={readOnly} onPick={pickPage} onAdd={addPage} onDuplicate={duplicatePage} onMove={movePage} onRemove={removePage}/>
     <p className="ds-help canvas-keys" id="canvas-keys"><span>Shift-click picks several; drag to move (hold {mod.replace('+','')} to stop snapping). {mod}D duplicates, {mod}G groups, {mod}Z undoes.</span><Button size="sm" kind="quiet" icon={<Keyboard aria-hidden="true"/>} onClick={()=>setKeysOpen(true)} title="All the keys (?)">Shortcuts</Button></p>
    </div>
-   <aside className="canvas-inspector" aria-label="Design and layers">
-    <InspectorTabs idBase="canvas-panel" label="Panel" value={tab} onChange={t=>setTab(t as 'design'|'layers')} tabs={[{id:'design',label:'Design'},{id:'layers',label:'Layers'}]}/>
+   <PanelMemory storageKey={panelMemory}>
+   <InspectorShell className="canvas-inspector" label="Design and layers" header={<>
+    <div className="ds-inspector-headtabs"><InspectorTabs idBase="canvas-panel" label="Panel" value={tab} onChange={t=>setTab(t as 'design'|'layers')} tabs={[{id:'design',label:'Design'},{id:'layers',label:'Layers'}]}/></div>
+    <SelectionHeader doc={doc} page={page} ids={selection} readOnly={readOnly} mod={mod} actions={actions}/>
+   </>}>
     <InspectorTabPanel idBase="canvas-panel" tab={tab}>
      {tab==='design'
       ?<DesignPanel doc={doc} page={page} ids={selection} readOnly={readOnly} mod={mod} actions={actions} baseTitle={visual.title}/>
@@ -539,7 +551,8 @@ function Editor({opened,mayEdit,onRetry,onSwitched,onBack}:{opened:Ready;mayEdit
         onPlace={(id,index)=>change(d=>edit.place(d,id,index))}
         onDelete={removeSelected} fontMissing={fonts.missing}/>}
     </InspectorTabPanel>
-   </aside>
+   </InspectorShell>
+   </PanelMemory>
   </div>
   <ShortcutsDialog open={keysOpen} mod={mod} onClose={()=>{setKeysOpen(false);focusCanvas()}}/>
   <SharePanel open={sharing} onClose={()=>setSharing(false)} item={{kind:'visual',id:shareTarget.id,title:shareTarget.title,src:shareTarget.src,mine:shareTarget.mine!==false}}/>

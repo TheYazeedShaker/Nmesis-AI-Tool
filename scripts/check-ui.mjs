@@ -488,11 +488,19 @@ async function tabUntil(page, want, max = 80) {
   for (let i = 0; i < max; i++) { await page.keyboard.press('Tab'); if (want(await focusOf(page))) return true; }
   return false;
 }
-/** The selected layer's centre, read from the X, Y, W and H fields of Position & size (picture pixels). */
+/** X, Y, W and H from Position and size (picture pixels). The section is folded until a person opens it
+ *  (docs/right-panel-rules.md, rule 14), so its fields are read from the page as they are: nothing opens, no focus moves. */
+async function positionFields(page) {
+  await panelOf(page).locator('[data-editor-section="position"]').first().waitFor({ state: 'attached', timeout: 3000 }).catch(() => {});
+  return page.evaluate(() => {
+    const section = document.querySelector('aside.canvas-inspector [data-editor-section="position"]');
+    const read = (re) => { const l = [...(section?.querySelectorAll('label') || [])].find((x) => re.test(x.textContent.trim())); const i = l && document.getElementById(l.htmlFor); return i ? Number(i.value) : NaN; };
+    return { x: read(/^X$/), y: read(/^Y$/), w: read(/^(W|Width)$/), h: read(/^(H|Height)$/) };
+  });
+}
+/** The selected layer's centre, read from the X, Y, W and H fields of Position and size (picture pixels). */
 async function centreOf(page) {
-  const section = panelOf(page).locator('[data-editor-section="position"]');
-  const read = async (label) => Number(await section.getByLabel(label).first().inputValue({ timeout: 3000 }));
-  const [x, y, w, h] = [await read(/^X$/), await read(/^Y$/), await read(/^(W|Width)$/), await read(/^(H|Height)$/)];
+  const { x, y, w, h } = await positionFields(page);
   return { x: x + w / 2, y: y + h / 2, ok: [x, y, w, h].every(Number.isFinite) };
 }
 /** One drag of the mouse in steps; `hold` (a key) is held from the first move to the drop. */
@@ -663,11 +671,9 @@ function fontButtonSays(page, name) { return until(page, (n) => (document.queryS
 async function fontReady(page, family) {
   return page.waitForFunction((f) => [...document.fonts].some((x) => x.family.replace(/"/g, '') === f && x.status === 'loaded'), family, { timeout: 10_000 }).then(() => true, () => false);
 }
-/** The selected layer's box (picture pixels), from Position & size. */
+/** The selected layer's box (picture pixels), from Position and size. */
 async function selectedBox(page) {
-  const section = panelOf(page).locator('[data-editor-section="position"]');
-  const read = async (label) => Number(await section.getByLabel(label).first().inputValue({ timeout: 3000 }).catch(() => 'x'));
-  const [x, y, width, height] = [await read(/^X$/), await read(/^Y$/), await read(/^(W|Width)$/), await read(/^(H|Height)$/)];
+  const { x, y, w: width, h: height } = await positionFields(page);
   return [x, y, width, height].every(Number.isFinite) ? { x, y, width, height } : null;
 }
 /** Download → PNG of the page, the file's bytes. */
@@ -979,7 +985,7 @@ function editorSteps() { return {
     await tab(page, 'Layers');
     await rowName(page, shape.id).click({ timeout: 5000 });
     await tab(page, 'Design');
-    const fill = panelOf(page).locator('[data-editor-section="appearance"] button.ds-colour-button').first();
+    const fill = panelOf(page).locator('[data-editor-section="colours"] button.ds-colour-button').first();
     const before = (await fill.textContent()).trim();
     await fill.click({ timeout: 5000 });
     const pop = page.getByRole('dialog', { name: 'Fill' });
@@ -1071,9 +1077,15 @@ function editorSteps() { return {
         // The picture as a person first sees it (every "More" folded); then each "More" is opened, so the rules
         // are measured on the folded controls too, and folded again for the next state.
         if (SHOTS) await page.screenshot({ path: path.join(OUT, 'shots', `editor-state-${state}--${w}--light.png`) }).catch(() => {});
+        // Each folded section opened as a click would (it remembers), measured, then folded back. Only the sections'
+        // own headers: a popover's button (a font, a colour) says aria-expanded too, and the popovers are measured
+        // in their own states below.
+        const unfolded = await page.evaluate(() => { const shut = [...document.querySelectorAll('aside.canvas-inspector [data-editor-section] button.ds-inspector-toggle[aria-expanded="false"]')]; for (const b of shut) b.click(); return shut.map((b) => b.id); });
+        if (unfolded.length) await until(page, (ids) => ids.every((id) => document.getElementById(id)?.getAttribute('aria-expanded') === 'true'), unfolded);
         const opened = await page.evaluate(() => { const shut = [...document.querySelectorAll('aside.canvas-inspector details:not([open])')]; for (const d of shut) d.open = true; return shut.length; });
         run.ruleStates.push({ screen: 'editor', state, role: 'owner', w, h, theme: 'light', editorRules: await page.evaluate(editorRules) });
         if (opened) await page.evaluate(() => { for (const d of document.querySelectorAll('aside.canvas-inspector details[open]')) d.open = false; });
+        if (unfolded.length) await page.evaluate((ids) => { for (const id of ids) { const b = document.getElementById(id); if (b?.getAttribute('aria-expanded') === 'true') b.click(); } }, unfolded);
       };
       await tab(page, 'Design');
       await measure('nothing', 0);
@@ -1102,6 +1114,101 @@ function editorSteps() { return {
       await tab(page, 'Design');
       await measure('several', three.length);
     }
+  },
+  // The right panel by keyboard (docs/right-panel-rules.md, rules 11, 12 and 27): with a text selected, the
+  // Alignment choices are one Tab stop whose arrow keys move and choose (one undo step each, the focus going
+  // with the choice); Position and size's header opens with Enter and folds with Space; a number field steps
+  // with the arrow keys; the header names the selection. Everything it changes is undone at the end.
+  'panel-keyboard': async (page, problems) => {
+    const fixture = JSON.parse(fs.readFileSync('tests/fixtures/editor-v1/every-kind.json', 'utf8'));
+    const text = fixture.layers.find((l) => l.kind === 'text');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openEditor(page, V1_DESIGN_ID);
+    await tab(page, 'Layers');
+    await rowName(page, text.id).click({ timeout: 5000 });
+    await tab(page, 'Design');
+    await until(page, (k) => Number(document.querySelector('.canvas-box[data-editable="true"]')?.getAttribute('data-selected-count')) === k, 1);
+    const header = panelOf(page).locator('[data-panel-title]');
+    if (!(await header.getByLabel('Text name').count())) problems.push('the header does not name the selected text');
+    for (const name of ['Duplicate', 'Delete', 'More']) if (!(await header.getByRole('button', { name, exact: true }).count())) problems.push(`the header has no ${name} button`);
+    // Lock and Hide are in More, so the name has the room (owner, 2026-12-01).
+    await header.getByRole('button', { name: 'More', exact: true }).click({ timeout: 5000 });
+    for (const name of ['Lock', 'Hide']) if (!(await page.getByRole('menuitem', { name, exact: true }).count())) problems.push(`the header's More has no ${name}`);
+    await page.keyboard.press('Escape');
+    await page.getByRole('menu').waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+    // The name is one line of words: a text's line breaks and runs of spaces read as one space, in the header and
+    // in its Layers row (the fixture's text is "Line one" and "Line two" on two lines).
+    const oneLine = text.text.replace(/\s+/g, ' ').trim();
+    const named = await header.getByLabel('Text name').inputValue().catch(() => '');
+    if (named !== oneLine) problems.push(`the header names the text ${JSON.stringify(named)}, not ${JSON.stringify(oneLine)}`);
+    await tab(page, 'Layers');
+    const rowWords = ((await rowName(page, text.id).locator('.canvas-layer-words').textContent().catch(() => '')) || '').trim();
+    if (rowWords !== oneLine) problems.push(`the Layers row names the text ${JSON.stringify(rowWords)}, not ${JSON.stringify(oneLine)}`);
+    await tab(page, 'Design');
+    // Design and Layers each keep their own place in the panel's one scroll (at 1024 x 768, where the panel was
+    // seen opening at the other tab's place): a tab opens where it was last, never at the other tab's place.
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const body = panelOf(page).locator('[data-panel-body]');
+    const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const scrollTo = async (y) => { await body.evaluate((b, to) => { b.scrollTop = to; }, y); await frame(); return body.evaluate((b) => b.scrollTop); };
+    const at = async () => { await frame(); return body.evaluate((b) => b.scrollTop); };
+    const designAt = await scrollTo(0);
+    await tab(page, 'Layers');
+    const layersAt = await scrollTo(1e6);
+    await tab(page, 'Design');
+    if (await at() !== designAt) problems.push(`Design opened at ${await at()} px, not where it was (${designAt}); Layers was at ${layersAt}`);
+    const designTo = await scrollTo(240);
+    await tab(page, 'Layers');
+    if (await at() !== layersAt) problems.push(`Layers opened at ${await at()} px, not where it was (${layersAt}); Design was at ${designTo}`);
+    await tab(page, 'Design');
+    if (await at() !== designTo) problems.push(`Design opened at ${await at()} px, not where it was (${designTo}); Layers was at ${layersAt}`);
+    if (layersAt === designTo) problems.push(`the tabs' places were the same (${layersAt} px), so the panel's own scroll per tab was not shown`);
+    await scrollTo(0);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    // Alignment: one Tab stop; ArrowRight moves the choice and the focus, one undo step.
+    const group = panelOf(page).locator('[data-editor-section="paragraph"] [role="radiogroup"]').first();
+    const CHECKED = 'aside.canvas-inspector [data-editor-section="paragraph"] [role="radio"][aria-checked="true"]';
+    const checked = async () => ((await group.locator('[role="radio"][aria-checked="true"]').textContent().catch(() => '')) || '').trim();
+    const stops = await group.locator('[role="radio"][tabindex="0"]').count();
+    if (stops !== 1) problems.push(`the Alignment choices have ${stops} Tab stops, not 1`);
+    const s0 = await stepsOf(page), first = await checked();
+    await group.locator('[role="radio"][tabindex="0"]').focus();
+    await page.keyboard.press('ArrowRight');
+    await until(page, ([sel, was]) => document.querySelector(sel)?.textContent.trim() !== was, [CHECKED, first]).catch(() => {});
+    if (await checked() === first) problems.push(`ArrowRight did not move the Alignment choice from ${first}`);
+    const focused = await page.evaluate(() => document.activeElement?.getAttribute('role') === 'radio' && document.activeElement.getAttribute('aria-checked') === 'true');
+    if (!focused) problems.push('the focus did not go with the Alignment choice');
+    if (await stepsOf(page) !== s0 + 1) problems.push(`one arrow press made ${(await stepsOf(page)) - s0} undo steps, not 1`);
+    await page.keyboard.press('ArrowLeft');
+    await until(page, ([sel, was]) => document.querySelector(sel)?.textContent.trim() === was, [CHECKED, first]).catch(() => {});
+    if (await checked() !== first) problems.push('ArrowLeft did not bring the Alignment choice back');
+    // Position and size: Enter opens it and Space folds it, each said by aria-expanded and shown.
+    const TOGGLE = 'aside.canvas-inspector [data-editor-section="position"] h2 > button[aria-expanded]';
+    const toggle = page.locator(TOGGLE).first();
+    if (!(await toggle.count())) { problems.push('Position and size has no header button that folds it'); return; }
+    const state = () => page.evaluate((sel) => { const b = document.querySelector(sel), r = b && document.getElementById(b.getAttribute('aria-controls')); return { expanded: b?.getAttribute('aria-expanded') === 'true', shown: !!r && !r.hidden }; }, TOGGLE);
+    if ((await state()).expanded) await toggle.click({ timeout: 5000 });
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await until(page, (sel) => document.querySelector(sel)?.getAttribute('aria-expanded') === 'true', TOGGLE).catch(() => {});
+    let now = await state();
+    if (!now.expanded || !now.shown) problems.push('Enter did not open Position and size');
+    // A number field steps with the arrow keys (Shift: ten).
+    const x0 = (await positionFields(page)).x;
+    const xField = page.locator('aside.canvas-inspector [data-editor-section="position"] .ds-affix-lead').filter({ has: page.locator('label', { hasText: /^X$/ }) }).locator('input').first();
+    await xField.focus();
+    await page.keyboard.press('Shift+ArrowUp');
+    await until(page, (was) => { const l = [...document.querySelectorAll('aside.canvas-inspector [data-editor-section="position"] label')].find((x) => x.textContent.trim() === 'X'); return Number(document.getElementById(l?.htmlFor)?.value) !== was; }, x0).catch(() => {});
+    const x1 = (await positionFields(page)).x;
+    if (x1 !== x0 + 10) problems.push(`Shift+ArrowUp in X made it ${x1}, not ${x0 + 10}`);
+    await toggle.focus();
+    await page.keyboard.press('Space');
+    await until(page, (sel) => document.querySelector(sel)?.getAttribute('aria-expanded') === 'false', TOGGLE).catch(() => {});
+    now = await state();
+    if (now.expanded || now.shown) problems.push('Space did not fold Position and size');
+    // Put the design back as it was opened.
+    await canvasOf(page).focus();
+    for (let i = (await stepsOf(page)) - s0; i > 0; i--) await press(page, 'Control+z');
   },
   // Toasts in the editor (fix/editor-toasts): four at once lie in the canvas column (the editor's ToastSlot, over
   // its light table), never over the right panel, the left navigation or its panel, the canvas bar, a notice or
@@ -1268,7 +1375,7 @@ function editorSteps() { return {
     const box = await canvasOf(page).boundingBox(), s = box.width / 1536;
     const centre = [box.x + box.width / 2, box.y + box.height / 2], at = (c) => [box.x + c.x * s, box.y + c.y * s];
     let c = await centreOf(page);
-    if (!c.ok) { problems.push('Position & size has no X, Y, W and H fields'); return; }
+    if (!c.ok) { problems.push('Position and size has no X, Y, W and H fields'); return; }
     for (const hold of [undefined, 'Control']) {
       await dragOn(page, at(c), [centre[0] + 60, centre[1] + 40]);
       c = await centreOf(page);
@@ -1532,7 +1639,7 @@ function editorSteps() { return {
     await found.first().click({ timeout: 5000 });
     await layersReach(page, start + 3);
     if (await layersOf(page) !== start + 3) problems.push(`clicking an icon left ${await layersOf(page)} layers, not ${start + 3}`);
-    if (!(await panelOf(page).locator('[data-editor-section="appearance"]').getByText('Colour').count())) problems.push('a placed icon has no Colour in the right panel');
+    if (!(await panelOf(page).locator('[data-editor-section="colours"]').getByText('Colour').count())) problems.push('a placed icon has no Colour in the right panel');
     await search.fill('star-fill');
     const solid = panel.locator('button.icons-add[data-set="phosphor"][data-icon="star-fill"]');
     await solid.waitFor({ timeout: 15_000 }).catch(() => problems.push('searching "star-fill" did not find Phosphor\'s'));

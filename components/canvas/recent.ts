@@ -13,8 +13,8 @@ import {mergeLists,RECENT_MAX,withValue,type Recent,type RecentKind} from '@/lib
 // has no device copy (said once in the console).
 
 type Kind=RecentKind;
-const hash=(s:string)=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)};
-const keyOf=(kind:Kind,who:string)=>`nmesis.editor.recent-${kind}.${hash(who)}`;
+export const personHash=(s:string)=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)};
+const keyOf=(kind:Kind,who:string)=>`nmesis.editor.recent-${kind}.${personHash(who)}`;
 const listeners=new Set<()=>void>();
 const SYNC_MS=8000;
 let warned=false;
