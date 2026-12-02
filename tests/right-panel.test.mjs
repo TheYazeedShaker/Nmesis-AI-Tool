@@ -312,3 +312,21 @@ test('Use this view once on Key visual and Swap: in the panel’s car inputs, no
   assert.match(stage({ onCapture: () => {} }), /<div class="editor-configurator-bar">.*Use this view<\/button><\/div>/);
   for (const f of ['components/editor/lineup-capture.tsx', 'components/editor/storyboard-car.tsx']) assert.match(read(f), /onCapture=\{\(\)=>void capture\(\)\}/, f);
 });
+
+// The PR's own check:ui on 35e2db8: every shard passed, but the merge refused the report, "A rule state is in two
+// shard reports: design-system|panel-sheet|staff|390x844|light". The five proposals were one state name; each is
+// now named after its tool (and so is its screenshot).
+test('each gallery proposal is its own rule state, so the shards merge', async () => {
+  const { mergeReports } = await import('../scripts/ui/merge.mjs');
+  const ui = read('scripts/check-ui.mjs');
+  assert.match(ui, /const state = `\$\{name \? `\$\{name\}-` : ''\}\$\{sheet \? 'panel-sheet' : 'panel'\}`/);
+  assert.match(ui, /toolPanel\(p, problems, run, \{ screen: 'design-system', to: `\/design-system\/proposals\/editor-\$\{tool\}`, w, h, role: 'staff', name: `editor-\$\{tool\}` \}\)/);
+  assert.match(ui, /path\.join\(OUT, 'shots', `\$\{screen\}-\$\{state\}\$\{tool \? '' : '-home'\}--\$\{w\}--light\.png`\)/);
+  const rs = (tool) => ({ screen: 'design-system', state: `editor-${tool}-panel-sheet`, role: 'staff', w: 390, h: 844, theme: 'light', editorRules: {} });
+  const shard = (states, n) => ({ at: `2026-12-03T00:00:0${n}Z`, viewports: [], roles: [], results: [], scope: { screens: [], shard: `${n}/2` }, ruleStates: states });
+  const merged = mergeReports([shard([rs('visuals'), rs('lineup')], 1), shard([rs('films'), rs('swap'), rs('storyboard')], 2)]);
+  assert.equal(merged.ruleStates.length, 5);
+  // The old single name in two shards is refused, as it was in CI.
+  const old = { ...rs('x'), state: 'panel-sheet' };
+  assert.throws(() => mergeReports([shard([old], 1), shard([{ ...old }], 2)]), /A rule state is in two shard reports: design-system\|panel-sheet\|staff\|390x844\|light/);
+});

@@ -643,14 +643,16 @@ async function toolToasts(page, problems, run, { screen, to, w, h, four }) {
  * sheet below it, opened by the bar's Settings (rule 26). Generate is never a disabled button (rule 19). Every
  * folded section and "More" is opened, the panel measured (a rule state under `screen`), then folded back; at 390
  * Esc closes the sheet. A page that sends the person Home (a tool Coming soon) is measured as it is ("-home").
+ * `name`: what tells this panel from others under the same screen (the gallery's proposals, one per tool), so
+ * each is its own rule state and screenshot; the merge refuses two states with one name (scripts/ui/merge.mjs).
  */
-async function toolPanel(page, problems, run, { screen, to, w, h, role }) {
+async function toolPanel(page, problems, run, { screen, to, w, h, role, name }) {
   await page.setViewportSize({ width: w, height: h });
   await page.goto(to, { waitUntil: 'load', timeout: 30_000 });
   await ready(page);
   const at = new URL(page.url()).pathname, tool = (await page.locator('.ds-editor').count()) > 0, sheet = w < 1024;
   if (at === to && !tool) { problems.push(`${screen} at ${w} x ${h}: ${to} did not show the tool`); return; }
-  const state = sheet ? 'panel-sheet' : 'panel', where = `${screen} ${state} at ${w} x ${h}`;
+  const state = `${name ? `${name}-` : ''}${sheet ? 'panel-sheet' : 'panel'}`, where = `${screen} ${state} at ${w} x ${h}`;
   let unfolded = [], opened = 0;
   if (tool) {
     await page.locator('.ds-editor:not([data-loading])').waitFor({ timeout: 10_000 }).catch(() => problems.push(`${where}: the tool was still loading`));
@@ -1323,7 +1325,7 @@ function editorSteps() { return {
     for (const tool of TOOL_PANEL_PROPOSALS) {
       for (const [w, h] of TOOL_PANEL_SIZES) {
         const p = await journeyPage(page.context(), problems);
-        try { await toolPanel(p, problems, run, { screen: 'design-system', to: `/design-system/proposals/editor-${tool}`, w, h, role: 'staff' }); }
+        try { await toolPanel(p, problems, run, { screen: 'design-system', to: `/design-system/proposals/editor-${tool}`, w, h, role: 'staff', name: `editor-${tool}` }); }
         finally { await p.close().catch(() => {}); }
       }
     }
