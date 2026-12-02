@@ -8,7 +8,7 @@ import {Menu,MenuItem,MenuSeparator} from '@/components/ds/menu';
 import {ActionRow,ChoiceRow,InspectorRow,InspectorSection,NumberField,NumberPair,PanelHeader,PanelIconButton,SliderField,ToggleRow,type Swatch} from '@/components/ds/inspector';
 import {useBrandKit} from '@/components/brand/brand-kit';
 import {cleanHex} from '@/lib/brand-kit';
-import {BLANK_PAGE,boundsOf,descendants,drawOrder,edit,lineHeightOf,lockedIn,opacityOf,pageIndex,pageOf,pictureKey,TEXT_MAX,TEXT_STYLES,type Align,type DrawnLayer,type EditorDoc,type Layer,type PhotoCredit,type TextLayer} from '@/lib/editor/doc';
+import {BLANK_PAGE,boundsOf,descendants,drawOrder,edit,layerTitle,lineHeightOf,lockedIn,opacityOf,pageIndex,pageOf,pictureKey,TEXT_MAX,type Align,type DrawnLayer,type EditorDoc,type Layer,type PhotoCredit,type TextLayer} from '@/lib/editor/doc';
 import {fontByName,nearestWeight,weightName,weightsOf} from '@/lib/editor/fonts';
 import {LOW_CONTRAST,worstContrast} from '@/lib/editor/colour';
 import {ColourField} from './colour-picker';
@@ -43,9 +43,6 @@ export type PanelActions={
 };
 export const LAYER_KIND:Record<Layer['kind'],string>={image:'Picture',text:'Text',shape:'Shape',line:'Line',frame:'Frame',icon:'Icon',group:'Group'};
 const KIND_ICON:Record<Layer['kind'],React.ReactNode>={image:<ImageIcon aria-hidden="true"/>,text:<Type aria-hidden="true"/>,shape:<Square aria-hidden="true"/>,line:<Minus aria-hidden="true"/>,frame:<SquareDashed aria-hidden="true"/>,icon:<Shapes aria-hidden="true"/>,group:<Group aria-hidden="true"/>};
-const STYLE_NAMES=new Set(Object.values(TEXT_STYLES).map(t=>t.label));
-/** A layer's name as the panel and the Layers list show it: a text shows its words until it is renamed. */
-export function layerTitle(l:Layer){return l.kind==='text'&&STYLE_NAMES.has(l.name)?l.text:l.name}
 const round=(n:number,d=0)=>Math.round(n*10**d)/10**d;
 
 /** The brand kit's colours, then white and black, as swatches. */

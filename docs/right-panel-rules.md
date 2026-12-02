@@ -103,7 +103,7 @@ Build every rule into the shared design-system components and tokens
 13. [S] The panel updates at once when the selection changes and shows only the sections that apply to it. Rare actions go in the header's "More" menu.
 14. [I] Section order in the editor: the element's own section first (Text, Photo, Colours), then Effect or Adjust, then Position and size (folded by default), then Opacity. Several items show Align and distribute and Group first; a value that differs reads "Mixed".
 15. [S/I] With nothing selected, the panel shows the page (size, background, a Layers shortcut), never a blank panel.
-16. [I] The editor's header shows the type icon, an editable layer name, and Duplicate and Delete icon buttons, plus More (Lock and Hide first, so the name has room; the type icon shows a locked or hidden selection). A tool page's header shows the tool's name and the person's credit balance.
+16. [I] The editor's header shows the type icon, an editable layer name on one line (a text's line breaks and runs of spaces read as one space), and Duplicate and Delete icon buttons, plus More (Lock and Hide first, so the name has room; the type icon shows a locked or hidden selection). A tool page's header shows the tool's name and the person's credit balance.
 17. [S/I] Tool page body order: Inputs, Prompt (with "Try an example" chips), Format (aspect ratio segmented, count), Style presets (a grid of 6 or fewer thumbnails, plus "More styles"), the tool's own section, then Advanced (folded: seed, "Things to avoid", frame rate). Defaults read "Auto" wherever the Studio can decide.
 18. [S] The Generate button sits in the sticky footer, full width, and prints the live credit cost: "Generate · 12 credits". The cost updates as settings change. The balance shows in a small line under it. Ctrl/Cmd+Enter runs it from anywhere in the panel.
 19. [S] Never a dead disabled Generate button. If credits or inputs are missing, it stays focusable in an inactive style and says why in words ("Add a car image to start", "Needs 12 credits, you have 4 · Top up").
@@ -112,7 +112,7 @@ Build every rule into the shared design-system components and tokens
 22. [I] While generating, the panel stays editable. The button shows progress ("Generating 2 of 4…") and a second press queues another run. Results appear in the central area with "Reuse settings" and "Generate more", never inside the panel.
 23. [S] The body's `scroll-padding-bottom` equals the footer's height, so a focused control is never hidden behind the sticky footer (WCAG 2.4.11).
 24. [S] Every target is at least 24 × 24 CSS px. Every input has a real label. Errors show inline after blur, linked with `aria-invalid` and `aria-describedby`. A loader shows after 1 s of waiting (WCAG 2.5.8).
-25. [S/I] One vertical scroll only. No nested scroll areas and no sideways scroll inside the panel. Lists (Story scenes, Line-up cars) grow the body rather than scrolling inside it.
+25. [S/I] One vertical scroll only. No nested scroll areas and no sideways scroll inside the panel. Lists (Story scenes, Line-up cars) grow the body rather than scrolling inside it. Where the panel has tabs (the editor's Design and Layers), each tab keeps its own place in that one scroll: it opens where it was last, at the top the first time, never at the other tab's place.
 26. [S/I] Below 1024 px wide the panel becomes a bottom sheet: full width, 16 px top corner radius, about 60 % of the window's height, with a drag handle. Esc closes it. The Generate footer stays pinned to the sheet's bottom. At 390 px every control stays full width and number pairs keep two columns.
 27. [I] Keyboard: Tab runs header, body, footer. In number fields the arrow keys step by 1 and Shift+arrow by 10, Enter commits and Esc reverts. Every control has a visible focus ring with at least 3:1 contrast against the panel.
 28. [I] `check:ui` checks every measurable rule at 1440 and 390 px (and the editor's sizes), one count per rule (width, tokens, heights, nothing touching, no nested scroll, focus never covered, keyboard, Generate's cost visible), held at zero so later PRs cannot drift.
@@ -142,4 +142,6 @@ zero (`scripts/ui/ratchet.mjs`), so one break fails the pull request.
 
 The keyboard itself (a segmented control's arrow keys, a section header's
 Enter and Space) is checked by pressing the keys in the journey
-`panel-keyboard`.
+`panel-keyboard`, which also reads the header's and the Layers row's name of a
+two-line text (one line of words) and switches Design and Layers at
+1024 × 768 with each scrolled (each opens at its own place).

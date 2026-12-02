@@ -2,8 +2,8 @@
 import * as React from 'react';
 import {Group as GroupIcon,Image as ImageIcon} from 'lucide-react';
 import {State} from '@/components/ds/feedback';
-import {assetSrc,ICON_GRID,siblings,type EditorDoc,type Layer} from '@/lib/editor/doc';
-import {LAYER_KIND,layerTitle} from './design-panel';
+import {assetSrc,ICON_GRID,layerTitle,siblings,type EditorDoc,type Layer} from '@/lib/editor/doc';
+import {LAYER_KIND} from './design-panel';
 
 // The Layers tab of the right panel: every layer on the page, front first,
 // groups with their layers inside. Its own words on every control (the name,

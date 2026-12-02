@@ -104,6 +104,12 @@ export const TEXT_STYLES:Record<TextStyle,{label:string;sample:string;size:numbe
  subheading:{label:'Subheading',sample:'Add a subheading',size:0.05,weight:600},
  body:{label:'Body text',sample:'Add a little body text',size:0.032,weight:400},
 };
+const STYLE_NAMES=new Set(Object.values(TEXT_STYLES).map(t=>t.label));
+const oneLine=(s:string)=>s.replace(/\s+/g,' ').trim();
+/** A layer's name as the panel's header and the Layers list show it, on one line: a text shows its words until it is
+ *  renamed; line breaks and runs of spaces read as one space ("Line one\nLine two" is "Line one Line two"). A text with
+ *  no words yet shows its style's name. */
+export function layerTitle(l:Layer):string{return (l.kind==='text'&&STYLE_NAMES.has(l.name)&&oneLine(l.text))||oneLine(l.name)}
 export const SHAPE_NAMES:Record<ShapeKind,string>={rect:'Rectangle',rounded:'Rounded rectangle',circle:'Circle',triangle:'Triangle',star:'Star',hexagon:'Hexagon'};
 /** A new page's background, and the default ink for what is added on a picture. */
 export const BLANK_PAGE='#ffffff';

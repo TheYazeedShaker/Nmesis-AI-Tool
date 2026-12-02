@@ -1136,6 +1136,35 @@ function editorSteps() { return {
     for (const name of ['Lock', 'Hide']) if (!(await page.getByRole('menuitem', { name, exact: true }).count())) problems.push(`the header's More has no ${name}`);
     await page.keyboard.press('Escape');
     await page.getByRole('menu').waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+    // The name is one line of words: a text's line breaks and runs of spaces read as one space, in the header and
+    // in its Layers row (the fixture's text is "Line one" and "Line two" on two lines).
+    const oneLine = text.text.replace(/\s+/g, ' ').trim();
+    const named = await header.getByLabel('Text name').inputValue().catch(() => '');
+    if (named !== oneLine) problems.push(`the header names the text ${JSON.stringify(named)}, not ${JSON.stringify(oneLine)}`);
+    await tab(page, 'Layers');
+    const rowWords = ((await rowName(page, text.id).locator('.canvas-layer-words').textContent().catch(() => '')) || '').trim();
+    if (rowWords !== oneLine) problems.push(`the Layers row names the text ${JSON.stringify(rowWords)}, not ${JSON.stringify(oneLine)}`);
+    await tab(page, 'Design');
+    // Design and Layers each keep their own place in the panel's one scroll (at 1024 x 768, where the panel was
+    // seen opening at the other tab's place): a tab opens where it was last, never at the other tab's place.
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const body = panelOf(page).locator('[data-panel-body]');
+    const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const scrollTo = async (y) => { await body.evaluate((b, to) => { b.scrollTop = to; }, y); await frame(); return body.evaluate((b) => b.scrollTop); };
+    const at = async () => { await frame(); return body.evaluate((b) => b.scrollTop); };
+    const designAt = await scrollTo(0);
+    await tab(page, 'Layers');
+    const layersAt = await scrollTo(1e6);
+    await tab(page, 'Design');
+    if (await at() !== designAt) problems.push(`Design opened at ${await at()} px, not where it was (${designAt}); Layers was at ${layersAt}`);
+    const designTo = await scrollTo(240);
+    await tab(page, 'Layers');
+    if (await at() !== layersAt) problems.push(`Layers opened at ${await at()} px, not where it was (${layersAt}); Design was at ${designTo}`);
+    await tab(page, 'Design');
+    if (await at() !== designTo) problems.push(`Design opened at ${await at()} px, not where it was (${designTo}); Layers was at ${layersAt}`);
+    if (layersAt === designTo) problems.push(`the tabs' places were the same (${layersAt} px), so the panel's own scroll per tab was not shown`);
+    await scrollTo(0);
+    await page.setViewportSize({ width: 1440, height: 900 });
     // Alignment: one Tab stop; ArrowRight moves the choice and the focus, one undo step.
     const group = panelOf(page).locator('[data-editor-section="paragraph"] [role="radiogroup"]').first();
     const CHECKED = 'aside.canvas-inspector [data-editor-section="paragraph"] [role="radio"][aria-checked="true"]';

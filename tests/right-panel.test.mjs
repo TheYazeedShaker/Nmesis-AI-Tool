@@ -129,3 +129,41 @@ test('check:ui: the new counts are ratcheted at zero, the rule states open every
   const journey = ui.slice(ui.indexOf("'panel-keyboard': async"), ui.indexOf("'editor-toasts': async"));
   for (const key of ["press('ArrowRight')", "press('ArrowLeft')", "press('Enter')", "press('Space')", "press('Shift+ArrowUp')"]) assert.ok(journey.includes(key), key);
 });
+
+test("a layer's name is one line of words: line breaks and runs of spaces read as one space", async () => {
+  const { layerTitle } = await import('../lib/editor/doc.ts');
+  const text = (name, words) => ({ kind: 'text', name, text: words });
+  // A text still named after its style shows its words, on one line.
+  assert.equal(layerTitle(text('Subheading', 'Line one\nLine two')), 'Line one Line two');
+  assert.equal(layerTitle(text('Heading', '  Two   spaces\r\n\tand a tab  ')), 'Two spaces and a tab');
+  // With no words yet it shows the style's name; a renamed text shows its name, also on one line.
+  assert.equal(layerTitle(text('Body text', ' \n ')), 'Body text');
+  assert.equal(layerTitle(text('Hero  line', 'Line one\nLine two')), 'Hero line');
+  assert.equal(layerTitle({ kind: 'shape', name: 'Demo\nshape' }), 'Demo shape');
+  // One helper for the header and the Layers list, kept with the document's types.
+  const design = read('components/canvas/design-panel.tsx'), layers = read('components/canvas/layers-panel.tsx');
+  assert.match(design, /import \{[^}]*\blayerTitle\b[^}]*\} from '@\/lib\/editor\/doc';/);
+  assert.match(design, /title=\{one\?layerTitle\(one\):/);
+  assert.doesNotMatch(design, /function layerTitle/);
+  assert.match(layers, /import \{[^}]*\blayerTitle\b[^}]*\} from '@\/lib\/editor\/doc';/);
+  assert.match(layers, /const shownWords=layerTitle;/);
+  const ui = read('scripts/check-ui.mjs');
+  const journey = ui.slice(ui.indexOf("'panel-keyboard': async"), ui.indexOf("'editor-toasts': async"));
+  assert.match(journey, /getByLabel\('Text name'\)\.inputValue\(\)/);
+  assert.match(journey, /locator\('\.canvas-layer-words'\)/);
+});
+
+test('Design and Layers each keep their own place in the panel body, never the other tab\'s', () => {
+  const ds = read('components/ds/inspector.tsx');
+  const panel = ds.slice(ds.indexOf('export function InspectorTabPanel'));
+  // The place is kept per tab on every scroll of the body, and put back (the top the first time) as the tab changes.
+  assert.match(panel, /closest\('\[data-panel-body\]'\)/);
+  assert.match(panel, /addEventListener\('scroll', keep, \{ passive: true \}\)/);
+  assert.match(panel, /kept\.current\.set\(shown\.current, body\.scrollTop\)/);
+  assert.match(panel, /React\.useLayoutEffect\(\(\) => \{[\s\S]{0,300}body\.scrollTop = kept\.current\.get\(tab\) \?\? 0;[\s\S]{0,40}\}, \[tab\]\);/);
+  // check:ui's panel-keyboard journey switches the tabs at 1024 x 768 with each scrolled, both ways.
+  const ui = read('scripts/check-ui.mjs');
+  const journey = ui.slice(ui.indexOf("'panel-keyboard': async"), ui.indexOf("'editor-toasts': async"));
+  assert.match(journey, /setViewportSize\(\{ width: 1024, height: 768 \}\)/);
+  for (const said of ['Design opened at', 'Layers opened at', "the tabs' places were the same"]) assert.ok(journey.includes(said), said);
+});

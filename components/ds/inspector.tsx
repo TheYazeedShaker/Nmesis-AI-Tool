@@ -363,6 +363,26 @@ export function InspectorTabs({ tabs, value, onChange, idBase, label }: { tabs: 
     </div>
   );
 }
+/** The open tab's content. The panel's body is one scroll shared by every tab, so each tab keeps its own place in it:
+ *  a tab opens where it was last left, at the top the first time, never at the other tab's place. The place is kept
+ *  on every scroll of the body (a person's, or a row brought into view), and put back as the content changes, before
+ *  it is drawn. */
 export function InspectorTabPanel({ idBase, tab, children }: { idBase: string; tab: string; children: React.ReactNode }) {
-  return <div className="ds-inspector-panel" role="tabpanel" id={`${idBase}-panel-${tab}`} aria-labelledby={`${idBase}-tab-${tab}`}>{children}</div>;
+  const ref = React.useRef<HTMLDivElement>(null);
+  const kept = React.useRef(new Map<string, number>());
+  const shown = React.useRef(tab);
+  React.useEffect(() => {
+    const body = ref.current?.closest('[data-panel-body]');
+    if (!(body instanceof HTMLElement)) return;
+    const keep = () => { kept.current.set(shown.current, body.scrollTop); };
+    body.addEventListener('scroll', keep, { passive: true });
+    return () => body.removeEventListener('scroll', keep);
+  }, []);
+  React.useLayoutEffect(() => {
+    if (shown.current === tab) return;
+    shown.current = tab;
+    const body = ref.current?.closest('[data-panel-body]');
+    if (body instanceof HTMLElement) body.scrollTop = kept.current.get(tab) ?? 0;
+  }, [tab]);
+  return <div ref={ref} className="ds-inspector-panel" role="tabpanel" id={`${idBase}-panel-${tab}`} aria-labelledby={`${idBase}-tab-${tab}`}>{children}</div>;
 }
