@@ -273,7 +273,11 @@ test('a control that gets focus scrolls fully into the panel’s body, clear of 
   assert.deepEqual(calls, [{ block: 'nearest', inline: 'nearest', behavior: 'instant' }]);
   revealFocus({ target: body, currentTarget: body });
   assert.equal(calls.length, 1, 'the body itself is never scrolled to');
-  assert.match(read('components/ds/inspector.tsx'), /<div className="ds-inspector-body" data-panel-body onFocus=\{revealFocus\}>\{children\}<\/div>/);
+  // Never under a pressed pointer: a scroll between the press and the release lost a layer row's click (the
+  // full sweep on a359c71, WebKit, editor-rule-states; reproduced in Chromium on a row 6 px from the body's edge).
+  const shell = read('components/ds/inspector.tsx');
+  assert.match(shell, /<div className="ds-inspector-body" data-panel-body onPointerDown=\{press\} onFocus=\{\(e\) => \{ if \(!pressing\.current\) revealFocus\(e\); \}\}>\{children\}<\/div>/);
+  assert.match(shell, /const press = \(\) => \{\n\s*pressing\.current = true;\n\s*const up = \(\) => \{ pressing\.current = false; window\.removeEventListener\('pointerup', up, true\); window\.removeEventListener\('pointercancel', up, true\); \};/);
   assert.match(read('app/design-system.css'), /\.ds-inspector-body \{[^}]*scroll-padding-block: var\(--ds-editor-pad\);/);
 });
 

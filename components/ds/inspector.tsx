@@ -40,18 +40,28 @@ const domId = (raw: string) => 'i' + raw.replace(/[^a-zA-Z0-9]/g, '');
 export function InspectorShell({ label, header, footer, children, className }: {
   label: string; header: React.ReactNode; footer?: React.ReactNode; children: React.ReactNode; className?: string;
 }) {
+  // Never scroll under a pressed pointer: a click focuses on the press, and a scroll then would move the row
+  // from under it, so the release lands elsewhere and the click is lost (a layer row near the body's edge).
+  const pressing = React.useRef(false);
+  const press = () => {
+    pressing.current = true;
+    const up = () => { pressing.current = false; window.removeEventListener('pointerup', up, true); window.removeEventListener('pointercancel', up, true); };
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
+  };
   return (
     <aside className={dsClass('ds-inspector', className)} aria-label={label} data-panel>
       <div className="ds-inspector-head" data-panel-header>{header}</div>
-      <div className="ds-inspector-body" data-panel-body onFocus={revealFocus}>{children}</div>
+      <div className="ds-inspector-body" data-panel-body onPointerDown={press} onFocus={(e) => { if (!pressing.current) revealFocus(e); }}>{children}</div>
       {footer && <div className="ds-inspector-foot" data-panel-footer>{footer}</div>}
     </aside>
   );
 }
 
-/** A control that gets focus scrolls fully into the body, inside its scroll padding, clear of the header and the
- *  footer (rules 23 and 27). A browser scrolls only a text field's caret into view, so a field half below the
- *  body's edge (the sheet's prompt) would otherwise stay under the footer. Nothing moves when it is in view. */
+/** A control that gets focus from the keyboard (or a script) scrolls fully into the body, inside its scroll
+ *  padding, clear of the header and the footer (rules 23 and 27). A browser scrolls only a text field's caret
+ *  into view, so a field half below the body's edge (the sheet's prompt) would otherwise stay under the footer.
+ *  Nothing moves when it is in view, and nothing while a pointer is pressed (InspectorShell). */
 export function revealFocus(e: React.FocusEvent<HTMLElement>) {
   if (e.target !== e.currentTarget) e.target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
 }
