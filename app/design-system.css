@@ -697,8 +697,10 @@
 }
 .ds-drawer[open] { animation: ds-slide var(--ds-dur) var(--ds-ease); }
 /* The bottom sheet: an editor's settings on a phone. */
+/* Above the phone's keyboard: components/ds/dialog.tsx sets --ds-keyboard to the height the keyboard covers
+   (from the visual viewport), so the sheet rises by it and never grows past the space left above it. */
 .ds-sheet {
-  margin: auto 0 0; width: 100vw; max-width: 100vw; max-height: 85dvh;
+  margin: auto 0 var(--ds-keyboard, 0px); width: 100vw; max-width: 100vw; max-height: calc(85dvh - var(--ds-keyboard, 0px));
   border-radius: var(--ds-radius-lg) var(--ds-radius-lg) 0 0; border-bottom: 0;
 }
 .ds-sheet[open] { animation: ds-up var(--ds-dur) var(--ds-ease); }
@@ -713,7 +715,7 @@
   }
   .ds-dialog-foot { padding-bottom: calc(var(--ds-space-16) + env(safe-area-inset-bottom)); }
   .ds-dialog-foot .ds-btn { flex: 1 1 0; }
-  .ds-sheet { height: auto; max-height: 85dvh; border-radius: var(--ds-radius-lg) var(--ds-radius-lg) 0 0; margin: auto 0 0; }
+  .ds-sheet { height: auto; max-height: calc(85dvh - var(--ds-keyboard, 0px)); border-radius: var(--ds-radius-lg) var(--ds-radius-lg) 0 0; margin: auto 0 var(--ds-keyboard, 0px); }
 }
 
 /* ── Toasts: one stack, bottom right ───────────────────────────────────── */
@@ -1079,6 +1081,8 @@
 .ds-generate-blocked > svg { flex: none; }
 .ds-generate-blocked > .ds-stack { gap: var(--ds-space-4); min-width: 0; }
 .ds-generate-blocked b { color: var(--ds-text-strong); font-weight: var(--ds-weight-semibold); }
+/* Every notice in a panel keeps to the panel's width: its words wrap, a long one (an address) too (rule 25). */
+.ds-inspector .ds-banner, .ds-inspector .ds-banner > span { min-width: 0; overflow-wrap: anywhere; }
 /* The bottom sheet's bar: Settings, then Generate with its cost and, under it, why it can't run. */
 @media (max-width: 1023.98px) {
   .ds-editor-settings, .ds-editor[data-settings="closed"] .ds-editor-settings { display: none; }
@@ -1094,7 +1098,7 @@
 }
 /* The sheet (Dialog variant="sheet" bare): about 60% of the window, full width, a 16 px radius on top, the
    grip over the header; the panel fills it and its Generate stays at the sheet's foot. */
-.ds-dialog.ds-panel-sheet[open] { height: 60dvh; max-height: 85dvh; border-radius: var(--ds-space-16) var(--ds-space-16) 0 0; }
+.ds-dialog.ds-panel-sheet[open] { height: min(60dvh, calc(100dvh - var(--ds-keyboard, 0px) - var(--ds-space-48))); max-height: calc(85dvh - var(--ds-keyboard, 0px)); border-radius: var(--ds-space-16) var(--ds-space-16) 0 0; }
 .ds-panel-sheet .ds-dialog-inner > .ds-contents > .ds-inspector { flex: 1 1 auto; min-height: 0; border-left: 0; }
 .ds-panel-sheet .ds-inspector-head { padding-top: var(--ds-editor-row-gap); gap: var(--ds-editor-label-gap); }
 .ds-panel-sheet .ds-inspector-head > .ds-sheet-grip { margin: 0; align-self: center; }

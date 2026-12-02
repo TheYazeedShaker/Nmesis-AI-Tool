@@ -43,10 +43,17 @@ export function InspectorShell({ label, header, footer, children, className }: {
   return (
     <aside className={dsClass('ds-inspector', className)} aria-label={label} data-panel>
       <div className="ds-inspector-head" data-panel-header>{header}</div>
-      <div className="ds-inspector-body" data-panel-body>{children}</div>
+      <div className="ds-inspector-body" data-panel-body onFocus={revealFocus}>{children}</div>
       {footer && <div className="ds-inspector-foot" data-panel-footer>{footer}</div>}
     </aside>
   );
+}
+
+/** A control that gets focus scrolls fully into the body, inside its scroll padding, clear of the header and the
+ *  footer (rules 23 and 27). A browser scrolls only a text field's caret into view, so a field half below the
+ *  body's edge (the sheet's prompt) would otherwise stay under the footer. Nothing moves when it is in view. */
+export function revealFocus(e: React.FocusEvent<HTMLElement>) {
+  if (e.target !== e.currentTarget) e.target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
 }
 
 /** The header's 48 px row: the type's icon, the name (editable where `onRename` is given) or the title,

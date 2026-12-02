@@ -111,7 +111,7 @@ function CarSwap(){
   </div>
   <div className="editor-swap-pane" hidden={stage!=='car'}>
    <div className="editor-swap-car">
-    <ConfiguratorStage frame={0} frames={0} onFrame={()=>undefined} onCapture={()=>void capture()} capturing={busy==='capture'}>
+    <ConfiguratorStage frame={0} frames={0} onFrame={()=>undefined}>
      <LiveFrame frameRef={frame} url={config.url} name={config.name} visible={stage==='car'}/>
     </ConfiguratorStage>
     <p className="ds-help">Set the colour, trim and angle in the configurator, then press Use this view. {refs.length} / 8 car views.</p>

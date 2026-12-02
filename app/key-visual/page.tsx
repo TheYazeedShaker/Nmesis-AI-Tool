@@ -287,7 +287,7 @@ export default function Studio(){
 
  const carStage=<>
   {mode==='live'&&<div className="editor-visuals-car" hidden={stage!=='car'}>
-   <ConfiguratorStage frame={0} frames={0} onFrame={()=>undefined} onCapture={()=>void captureView()} capturing={capturing}>
+   <ConfiguratorStage frame={0} frames={0} onFrame={()=>undefined}>
     <LiveFrame frameRef={iframeRef} url={configurator.url} name={configurator.name} visible={stage==='car'} badge={!preparing}/>
    </ConfiguratorStage>
   </div>}

@@ -253,3 +253,58 @@ test('below 1024 px the panel is a bottom sheet: Settings opens it, Generate pin
   assert.match(ui, /a dead disabled button by Generate/);
   assert.match(ui, /Esc did not close the sheet/);
 });
+
+// ── The full sweep on fa28fd2 (PR 80): the three counts it raised, each fixed in the shared pieces ─────────
+test('nothing in a tool panel is wider than the panel: chips wrap, notices wrap their words (rule 25)', () => {
+  const editor = read('app/editor.css'), css = read('app/design-system.css');
+  // Line-up's four layouts were held on one row (nowrap) and stood 198 px past the 340 px panel.
+  assert.doesNotMatch(editor.replace(/\/\*[\s\S]*?\*\//g, ''), /\.editor-chips\[data-row\] \.editor-chip-list \{[^}]*nowrap/);
+  assert.match(editor, /\n\.editor-swatch-list, \.editor-chip-list \{ display: flex; flex-wrap: wrap;/);
+  assert.match(editor, /\n\.editor-chips\[data-row\] \.editor-chip \{ flex: 1 1 auto; \}/);
+  // A notice in a panel keeps to its width, a long word too.
+  assert.match(css, /\n\.ds-inspector \.ds-banner, \.ds-inspector \.ds-banner > span \{ min-width: 0; overflow-wrap: anywhere; \}/);
+});
+
+test('a control that gets focus scrolls fully into the panel’s body, clear of the header and footer (rules 23, 27)', async () => {
+  const { tsxLoader } = await import('./support/load-tsx.mjs');
+  const { revealFocus } = tsxLoader({})('components/ds/inspector.tsx');
+  const calls = [], body = {}, field = { scrollIntoView: (o) => calls.push(o) };
+  revealFocus({ target: field, currentTarget: body });
+  assert.deepEqual(calls, [{ block: 'nearest', inline: 'nearest', behavior: 'instant' }]);
+  revealFocus({ target: body, currentTarget: body });
+  assert.equal(calls.length, 1, 'the body itself is never scrolled to');
+  assert.match(read('components/ds/inspector.tsx'), /<div className="ds-inspector-body" data-panel-body onFocus=\{revealFocus\}>\{children\}<\/div>/);
+  assert.match(read('app/design-system.css'), /\.ds-inspector-body \{[^}]*scroll-padding-block: var\(--ds-editor-pad\);/);
+});
+
+test('the sheet stays above the phone’s keyboard and its focused field stays in view (rule 26)', () => {
+  const dialog = read('components/ds/dialog.tsx'), css = read('app/design-system.css');
+  assert.match(dialog, /if \(!open \|\| variant !== 'sheet' \|\| !el \|\| !vv\) return;/);
+  assert.match(dialog, /const covered = Math\.max\(0, Math\.round\(window\.innerHeight - vv\.height - vv\.offsetTop\)\);\n\s*el\.style\.setProperty\('--ds-keyboard', `\$\{covered\}px`\);/);
+  assert.match(dialog, /if \(f instanceof HTMLElement && el\.contains\(f\)\) requestAnimationFrame\(\(\) => f\.scrollIntoView\(\{ block: 'nearest', inline: 'nearest' \}\)\);/);
+  assert.match(dialog, /vv\.addEventListener\('resize', fit\);\n\s*vv\.addEventListener\('scroll', fit\);/);
+  assert.match(dialog, /el\.style\.removeProperty\('--ds-keyboard'\);/);
+  assert.match(css, /\n\.ds-sheet \{\n  margin: auto 0 var\(--ds-keyboard, 0px\); width: 100vw; max-width: 100vw; max-height: calc\(85dvh - var\(--ds-keyboard, 0px\)\);/);
+  assert.match(css, /\.ds-dialog\.ds-panel-sheet\[open\] \{ height: min\(60dvh, calc\(100dvh - var\(--ds-keyboard, 0px\) - var\(--ds-space-48\)\)\); max-height: calc\(85dvh - var\(--ds-keyboard, 0px\)\);/);
+});
+
+test('the plan upsell’s gap is the spacing token (rule 4)', () => {
+  assert.match(read('app/globals.css'), /\.upsell\{display:inline-flex;align-items:center;gap:var\(--ds-space-8\);flex-wrap:wrap\}/);
+});
+
+test('Use this view once on Key visual and Swap: in the panel’s car inputs, not under the car view', async () => {
+  for (const f of ['app/key-visual/page.tsx', 'app/swap/page.tsx']) {
+    const src = read(f);
+    assert.equal((src.match(/>Use this view<\/Button>/g) || []).length, 1, f);
+    assert.match(src, /<ConfiguratorStage frame=\{0\} frames=\{0\} onFrame=\{\(\)=>undefined\}>/, f);
+  }
+  // The stage draws its own only where it is given onCapture (Line-up's car dialog, Story's car).
+  const { tsxLoader } = await import('./support/load-tsx.mjs');
+  const React = (await import('react')).default;
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { ConfiguratorStage } = tsxLoader({})('components/editor/parts.tsx');
+  const stage = (props) => renderToStaticMarkup(React.createElement(ConfiguratorStage, { frame: 0, frames: 0, onFrame: () => {}, ...props }, React.createElement('iframe', { title: 'Configurator' })));
+  assert.doesNotMatch(stage({}), /Use this view|editor-configurator-bar/);
+  assert.match(stage({ onCapture: () => {} }), /<div class="editor-configurator-bar">.*Use this view<\/button><\/div>/);
+  for (const f of ['components/editor/lineup-capture.tsx', 'components/editor/storyboard-car.tsx']) assert.match(read(f), /onCapture=\{\(\)=>void capture\(\)\}/, f);
+});

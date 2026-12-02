@@ -75,11 +75,10 @@ export function CarSettings({cars,car,onCar,options,state,onColour,onTrim,onView
  </SettingsSection>;
 }
 
-/** A group of chips (one choice). Like every group of choices (.ds-choices), its legend
- *  sits in the settings panel's label column and the chips wrap in the field column. */
-/** A few choices with long words (View: "Live configurator", "Your picture") don't fit the settings' field
- *  column on one line: they take the panel's width under their label instead (app/editor.css). Many short
- *  choices (a car's views) wrap in the field column as before. */
+/** A group of chips (one choice). Like every group of choices (.ds-choices), its legend sits above the
+ *  chips, which wrap. A few choices with long words (Layout: "Match inspiration", "Hero + supporting") share
+ *  each line equally across the panel and wrap when they don't fit (app/editor.css); many short choices (a
+ *  car's views) keep their own widths. */
 export const chipsNeedRow=(choices:readonly {name:string}[])=>choices.length<=4&&choices.reduce((n,c)=>n+c.name.length,0)>18;
 export function ChoiceChips({legend,name,choices,value,onChange}:{legend:string;name:string;choices:ConfiguratorChoice[];value?:string;onChange:(id:string)=>void}){
  return <fieldset className="ds-choices editor-chips" data-row={chipsNeedRow(choices)||undefined}><legend className="ds-label">{legend}</legend>
@@ -154,14 +153,15 @@ export function SaveToProject({folders,folderId,onSave,disabled}:{folders:Projec
 }
 
 /** The configurator in the canvas: the live frame, a turn slider when the car
- *  has frames, and Use this view (capture). */
-export function ConfiguratorStage({frame,frames,onFrame,onCapture,capturing,children}:{frame:number;frames:number;onFrame:(f:number)=>void;onCapture:()=>void;capturing?:boolean;children:React.ReactNode}){
+ *  has frames, and Use this view (capture) where it is given `onCapture`. Key visual and Swap leave it out:
+ *  their Use this view is in the panel's car inputs (docs/right-panel-rules.md, tool pages), never twice. */
+export function ConfiguratorStage({frame,frames,onFrame,onCapture,capturing,children}:{frame:number;frames:number;onFrame:(f:number)=>void;onCapture?:()=>void;capturing?:boolean;children:React.ReactNode}){
  return <div className="editor-configurator">
   <div className="editor-configurator-frame">{children}</div>
-  <div className="editor-configurator-bar">
+  {(frames>0||onCapture)&&<div className="editor-configurator-bar">
    {frames>0&&<label className="editor-turn"><span className="ds-label">Turn</span><Slider value={frame} onValueChange={onFrame} min={0} max={frames-1} format={v=>`${Math.round(v/(frames)*360)}°`} aria-label="Turn the car"/></label>}
-   <Button kind="primary" busy={capturing} icon={<Camera aria-hidden="true"/>} onClick={onCapture}>Use this view</Button>
-  </div>
+   {onCapture&&<Button kind="primary" busy={capturing} icon={<Camera aria-hidden="true"/>} onClick={onCapture}>Use this view</Button>}
+  </div>}
  </div>;
 }
 

@@ -70,6 +70,23 @@ export function Dialog({ open, onClose, title, children, footer, variant = 'moda
     }
   }, [open, initialFocus]);
 
+  // A sheet stays above the phone's keyboard (the panel sheet's fields, rule 26): the visual viewport says how
+  // much of the window the keyboard covers; the sheet rises by that much (--ds-keyboard, app/design-system.css)
+  // and the focused field scrolls back into view in the smaller sheet.
+  React.useEffect(() => {
+    const el = ref.current, vv = window.visualViewport;
+    if (!open || variant !== 'sheet' || !el || !vv) return;
+    const fit = () => {
+      const covered = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      el.style.setProperty('--ds-keyboard', `${covered}px`);
+      const f = document.activeElement;
+      if (f instanceof HTMLElement && el.contains(f)) requestAnimationFrame(() => f.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+    };
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+    return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); el.style.removeProperty('--ds-keyboard'); };
+  }, [open, variant]);
+
   return (
     <dialog
       ref={ref}

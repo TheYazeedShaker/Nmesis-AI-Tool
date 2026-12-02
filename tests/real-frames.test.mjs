@@ -37,7 +37,7 @@ test('every tool\'s Use this view stores the configurator\'s frame and uses the 
  const kv=read('app/key-visual/page.tsx'),line=read('components/editor/lineup-capture.tsx'),story=read('components/editor/storyboard-car.tsx'),swap=read('app/swap/page.tsx');
  // Key visual: the frame becomes the chosen view (its stored address), for Use this view and for Generate.
  assert.match(kv,/const shot=await a\.capture\(\)/);assert.match(kv,/src:shot\.url/);
- assert.match(kv,/onCapture=\{\(\)=>void captureView\(\)\}/);assert.match(kv,/if\(mode==='live'\)\{chosen=await takeFrame\(\);setView\(chosen\)\}/);
+ assert.match(kv,/onClick=\{\(\)=>void captureView\(\)\}>Use this view<\/Button>/);assert.match(kv,/if\(mode==='live'\)\{chosen=await takeFrame\(\);setView\(chosen\)\}/);
  // Line-up, Story and Swap: the stored frame's id is the car view, uncropped.
  assert.match(line,/onPatch\(\{views:\[\.\.\.views,\{id:shot\.id,label:shot\.view\|\|'Configurator view'\}\]\}\)/);
  assert.match(story,/onViews\(\[\.\.\.views,\{id:shot\.id,label:shot\.view\|\|'Configurator view'\}\],'Saving car views…'\)/);

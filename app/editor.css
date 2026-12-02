@@ -75,9 +75,9 @@
 .editor-chip { position: relative; display: inline-flex; }
 .editor-chip > input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
 .editor-chip > span { display: inline-flex; align-items: center; min-height: var(--ds-control-h-sm); padding: 0 var(--ds-space-12); border: var(--ds-border-width) solid var(--ds-border); border-radius: var(--ds-radius-pill); font-size: var(--ds-text-sm); white-space: nowrap; }
-/* A few long choices (components/editor/parts.tsx chipsNeedRow): the chips on one line across the panel,
-   sharing it equally, instead of wrapping one under the other. */
-.editor-chips[data-row] .editor-chip-list { flex-wrap: nowrap; }
+/* A few long choices (components/editor/parts.tsx chipsNeedRow): the chips share each line across the panel
+   equally, and wrap to the next line when they don't all fit, never sideways (rule 25: Line-up's four
+   layouts are wider than the panel on one line). */
 .editor-chips[data-row] .editor-chip { flex: 1 1 auto; }
 .editor-chips[data-row] .editor-chip > span { flex: 1 1 auto; justify-content: center; }
 .editor-chip > input:checked + span { background: var(--ds-text); color: var(--ds-bg); border-color: var(--ds-text); }
