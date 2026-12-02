@@ -55,23 +55,17 @@
 .editor-version-thumb svg { width: var(--ds-icon); height: var(--ds-icon); }
 .editor-version-meta { display: flex; flex-direction: column; min-width: 0; font-size: var(--ds-text-sm); line-height: var(--ds-leading-sm); }
 
-/* Settings panel sections. */
+/* Settings panel sections outside the right panel (the Story board's own lists). */
 .editor-section { display: flex; flex-direction: column; gap: var(--ds-space-12); padding-bottom: var(--ds-space-16); border-bottom: var(--ds-border-width) solid var(--ds-border); }
 .editor-section:last-child { border-bottom: 0; padding-bottom: 0; }
 .editor-section-title { font-family: var(--ds-font-display); font-size: var(--ds-text-sm); line-height: var(--ds-leading-sm); font-weight: var(--ds-weight-semibold); letter-spacing: var(--ds-tracking-label); text-transform: uppercase; color: var(--ds-muted); }
-/* Chips and swatches are groups of choices (.ds-choices): the legend, then the
-   chips wrapping in their own list, so in the settings panel's grid
-   (app/design-system.css) the legend takes the label column and the list the
-   field column. The legend is centred on the first line of chips there. */
+/* A titled group inside a section of the right panel (components/editor/parts.tsx SettingsSection without a
+   section id): sections are never nested (rule 11), so a group is a heading and its rows. */
+.editor-group { display: flex; flex-direction: column; gap: var(--ds-editor-row-gap); min-width: 0; }
+.editor-group-title { margin: 0; font-size: var(--ds-text-sm); line-height: var(--ds-leading-sm); font-weight: var(--ds-weight-semibold); color: var(--ds-text-strong); }
+/* Chips and swatches are groups of choices (.ds-choices): the legend, then the chips wrapping in their own list. */
 .editor-swatches > legend, .editor-chips > legend { margin-bottom: var(--ds-space-8); }
 .editor-swatch-list, .editor-chip-list { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-8); min-width: 0; }
-.ds-settings-body .editor-chips > legend { padding-top: calc((var(--ds-control-h-sm) - var(--ds-text-base) * var(--ds-leading-base)) / 2); }
-.ds-settings-body .editor-swatches > legend { padding-top: calc((var(--ds-control-h) - var(--ds-text-base) * var(--ds-leading-base)) / 2); }
-/* A section that is one group of choices and nothing else (How many): its
-   title is the row's label, in the label column. */
-.ds-settings-body .editor-section:has(> .editor-section-title:first-child + .ds-segmented:last-child) {
-  display: grid; grid-template-columns: var(--ds-settings-label-w) minmax(0, 1fr); align-items: center; column-gap: var(--ds-space-12);
-}
 .editor-swatch { position: relative; display: inline-grid; place-items: center; width: var(--ds-control-h); height: var(--ds-control-h); cursor: pointer; }
 .editor-swatch > input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
 .editor-swatch-chip { width: var(--ds-space-24); height: var(--ds-space-24); border-radius: var(--ds-radius-round); border: var(--ds-border-width) solid var(--ds-border-strong); }
@@ -81,10 +75,8 @@
 .editor-chip { position: relative; display: inline-flex; }
 .editor-chip > input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
 .editor-chip > span { display: inline-flex; align-items: center; min-height: var(--ds-control-h-sm); padding: 0 var(--ds-space-12); border: var(--ds-border-width) solid var(--ds-border); border-radius: var(--ds-radius-pill); font-size: var(--ds-text-sm); white-space: nowrap; }
-/* A few long choices (components/editor/parts.tsx chipsNeedRow): the label above, the chips on one line
-   across the panel, sharing it equally, instead of wrapping one under the other in the field column. */
-.ds-settings-body .editor-chips[data-row] { display: flex; flex-direction: column; gap: var(--ds-space-8); }
-.ds-settings-body .editor-chips[data-row] > legend { float: none; padding: 0; }
+/* A few long choices (components/editor/parts.tsx chipsNeedRow): the chips on one line across the panel,
+   sharing it equally, instead of wrapping one under the other. */
 .editor-chips[data-row] .editor-chip-list { flex-wrap: nowrap; }
 .editor-chips[data-row] .editor-chip { flex: 1 1 auto; }
 .editor-chips[data-row] .editor-chip > span { flex: 1 1 auto; justify-content: center; }
@@ -94,16 +86,14 @@
 .editor-row { display: flex; flex-wrap: wrap; gap: var(--ds-space-8); }
 .editor-quality .ds-radio { padding: var(--ds-space-8) var(--ds-space-12); border: var(--ds-border-width) solid var(--ds-border); border-radius: var(--ds-radius-md); }
 .editor-quality .ds-radio:has(input:checked) { border-color: var(--ds-ring); background: var(--ds-selected-bg); }
-/* In the settings grid the legend lines up with the words inside the first card. */
-.ds-settings-body .editor-quality > legend { padding-top: calc(var(--ds-border-width) + var(--ds-space-8) + var(--ds-space-2)); }
-/* The credits drop under the name when the field column is narrow. */
+/* The credits drop under the name when the panel is narrow. */
 .editor-quality-label { display: inline-flex; flex-wrap: wrap; gap: 0 var(--ds-space-8); align-items: baseline; justify-content: space-between; width: 100%; }
-.editor-upload { display: flex; align-items: center; gap: var(--ds-space-12); padding: var(--ds-space-8); border: var(--ds-border-width) dashed var(--ds-border-strong); border-radius: var(--ds-radius-md); min-width: 0; }
+.editor-upload { display: flex; align-items: center; gap: var(--ds-space-8); padding: var(--ds-space-8); border: var(--ds-border-width) dashed var(--ds-border-strong); border-radius: var(--ds-radius-md); min-width: 0; }
 .editor-upload > svg { width: var(--ds-icon-lg); height: var(--ds-icon-lg); color: var(--ds-muted); flex: none; }
-.editor-upload > span:not(.editor-lineup-thumb) { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; font-size: var(--ds-text-sm); }
+.editor-upload > span:not(.editor-lineup-thumb) { display: flex; flex-direction: column; gap: var(--ds-space-4); min-width: 0; flex: 1 1 auto; font-size: var(--ds-text-sm); }
 .editor-lineup { display: flex; flex-direction: column; gap: var(--ds-space-8); margin: 0; padding: 0; list-style: none; }
-.editor-lineup-car { display: flex; align-items: center; gap: var(--ds-space-12); font-size: var(--ds-text-sm); }
-.editor-lineup-car > span:not(.editor-lineup-thumb):not(.ds-badge) { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.editor-lineup-car { display: flex; align-items: center; gap: var(--ds-space-8); font-size: var(--ds-text-sm); }
+.editor-lineup-car > span:not(.editor-lineup-thumb):not(.ds-badge) { display: flex; flex-direction: column; gap: var(--ds-space-4); min-width: 0; flex: 1 1 auto; }
 .editor-lineup-thumb { flex: none; width: var(--ds-space-64); aspect-ratio: 16 / 10; border-radius: var(--ds-radius-sm); overflow: hidden; background: var(--ds-media-bg); }
 .editor-lineup-thumb > img { width: 100%; height: 100%; object-fit: cover; }
 
@@ -201,9 +191,6 @@
 /* The canvas bar never shrinks below its rows (Story on phones has three): the
    canvas gives way, never the bar's buttons (check:ui overlapped). */
 .ds-editor-canvas > .ds-canvas-bar { flex: none; }
-/* Advanced (staff and companies with their own keys): the engine and model,
-   folded under the choice clients make, Quality (design/editor-cleanup). */
-.editor-advanced { margin-top: var(--ds-space-4); }
 /* The bar's own actions wrap inside the bar, never past the screen's edge: on
    a 360 phone Story's four actions pushed "Deleted" out, the phone zoomed the
    page out and a band showed under the editor (check:ui zoomedOut, editorBand). */
@@ -212,7 +199,7 @@
    shows at once; what fills them waits, hidden, so nothing moves when it
    arrives (check:ui layout shift on Film once pages stopped waiting for the
    account; finish pass). */
-.ds-editor[data-loading] .ds-canvas-bar > *, .ds-editor[data-loading] .ds-canvas-stage, .ds-editor[data-loading] .ds-settings-body, .ds-editor[data-loading] .ds-generate > * { visibility: hidden; }
+.ds-editor[data-loading] .ds-canvas-bar > *, .ds-editor[data-loading] .ds-canvas-stage, .ds-editor[data-loading] [data-panel-body], .ds-editor[data-loading] [data-panel-footer] > *, .ds-editor[data-loading] .ds-phone-generate > * { visibility: hidden; }
 
 /* The reference list in the settings (components/editor/reference-list.tsx):
    two pictures a row; one wide picture when the tool takes one (an inspiration). */
@@ -224,11 +211,11 @@
 .editor-ref-thumb > img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .editor-ref-remove { position: absolute; top: var(--ds-space-4); right: var(--ds-space-4); background: var(--ds-panel); box-shadow: var(--ds-shadow-1); }
 .editor-ref-meta { display: flex; flex-direction: column; min-width: 0; font-size: var(--ds-text-xs); line-height: var(--ds-leading-xs); color: var(--ds-muted); }
-.editor-ref-count { align-self: center; margin-left: auto; font-size: var(--ds-text-xs); font-variant-numeric: var(--ds-numeric); }
+.editor-ref-count { align-self: center; flex: 1 1 auto; text-align: right; font-size: var(--ds-text-xs); font-variant-numeric: var(--ds-numeric); }
 /* Smart pick (a settings row): the switch and how many, side by side in the field column. */
 .editor-smart-controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ds-space-8); min-width: 0; }
 .editor-smart-count .ds-select { min-width: 0; }
-/* What Generate will use, live, just above it. */
+/* What Generate will use (the gallery's specimen; the tools print it on Generate and in its note). */
 .editor-cost-line { margin: 0; padding: var(--ds-space-8) 0; color: var(--ds-text); font-size: var(--ds-text-sm); line-height: var(--ds-leading-sm); font-variant-numeric: var(--ds-numeric); border-top: var(--ds-border-width) solid var(--ds-border); }
 .editor-cost-line b { color: var(--ds-text-strong); font-weight: var(--ds-weight-semibold); }
 .editor-count > button { flex: 1 1 0; }

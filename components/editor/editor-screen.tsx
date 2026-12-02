@@ -2,7 +2,7 @@
 import * as React from 'react';
 import {Clapperboard,Film,ImageIcon,Layers,Replace} from 'lucide-react';
 import {EditorLayout,GenerateButton,GenerateNotice,type GenerateBlocker} from '@/components/ds/editor';
-import {Fold} from '@/components/ds/layout';
+import {InspectorSection} from '@/components/ds/inspector';
 import {ToastSlot} from '@/components/ds/toast';
 import type {StudioPage} from '@/components/studio-topbar';
 import {KEY_VISUAL_HREF} from '@/components/studio-topbar';
@@ -11,13 +11,15 @@ import {useCredits} from '@/components/credits';
 import type {AccountSummary} from '@/lib/accounts/summary';
 import type {CreditOverview} from '@/lib/credits/usage';
 import type {CreditProvider} from '@/lib/credits/pricing';
-import {dayDate} from '@/lib/ds/words';
+import {credits as creditWords,dayDate} from '@/lib/ds/words';
 
 // The one editor for all five tools (Phase 3 group 2, the approved
-// wireframe): the tools on the rail, the canvas or preview in the middle with
-// the version history under it, one settings panel on the right with Generate
-// and its credit cost, Save to project in the canvas bar. On phones the tools
-// are a strip, the settings a bottom sheet, Generate a sticky bar. Its toasts'
+// wireframe): the canvas or preview in the middle with the version history
+// under it, the right panel (docs/right-panel-rules.md) with the tool's name
+// and the credit balance in its header, its settings in the shared order
+// (Inputs, Prompt, the few choices, the tool's own, Advanced folded) and a
+// sticky Generate with its credit cost, Save to project in the canvas bar.
+// Below 1024 px the panel is a bottom sheet over a Settings and Generate bar. Its toasts'
 // safe corner (components/ds/toast.tsx, the rule) is the top right of the stage:
 // over the picture, the car view or the film, which every tool shows first,
 // never the settings and Generate, the canvas bar (Save, Download), the
@@ -53,17 +55,29 @@ export function generateBlocker(account:AccountSummary|null,credits:CreditOvervi
 }
 
 /** Engine and model choices: only for Nmesis staff and companies with their own
- *  keys (F-050), folded away under Advanced. Clients choose Quality only. */
-export function Advanced({name,summary='Engine and model',children}:{name:string;summary?:React.ReactNode;children:React.ReactNode}){
+ *  keys (F-050), folded away under Advanced (the panel's last section, folded
+ *  until opened). Clients choose Quality only. */
+export function Advanced({children,level}:{children:React.ReactNode;/** 3 inside a dialog. */level?:2|3}){
  if(!providerNames(useAccount()))return null;
- return <Fold name={`editor-advanced-${name}`} title="Advanced" summary={summary} className="editor-advanced"><div className="ds-stack">{children}</div></Fold>;
+ return <InspectorSection section="advanced" title="Advanced" fold="closed" level={level}>{children}</InspectorSection>;
 }
 
-export function EditorScreen({tool,onTool,bar,stage,history,jobs,settings,cost,verb='Generate',busy,disabled,onGenerate,note,blocked,payer,loading}:{
+/** The credit balance in words, for the panel's header and under Generate (rules 16 and 18). */
+export function balanceWords(credits:CreditOverview|null,own:boolean):string|null{
+ if(own)return 'Your AI key';
+ if(!credits)return null;
+ if(credits.unlimited)return 'No credit limit';
+ return credits.meter?`${creditWords(credits.meter.left)} left`:null;
+}
+
+export function EditorScreen({tool,onTool,bar,stage,history,jobs,settings,cost,verb='Generate',busy,disabled,why:toolWhy,onGenerate,note,blocked,payer,loading}:{
  tool:EditorTool;onTool:(t:EditorTool)=>void;
  /** Name, project, the result's own actions (each with its cost). */bar:React.ReactNode;
  stage:React.ReactNode;history:React.ReactNode;jobs?:React.ReactNode;settings:React.ReactNode;
- cost:number|null;verb?:string;busy?:boolean;disabled?:boolean;onGenerate:()=>void;note?:React.ReactNode;
+ cost:number|null;verb?:string;busy?:boolean;
+ /** Not ready, with no words of its own: prefer `why`. */disabled?:boolean;
+ /** Why Generate can't run yet, in words ("Choose a view first"): shown under it; it stays focusable (rule 19). */why?:React.ReactNode;
+ onGenerate:()=>void;/** What Generate does, in a line at the end of the settings. */note?:React.ReactNode;
  /** The tool's own reason Generate cannot run (no AI set up for it). */blocked?:GenerateBlocker|null;
  /** Who the work is billed through: with the company's own key, credits never stop it. */payer?:CreditProvider;
  /** The tool's first data is still loading (the frame draws at once; the content when it is ready). */loading?:boolean;
@@ -71,6 +85,9 @@ export function EditorScreen({tool,onTool,bar,stage,history,jobs,settings,cost,v
  const credits=useCredits(),why=generateBlocker(useAccount(),credits,cost,blocked,payer);
  // On the company's own AI key, Generate says so instead of "· 0 credits" (lib/ds/words.ts OWN_KEY_TAG).
  const own=!!payer&&credits?.billing[payer]==='own key';
+ const balance=balanceWords(credits,own),named=EDITOR_TOOLS.find(t=>t.id===tool);
+ // Ctrl or Cmd+Enter (rule 18) runs Generate only when a press would.
+ const stopped=!!why||!!toolWhy||!!disabled||!!busy;
  // The content waits for the tool's first answer, never long: after 3 s it shows
  // whatever it has (a status that failed never hides the editor).
  const [late,setLate]=React.useState(false);
@@ -80,7 +97,9 @@ export function EditorScreen({tool,onTool,bar,stage,history,jobs,settings,cost,v
   canvasBar={bar}
   canvas={<div className="editor-stage"><div className="editor-stage-main">{stage}<ToastSlot corner="top-right"/></div><div className="editor-stage-history">{history}</div></div>}
   jobs={jobs}
+  panelIcon={named?.icon} panelTitle={named?.label} panelMeta={balance}
   notice={why&&<GenerateNotice blocked={why}/>}
-  settings={settings}
-  generate={<GenerateButton cost={own?'own key':cost} verb={verb} busy={busy} disabled={disabled} onGenerate={onGenerate} note={note} blocked={why}/>}/>;
+  settings={<>{settings}{note&&<p className="ds-help">{note}</p>}</>}
+  onRun={()=>{if(!stopped)onGenerate()}}
+  generate={<GenerateButton cost={own?'own key':cost} verb={verb} busy={busy} disabled={disabled} why={toolWhy} onGenerate={onGenerate} note={balance} blocked={why}/>}/>;
 }

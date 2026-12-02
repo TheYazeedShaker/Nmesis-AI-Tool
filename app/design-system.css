@@ -555,6 +555,25 @@
 .ds-inspector-icon[data-tip-at="start"] > .ds-tip { right: auto; left: 0; }
 .ds-tip > kbd { font: inherit; font-weight: var(--ds-weight-regular); }
 .ds-inspector-icon:hover > .ds-tip, .ds-inspector-icon:focus-visible > .ds-tip { display: inline-flex; }
+/* A tool page's header: the credit balance beside the tool's name (rule 16). */
+.ds-inspector-meta { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ds-text-sm); line-height: var(--ds-leading-sm); color: var(--ds-muted); font-variant-numeric: var(--ds-numeric); }
+/* The shared fields inside the panel (the tool pages' settings, rule 4): spaced by the panel's gaps, never by
+   margins. A label sits 4 px above its control; a group's legend is laid out as the group's first row (a floated
+   legend is an ordinary flex item), so the same gap spaces it. */
+.ds-inspector .ds-field > .ds-label { margin-bottom: 0; }
+.ds-inspector .ds-choices { gap: var(--ds-editor-label-gap); }
+.ds-inspector fieldset > legend:not(.ds-sr-only) { float: left; width: 100%; margin: 0; padding: 0; }
+.ds-inspector .ds-choice-text { gap: var(--ds-editor-label-gap); }
+.ds-inspector .ds-choice-text .ds-help { margin-top: 0; }
+/* A radio is a target of its own: 24 px, the smallest target (rule 24). */
+.ds-inspector .ds-radio > input { width: var(--ds-space-24); height: var(--ds-space-24); }
+.ds-inspector .ds-error > svg { margin-top: 0; height: calc(var(--ds-text-sm) * var(--ds-leading-sm)); }
+.ds-inspector .ds-setting { gap: var(--ds-editor-row-gap); padding: var(--ds-editor-row-gap) var(--ds-editor-pad); }
+.ds-inspector .ds-setting-head { gap: var(--ds-editor-row-gap); }
+.ds-inspector .ds-setting-text { gap: var(--ds-editor-label-gap); }
+/* Something opened inside the panel ("View the fixed prompt") grows the body: never a scroll of its own (rule 25). */
+.ds-inspector details[open] { display: flex; flex-direction: column; gap: var(--ds-editor-row-gap); }
+.ds-inspector details pre { max-height: none; overflow: visible; margin: 0; }
 /* Colours: a group of 28 px choices (the brand's first), then Custom for any colour (rule 9). */
 .ds-swatch-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-editor-row-gap); }
 .ds-swatches { display: flex; flex-wrap: wrap; gap: var(--ds-editor-label-gap); }
@@ -1025,9 +1044,9 @@
 .ds-canvas-bar, .ds-toolbar, .ds-filters, .ds-row { flex-wrap: wrap; row-gap: var(--ds-space-8); }
 .ds-segmented > button[aria-pressed="true"] { background: var(--ds-panel); color: var(--ds-text-strong); box-shadow: var(--ds-shadow-1); }
 
-/* ── Editor: tools rail, canvas, settings, one Generate ────────────────── */
+/* ── Editor: tools rail, canvas, the right panel, one Generate ─────────── */
 .ds-editor {
-  display: grid; grid-template-columns: var(--ds-rail-w) minmax(0, 1fr) var(--ds-settings-w);
+  display: grid; grid-template-columns: var(--ds-rail-w) minmax(0, 1fr) var(--ds-editor-panel);
   height: 100%; min-height: 0; background: var(--ds-bg);
 }
 .ds-editor[data-settings="closed"] { grid-template-columns: var(--ds-rail-w) minmax(0, 1fr) 0; }
@@ -1050,69 +1069,42 @@
 .ds-canvas-art { width: min(100%, 960px); aspect-ratio: 16 / 9; border-radius: var(--ds-radius); background: var(--ds-media-bg); border: var(--ds-border-width) solid var(--ds-border); display: grid; place-items: center; color: var(--ds-muted); }
 .ds-canvas-art svg { width: var(--ds-space-48); height: var(--ds-space-48); }
 .ds-canvas-jobs { position: absolute; left: var(--ds-space-16); bottom: var(--ds-space-16); width: min(360px, calc(100% - var(--ds-space-32))); z-index: var(--ds-z-raised); }
-.ds-editor-settings { display: flex; flex-direction: column; min-height: 0; background: var(--ds-panel); border-left: var(--ds-border-width) solid var(--ds-border); }
-.ds-settings-head { display: flex; align-items: center; gap: var(--ds-space-8); padding: var(--ds-space-12) var(--ds-space-16); border-bottom: var(--ds-border-width) solid var(--ds-border); }
-.ds-settings-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--ds-space-16); display: flex; flex-direction: column; gap: var(--ds-space-16); }
-/* The settings panel's grid: one label column (--ds-settings-label-w) and one
-   field column, on one spacing scale (16 between sections, 12 between rows,
-   4 between a control and its help). A field, a group of choices (.ds-choices:
-   radios, chips, swatches) and a settings row (.ds-settings-row: a switch with
-   its options) are rows: the label or legend in the label column, the control,
-   the choices and the help in the field column. A picture, a drop zone, a list,
-   a long text box and a field with its own button row take the full width. On
-   the phone sheet (not .ds-settings-body) every label stays above its control. */
-.ds-settings-body .ds-field:has(> .ds-select, > .ds-input, > .ds-affix),
-.ds-settings-body .ds-choices,
-.ds-settings-body .ds-settings-row {
-  display: grid; grid-template-columns: var(--ds-settings-label-w) minmax(0, 1fr); align-items: center; column-gap: var(--ds-space-12); row-gap: var(--ds-space-4);
-}
-.ds-settings-body .ds-field:has(> .ds-select, > .ds-input, > .ds-affix) > .ds-label,
-.ds-settings-body .ds-settings-row > .ds-label { grid-column: 1; margin-bottom: 0; }
-.ds-settings-body .ds-field:has(> .ds-select, > .ds-input, > .ds-affix) > :not(.ds-label),
-.ds-settings-body .ds-settings-row > :not(.ds-label) { grid-column: 2; }
-/* A group of choices starts at the top: its legend lines up with the first
-   choice's words. Floated, a legend is no longer drawn in the fieldset's border
-   but is an ordinary box, so it can be the first grid item. */
-.ds-settings-body .ds-choices { align-items: start; }
-.ds-settings-body .ds-choices > legend { float: left; grid-column: 1; grid-row: 1; margin: 0; padding: var(--ds-space-2) 0 0; }
-.ds-settings-body .ds-choices > :not(legend) { grid-column: 2; }
-/* The one primary Generate, always at the bottom of the settings, with its
-   cost on it before it is pressed. */
-.ds-generate { padding: var(--ds-space-12) var(--ds-space-16) var(--ds-space-16); border-top: var(--ds-border-width) solid var(--ds-border); display: flex; flex-direction: column; gap: var(--ds-space-8); }
-/* The settings scroll under Generate (fix/studio-editor-fixes): their last
-   pixels fade into the panel instead of being sliced by the footer's edge (a
-   reference picture read as cut off), and the end leaves room for the fade. */
-.ds-settings-body::after {
-  content: ""; position: sticky; bottom: calc(var(--ds-space-16) * -1); flex: none;
-  height: var(--ds-space-24); margin-top: calc(var(--ds-space-16) * -1);
-  background: linear-gradient(to bottom, transparent, var(--ds-panel)); pointer-events: none;
-}
-.ds-generate .ds-btn { width: 100%; min-height: var(--ds-space-48); font-size: var(--ds-text-md); }
-.ds-generate-note { color: var(--ds-muted); font-size: var(--ds-text-sm); line-height: var(--ds-leading-sm); text-align: center; font-variant-numeric: var(--ds-numeric); }
+/* The tools' right panel is the shared one (components/ds/inspector.tsx, "Right panel" above): docked in
+   the grid's last track, 340 px. Below 1024 px it is a bottom sheet (rule 26): the panel leaves the grid,
+   a bar holds Settings and Generate, and Settings opens the same panel from the bottom (.ds-panel-sheet). */
+.ds-editor-settings { min-height: 0; }
 .ds-phone-generate { display: none; }
 /* Generate cannot run: one boxed notice at the top of the settings. */
 .ds-banner.ds-generate-blocked { flex-wrap: nowrap; align-items: flex-start; padding: var(--ds-space-12); border: var(--ds-border-width) solid var(--ds-warn); border-radius: var(--ds-radius); color: var(--ds-text); }
-.ds-generate-blocked > svg { margin-top: var(--ds-space-2); }
+.ds-generate-blocked > svg { flex: none; }
 .ds-generate-blocked > .ds-stack { gap: var(--ds-space-4); min-width: 0; }
 .ds-generate-blocked b { color: var(--ds-text-strong); font-weight: var(--ds-weight-semibold); }
-@media (max-width: 1024px) {
-  .ds-editor { --ds-settings-w: 300px; }
+/* The bottom sheet's bar: Settings, then Generate with its cost and, under it, why it can't run. */
+@media (max-width: 1023.98px) {
+  .ds-editor-settings, .ds-editor[data-settings="closed"] .ds-editor-settings { display: none; }
+  .ds-phone-generate {
+    grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--ds-space-8);
+    padding: var(--ds-space-8) var(--ds-space-12); background: var(--ds-panel); border-top: var(--ds-border-width) solid var(--ds-border);
+  }
+  .ds-phone-generate-action { display: flex; flex-direction: column; gap: var(--ds-space-4); min-width: 0; }
+  .ds-phone-generate .ds-inspector-action { height: auto; min-height: var(--ds-control-h); white-space: normal; text-align: center; }
+  .ds-phone-generate .ds-inspector-action .ds-btn-meta { white-space: nowrap; }
+  .ds-phone-generate .ds-inspector-note { display: none; }
+  .ds-hide-phone { display: none; }
 }
+/* The sheet (Dialog variant="sheet" bare): about 60% of the window, full width, a 16 px radius on top, the
+   grip over the header; the panel fills it and its Generate stays at the sheet's foot. */
+.ds-dialog.ds-panel-sheet[open] { height: 60dvh; max-height: 85dvh; border-radius: var(--ds-space-16) var(--ds-space-16) 0 0; }
+.ds-panel-sheet .ds-dialog-inner > .ds-contents > .ds-inspector { flex: 1 1 auto; min-height: 0; border-left: 0; }
+.ds-panel-sheet .ds-inspector-head { padding-top: var(--ds-editor-row-gap); gap: var(--ds-editor-label-gap); }
+.ds-panel-sheet .ds-inspector-head > .ds-sheet-grip { margin: 0; align-self: center; }
 @media (max-width: 768px) {
   .ds-editor { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; height: auto; min-height: 0; }
   .ds-editor-rail { flex-direction: row; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: var(--ds-border-width) solid var(--ds-border); padding: var(--ds-space-4) var(--ds-space-8); }
   .ds-rail-tool { flex: none; width: var(--ds-space-64); min-height: 44px; }
-  .ds-editor-settings, .ds-editor[data-settings="closed"] .ds-editor-settings { display: none; }
   .ds-canvas-stage { padding: var(--ds-space-12); }
   .ds-canvas-jobs { position: static; width: auto; margin: 0 var(--ds-space-12) var(--ds-space-12); }
-  .ds-phone-generate {
-    display: flex; gap: var(--ds-space-8); position: sticky; bottom: var(--ds-phone-nav-h); z-index: var(--ds-z-sticky);
-    padding: var(--ds-space-8) var(--ds-space-12); background: var(--ds-panel); border-top: var(--ds-border-width) solid var(--ds-border);
-  }
-  .ds-phone-generate .ds-btn.primary { flex: 1 1 auto; min-width: 0; white-space: normal; text-align: center; }
-  .ds-phone-generate .ds-btn.primary .ds-btn-meta { white-space: nowrap; }
-  .ds-phone-generate .ds-generate-note { display: none; }
-  .ds-hide-phone { display: none; }
+  .ds-phone-generate { position: sticky; bottom: var(--ds-phone-nav-h); z-index: var(--ds-z-sticky); }
 }
 
 /* ── Gallery and wireframe frames (staff only) ─────────────────────────── */

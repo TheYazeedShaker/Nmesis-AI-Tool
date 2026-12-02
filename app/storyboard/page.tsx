@@ -42,7 +42,8 @@ import './editor-storyboard.css';
 
 type Saved={board:Storyboard;film?:Film};
 type Approval={kind:'plan'|'images'|'video';shotId?:string};
-type Next={verb:string;cost:number|null;disabled?:boolean;run:()=>void;note:string};
+/** The story's next step. `why`: why it can't run yet, in words (Generate stays focusable and says so, rule 19). */
+type Next={verb:string;cost:number|null;why?:string|null;run:()=>void;note?:string};
 async function api<T=Saved>(url:string,method='GET',body?:unknown):Promise<T>{const r=await studioFetch(url,{method,signal:AbortSignal.timeout(330_000),...body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{}});const d=await r.json().catch(()=>({})) as T&{error?:string};if(!r.ok)throw new Error(d.error||'The studio could not complete this request.');return d}
 const money=(n:number)=>creditsLabel(n);
 const blank=():Storyboard=>({id:'',revision:0,title:'A new perspective',vehicle:CONFIGURATORS[0].name,configurator:CONFIGURATORS[0].url,views:[],idea:'',direction:'',moodId:'',pin:'',shots:[],model:VIDEO_MODEL,brand:'',tagline:'',updatedAt:0});
@@ -84,12 +85,13 @@ function StoryStudio(){const showNames=providerNames(useAccount());
  const assembling=busy.startsWith('Assembling');
  // Generate is the story's next step, with what it costs before it starts.
  const missing=selected.filter(s=>!s.imageId),validCut=selected.length>=3&&selected.length<=6,videoCost=priceOf(creditInfo,price,'higgsfield');
- const next:Next=!b.shots.length?{verb:'Plan the shots',cost:textCost,disabled:b.idea.trim().length<8||!b.views.length,run:()=>setApprove({kind:'plan'}),note:!b.views.length?'Add a view of your car first.':b.idea.trim().length<8?'Describe your idea to plan the shots.':`One planning request writes ${count} editable shots.`}
+ const planWhy=!b.views.length?'Add a view of your car first.':b.idea.trim().length<8?'Describe your idea to plan the shots.':null;
+ const next:Next=!b.shots.length?{verb:'Plan the shots',cost:textCost,why:planWhy,run:()=>setApprove({kind:'plan'}),note:planWhy?undefined:`One planning request writes ${count} editable shots.`}
   :missing.length?{verb:`Make ${plural(missing.length,'image')}`,cost:imageCost(missing.length),run:()=>setApprove({kind:'images'}),note:'For the selected shots without an image. Existing images stay saved.'}
-  :!validCut?{verb:'Get video estimate',cost:null,disabled:true,run:()=>{},note:'Choose 3–6 shots with images for a 15-second film.'}
+  :!validCut?{verb:'Get video estimate',cost:null,why:'Choose 3–6 shots with images for a 15-second film.',run:()=>{}}
   :ready?{verb:'Assemble the film',cost:null,run:()=>void assemble(),note:'Keep this tab open while the clips are joined.'}
   :toRender.length?{verb:`Generate ${plural(toRender.length,'clip')}`,cost:videoCost,run:()=>setApprove({kind:'video'}),note:'Video credits only; images show their own. Prices are checked again before rendering.'}
-  :selectedFilms.some(f=>pending(f))?{verb:'Clips are rendering',cost:null,disabled:true,run:()=>{},note:'Video renders continue while you are away.'}
+  :selectedFilms.some(f=>pending(f))?{verb:'Clips are rendering',cost:null,why:'Wait for the clips to finish rendering.',run:()=>{},note:'Video renders continue while you are away.'}
   :{verb:'Get video estimate',cost:null,run:()=>void estimate(),note:'Checks live video prices for the selected shots.'};
  // The saved stories, newest first, each with the credits it used; the open one shows its work in progress.
  const usedBy=(x:Storyboard)=>{const ids=new Set(x.shots.flatMap(s=>[s.filmId,...s.oldFilmIds]).filter(Boolean));const parts=[x.credits,...x.shots.map(s=>s.credits),...films.filter(f=>ids.has(f.id)&&f.status==='ready').map(f=>f.credits)].filter((n):n is number=>typeof n==='number');return parts.length?parts.reduce((s,n)=>s+n,0):null};
@@ -140,7 +142,7 @@ function StoryStudio(){const showNames=providerNames(useAccount());
  return <WorkspaceFrame current="storyboard" bleed notices={<AccountNotices variant="ds"/>}>
   <EditorScreen tool="storyboard" onTool={t=>{const to=EDITOR_TOOLS.find(x=>x.id===t);if(to&&t!=='storyboard')router.push(to.href)}} bar={bar} stage={stage}
    history={<VersionHistory versions={versions} current={b.id||null} onPick={openStory} onCancel={assembling?()=>abort.current?.abort():undefined}/>}
-   settings={settings} cost={next.cost} verb={next.verb} busy={!!busy} disabled={next.disabled} onGenerate={next.run}
+   settings={settings} cost={next.cost} verb={next.verb} busy={!!busy} why={next.why} onGenerate={next.run}
    note={<>{busy?<span role="status">{busy}{assembling?` ${progress}%`:''}</span>:next.note} Keep this tab open during image generation and final assembly.</>}/>
   <Dialog open={!!approve} onClose={()=>setApprove(null)} title={!approve?'':approve.kind==='plan'?'Plan your story?':approve.kind==='images'?'Create storyboard images?':'Generate your selected clips?'}
    footer={<><Button onClick={()=>setApprove(null)}>Back</Button><Button kind="primary" icon={<Check aria-hidden="true"/>} onClick={()=>void approved()}>Approve & continue</Button></>}>

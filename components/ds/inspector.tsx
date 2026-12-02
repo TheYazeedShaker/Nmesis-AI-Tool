@@ -50,10 +50,12 @@ export function InspectorShell({ label, header, footer, children, className }: {
 }
 
 /** The header's 48 px row: the type's icon, the name (editable where `onRename` is given) or the title,
- *  then the icon actions. `kind` is said to a screen reader before the name. */
-export function PanelHeader({ icon, kind, state, title, onRename, nameLabel, disabled, children }: {
+ *  then what goes with it in words (a tool page: the credit balance) and the icon actions. `kind` is said to
+ *  a screen reader before the name. */
+export function PanelHeader({ icon, kind, state, title, onRename, nameLabel, disabled, meta, children }: {
   icon: React.ReactNode; kind: string; /** What holds it now, in words beside its type ("locked"). */ state?: string; title: string; onRename?: (name: string) => boolean;
-  /** The name field's accessible name. */ nameLabel?: string; disabled?: boolean; children?: React.ReactNode;
+  /** The name field's accessible name. */ nameLabel?: string; disabled?: boolean;
+  /** Short words beside the title (a tool page's credit balance, rule 16). */ meta?: React.ReactNode; children?: React.ReactNode;
 }) {
   const type = state ? `${kind}, ${state}` : kind;
   return (
@@ -62,6 +64,7 @@ export function PanelHeader({ icon, kind, state, title, onRename, nameLabel, dis
       {onRename
         ? <NameField key={title} value={title} label={nameLabel || `${kind} name`} disabled={disabled} onRename={onRename} />
         : <p className="ds-inspector-heading ds-truncate" title={title}>{title}</p>}
+      {meta && <span className="ds-inspector-meta">{meta}</span>}
       {children && <div className="ds-inspector-tools" role="group" aria-label={`${kind} actions`}>{children}</div>}
     </div>
   );

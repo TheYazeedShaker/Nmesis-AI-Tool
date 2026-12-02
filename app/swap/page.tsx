@@ -2,7 +2,7 @@
 import {LiveFrame} from '@/components/editor/live-frame';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
-import {Check,Download,Film,Plus,RefreshCw,Upload} from 'lucide-react';
+import {Camera,Check,Download,Film,Plus,RefreshCw,Upload} from 'lucide-react';
 import {useBackoffPoll} from '@/lib/use-backoff-poll';
 import {TrashControls} from '@/components/trash-controls';
 import {AccountNotices,PlanGate,providerNames,useAccount} from '@/components/studio-account';
@@ -131,21 +131,26 @@ function CarSwap(){
 
  const settings=<>
   <SwapAdSection name={adId?source?.name||'Saved reference ad':undefined} seconds={adSeconds} busy={busy==='ad'} disabled={!!busy&&busy!=='ad'} onFile={file=>uploadAd(file)}/>
-  <CarSettings cars={items.map(x=>x.name)} car={config.name} onCar={name=>{const c=items.find(x=>x.name===name);if(c)selectConfig(c)}} options={NO_OPTIONS} state={{}} onColour={id=>void adapter.current?.setColour(id).catch((e:Error)=>setError(e.message))} onTrim={id=>void adapter.current?.setTrim(id).catch((e:Error)=>setError(e.message))} onView={id=>void adapter.current?.setView(id).catch((e:Error)=>setError(e.message))} controlsInEditor={IFRAME_CONTROLS_IN_EDITOR} idPrefix="swap-car"/>
+  <CarSettings cars={items.map(x=>x.name)} car={config.name} onCar={name=>{const c=items.find(x=>x.name===name);if(c)selectConfig(c)}} options={NO_OPTIONS} state={{}} onColour={id=>void adapter.current?.setColour(id).catch((e:Error)=>setError(e.message))} onTrim={id=>void adapter.current?.setTrim(id).catch((e:Error)=>setError(e.message))} onView={id=>void adapter.current?.setView(id).catch((e:Error)=>setError(e.message))} controlsInEditor={IFRAME_CONTROLS_IN_EDITOR} idPrefix="swap-car">
+   {stage==='car'&&<div className="editor-row"><Button size="sm" icon={<Camera aria-hidden="true"/>} busy={busy==='capture'} disabled={(!!busy&&busy!=='capture')||refs.length>=8} onClick={()=>void capture()}>Use this view</Button></div>}
+  </CarSettings>
   <SwapCarViews views={refs} disabled={!!busy} onRemove={id=>{setRefs(prev=>prev.filter(x=>x.id!==id));changed()}}/>
   <PromptSettings label="Anything to keep?" value={notes} max={700} inspiration={false} placeholder="Keep the wet-road reflections; preserve the final overhead shot…" onChange={v=>{setNotes(v);changed()}}/>
   <SwapQuality value={qualityOf(resolution)} disabled={!!busy} onChange={q=>{setResolution(resolutionOf(q));changed()}}/>
-  <Advanced name="swap" summary="Video connection"><SwapConnectionSection connection={connection} w={w} keyValue={key} onKey={setKey} onSave={()=>void saveKey()} disabled={!!busy}/></Advanced>
   <SwapCostSection quote={quoted} label={active?price(active.credits):''} showNames={showNames} creditsLeft={typeof creditsLeft==='number'?creditsLeft:undefined} approved={approved} onApprove={setApproved} onRefresh={()=>void act('quote')} overBudget={overBudget} disabled={!!busy}/>
+  <Advanced><SwapConnectionSection connection={connection} w={w} keyValue={key} onKey={setKey} onSave={()=>void saveKey()} disabled={!!busy}/></Advanced>
  </>;
 
  // Why Generate cannot run here: no video set up (the account and credits are checked by the editor).
  const blocked:GenerateBlocker|null=connection&&!available?(connection.ownKeys&&!connection.sponsored
   ?{title:w('Connect your video key to swap cars'),body:'Your company uses its own keys. Add it under Advanced, in the settings.'}
   :{title:'Car swap isn’t set up for your Studio yet',body:'Ask Nmesis to set it up.'}):null;
- const note=quoted?(overBudget?'Not enough credits left this month for this swap.':approved&&quote?`Up to ${price(quote.credits)}, approved.`:'Approve the estimate under Cost first.')
+ // While it can't run, Generate stays focusable and says why (rule 19).
+ const own=quoted?'render':'quote',why=busy&&busy!==own?'Wait for the current step to finish.'
+  :quoted?(overBudget?'Not enough credits left this month for this swap.':!approved?'Approve the estimate under Cost first.':null)
+  :!source?'Choose a reference ad first.':!refs.length?'Add at least one view of your car.':null;
+ const note=quoted?(approved&&quote?`Up to ${price(quote.credits)}, approved.`:null)
   :busy==='quote'?'Uploading references & estimating…'
-  :!source?'Choose a reference ad first.':!refs.length?'Add at least one view of your car.'
   :active&&!editable?'Starts a new version from these settings. You see the cost before it starts.':'You see the cost, and approve it, before the swap starts.';
 
  return <WorkspaceFrame current="swap" bleed notices={<AccountNotices variant="ds"/>}>
@@ -153,7 +158,7 @@ function CarSwap(){
    history={<VersionHistory versions={versions} current={selected||null} onPick={id=>{const s=swaps.find(x=>x.id===id);if(s)chooseJob(s)}} onCancel={cancellable?id=>void act('cancel',swaps.find(s=>s.id===id)||null):undefined}/>}
    settings={settings}
    cost={quote?quote.credits:null} verb={quoted?'Replace car in video':'Get cost estimate'} busy={busy==='quote'||busy==='render'}
-   disabled={quoted?!!busy||!approved||overBudget:!!busy||!source||!refs.length} blocked={blocked} payer="higgsfield"
+   why={why} blocked={blocked} payer="higgsfield"
    onGenerate={()=>void(quoted?act('render'):prepare())} note={note}/>
   <input hidden ref={adInput} type="file" accept="video/mp4,.mp4" aria-label="Reference ad" onChange={e=>{void uploadAd(e.target.files?.[0]);e.target.value=''}}/>
  </WorkspaceFrame>;

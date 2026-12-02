@@ -41,9 +41,13 @@ export type DialogProps = {
   alert?: boolean;
   describedBy?: string;
   className?: string;
+  /** The content is a whole panel with its own header, body and footer (the tools' settings as a bottom
+   *  sheet, docs/right-panel-rules.md rule 26): no title row, body or footer of the dialog's own; the title
+   *  names it. */
+  bare?: boolean;
 };
 
-export function Dialog({ open, onClose, title, children, footer, variant = 'modal', wide, initialFocus, alert, describedBy, className }: DialogProps) {
+export function Dialog({ open, onClose, title, children, footer, variant = 'modal', wide, initialFocus, alert, describedBy, className, bare }: DialogProps) {
   const ref = React.useRef<HTMLDialogElement>(null);
   const opener = React.useRef<HTMLElement | null>(null);
   const titleId = React.useId().replace(/[^a-zA-Z0-9]/g, '') + '-t';
@@ -55,7 +59,7 @@ export function Dialog({ open, onClose, title, children, footer, variant = 'moda
       opener.current = document.activeElement as HTMLElement | null;
       el.showModal();
       lockScroll();
-      const target = initialFocus?.current || el.querySelector<HTMLElement>('.ds-dialog-body :is(input, select, textarea, button, [href], [tabindex]:not([tabindex="-1"]))') || el.querySelector<HTMLElement>('.ds-dialog-foot button');
+      const target = initialFocus?.current || el.querySelector<HTMLElement>(':is(.ds-dialog-body, [data-panel-body]) :is(input, select, textarea, button, [href], [tabindex]:not([tabindex="-1"]))') || el.querySelector<HTMLElement>('.ds-dialog-foot button');
       target?.focus();
       return () => {
         if (el.open) el.close();
@@ -71,12 +75,14 @@ export function Dialog({ open, onClose, title, children, footer, variant = 'moda
       ref={ref}
       className={dsClass('ds-dialog', variant === 'drawer' && 'ds-drawer', variant === 'sheet' && 'ds-sheet', wide && 'wide', className)}
       role={alert ? 'alertdialog' : undefined}
-      aria-labelledby={titleId}
+      aria-labelledby={bare ? undefined : titleId}
+      aria-label={bare && typeof title === 'string' ? title : undefined}
       aria-describedby={describedBy}
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       onClick={(e) => { if (e.target === ref.current && !alert) onClose(); }}
     >
-      {open && (
+      {open && bare && <div className="ds-dialog-inner">{children}</div>}
+      {open && !bare && (
         <div className="ds-dialog-inner">
           {variant === 'sheet' && <div className="ds-sheet-grip" aria-hidden="true" />}
           <div className="ds-dialog-head">

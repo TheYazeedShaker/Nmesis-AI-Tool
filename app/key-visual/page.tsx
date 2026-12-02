@@ -43,7 +43,6 @@ import {Banner} from '@/components/ds/shell';
 import {State} from '@/components/ds/feedback';
 import {Dialog} from '@/components/ds/dialog';
 import {Field,Input,Textarea} from '@/components/ds/field';
-import {Fold} from '@/components/ds/layout';
 import {Menu,MenuItem,MenuSeparator} from '@/components/ds/menu';
 import {useToast,type ToastKind} from '@/components/ds/toast';
 import {OpenInEditor} from '@/components/canvas/open-in-editor';
@@ -88,7 +87,7 @@ export default function Studio(){
  useEffect(()=>{if(!moodUpload)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=''};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[moodUpload]);
  const [directions,setDirections]=useState<Direction[]>(localDirections(DEFAULT_BRIEF,VIEWS[0].title));const [direction,setDirection]=useState(0);
  const [googleConnection,setGoogleConnection]=useState<GoogleConnectionStatus|null>(null),[googleOpen,setGoogleOpen]=useState(false);const googleReady=!!(googleConnection?.connected||googleConnection?.available);
- const [provider,setProvider]=useState<ImageProvider>('openai');const [imageModel,setImageModel]=useState<string>(OPENAI_IMAGE_MODEL);const [higgsConnection,setHiggsConnection]=useState<HiggsBudget|null>(null);const higgsConnected=!!(higgsConnection?.connected||higgsConnection?.available);const creditInfo=useCredits();const [cleaningEmpty,setCleaningEmpty]=useState(false);const [size,setSize]=useState('2048x1152');const [results,setResults]=useState<Visual[]>([]);const [busy,setBusy]=useState(false);const [completed,setCompleted]=useState(0);const [jobCount,setJobCount]=useState(3);const [historyError,setHistoryError]=useState('');const [historyLoading,setHistoryLoading]=useState(false);
+ const [provider,setProvider]=useState<ImageProvider>('openai');const [imageModel,setImageModel]=useState<string>(OPENAI_IMAGE_MODEL);const [higgsConnection,setHiggsConnection]=useState<HiggsBudget|null>(null);const higgsConnected=!!(higgsConnection?.connected||higgsConnection?.available);const creditInfo=useCredits();const [cleaningEmpty,setCleaningEmpty]=useState(false);const [size,setSize]=useState('2048x1152'),[sizeNote,setSizeNote]=useState('');const [results,setResults]=useState<Visual[]>([]);const [busy,setBusy]=useState(false);const [completed,setCompleted]=useState(0);const [jobCount,setJobCount]=useState(3);const [historyError,setHistoryError]=useState('');const [historyLoading,setHistoryLoading]=useState(false);
  const [capturing,setCapturing]=useState(false);
  const [trashOpen,setTrashOpen]=useState(false),[deletedVisuals,setDeletedVisuals]=useState<Visual[]>([]),[trashLoading,setTrashLoading]=useState(false),[trashError,setTrashError]=useState(''),[managingVisual,setManagingVisual]=useState('');
  // The editor: what the canvas shows, the version in it, and the result's own dialogs.
@@ -215,8 +214,11 @@ export default function Studio(){
  const engineFallback=!showProvider&&provider!=='openai'&&!!status?.generation&&(provider==='google'?!googleReady:!higgsConnected);
  useEffect(()=>{if(engineFallback&&!busy)chooseImageProvider('openai')/* eslint-disable-line react-hooks/exhaustive-deps -- chooseImageProvider is a plain function of this render */},[engineFallback,busy]);
  const generationReady=provider==='openai'?!!status?.generation:provider==='google'?googleReady&&(!googleConnection?.connected||googleConnection.models.includes(imageModel)):higgsConnected;
- function chooseImageProvider(next:ImageProvider){const nextModel=next==='openai'?OPENAI_IMAGE_MODEL:next==='google'?GEMINI_IMAGE_MODELS[0].id:HIGGSFIELD_IMAGE_MODELS[0].id;setProvider(next);setImageModel(nextModel);try{imageSettings(next,size,nextModel)}catch{setSize('2048x1152')}}
- function chooseImageModel(next:string){setImageModel(next);try{imageSettings(provider,size,next)}catch{setSize('2048x1152')}}
+ // Switching the generator or its model keeps every other choice; a size it can't make goes to 2K and says so (rule 21).
+ function fitSize(p:ImageProvider,m:string){try{imageSettings(p,size,m);setSizeNote('')}catch{setSize('2048x1152');setSizeNote('This generator doesn’t make that size, so it is set to 2K.')}}
+ function chooseImageProvider(next:ImageProvider){const nextModel=next==='openai'?OPENAI_IMAGE_MODEL:next==='google'?GEMINI_IMAGE_MODELS[0].id:HIGGSFIELD_IMAGE_MODELS[0].id;setProvider(next);setImageModel(nextModel);fitSize(next,nextModel)}
+ function chooseImageModel(next:string){setImageModel(next);fitSize(provider,next)}
+ function chooseSize(next:string){setSize(next);setSizeNote('')}
  const putImage=(visual:Visual)=>setResults(prev=>[visual,...prev.filter(x=>x.id!==visual.id)]);
  async function imageAction(visual:Visual,action:string){if(working.current)return;working.current=true;setBusy(true);setError('');try{const data=await responseJson(await studioFetch(`/api/image-jobs/${visual.id}/${action}`,{method:'POST'}));putImage(data.visual)}catch(e){setError((e as Error).message)}finally{working.current=false;setBusy(false)}}
  const refreshHiggsConnection=useCallback(async()=>{try{setHiggsConnection(await responseJson(await studioFetch('/api/video-connection')))}catch{setHiggsConnection(null)}},[]);
@@ -354,8 +356,9 @@ export default function Studio(){
    :{title:'AI generation isn’t set up for your Studio yet',body:'Ask Nmesis to set it up.'})
   :!status.storage?{title:'Saving pictures isn’t available right now',body:'Ask Nmesis.'}
   :null;
- // The settings, one column, for someone new: Car and view, References,
- // Quality, How many, what it will use, then everything else under Advanced (closed).
+ // The settings, in the panel's shared order (docs/right-panel-rules.md): the inputs (Car and view,
+ // References), the prompt (your idea), the few choices (Quality, How many), the tool's own (Art
+ // direction), then Advanced, folded (the Pinterest link, the image generator).
  const quality=highAllowed&&!lock
   ?<QualitySettings value={qualityOfSize(size)} onChange={chooseQuality} costs={qualityCosts}/>
   :<VisualsQuality value={qualityOfSize(size)} onChange={chooseQuality} costs={qualityCosts} highAllowed={highAllowed} disabled={lock}/>;
@@ -363,43 +366,42 @@ export default function Studio(){
   :cost===null?(costNote||'The credits show here once the price is known.')
   :<>This will use <b>{creditWords(cost)}</b>{visualCount>1&&unit!==null?<> ({visualCount} × {creditWords(unit)})</>:null}.</>;
  const yourIdea=brief===DEFAULT_BRIEF?'':brief;
- const advancedSummary=[yourIdea?'Your idea: '+(yourIdea.length>40?yourIdea.slice(0,40)+'…':yourIdea):'Your idea',smartPriority?'smart prompt':'art direction',showProvider?'image generator, model and size':''].filter(Boolean).join(' · ');
  const settings=<>
   <CarSettings title="Car and view" cars={configurators.map(c=>c.name)} car={configurator.name} onCar={name=>{const c=configurators.find(x=>x.name===name);if(c&&!busy&&!capturing&&!preparing)chooseConfigurator(c)}} options={{colours:[],trims:[],views:[],frames:0}} state={{}} onColour={()=>undefined} onTrim={()=>undefined} onView={()=>undefined} controlsInEditor={false} idPrefix="kv-car">
    <div className="ds-contents">
     {saved.length>0&&<ChoiceChips legend="View" name={sourceName} choices={[{id:'live',name:'Live configurator'},{id:'capture',name:'Saved angle'}]} value={mode} onChange={v=>{if(!lock){setMode(v);setStage('car')}}}/>}
     <p className="ds-help">{mode==='live'?'Turn the car in the configurator. Use this view, or Generate, takes that exact frame from the configurator.':'Saved angle · '+view.title}</p>
+    {mode==='live'&&stage==='car'&&<div className="editor-row"><Button size="sm" icon={<Camera aria-hidden="true"/>} busy={capturing} disabled={lock||preparing} onClick={()=>void captureView()}>Use this view</Button></div>}
     {mode==='capture'&&saved.length>0&&<div className="ds-stack"><span className="ds-label">Saved angles <span className="ds-muted">{saved.length}</span></span>
      <ul className="editor-visuals-angles" aria-label="Saved angles">{saved.map(v=><li key={v.id}><button type="button" className="editor-visuals-angle" aria-pressed={view.id===v.id&&mode==='capture'} disabled={lock} onClick={()=>chooseView(v)}><span className="editor-visuals-thumb">{/* eslint-disable-next-line @next/next/no-img-element -- private media */}
 <img crossOrigin="anonymous" src={v.src} alt="" loading="lazy"/></span><span className="ds-truncate">{v.title}</span></button></li>)}</ul></div>}
    </div>
   </CarSettings>
   <div className="ds-contents" onPaste={e=>{const file=clipboardImage(e.clipboardData);if(file){e.preventDefault();if(!lock)void receiveMood(file)}}}>
-   <ReferenceList id="kv-references-title" title="References" limit={referenceLimit('visuals')} help="Pictures that show the look you want: the place, the light, the framing."
+   <ReferenceList title="References" limit={referenceLimit('visuals')} help="Pictures that show the look you want: the place, the light, the framing."
     items={tray} onAdd={()=>openPanel('references')} onFile={file=>void receiveMood(file)} onRemove={removeReference}
     busy={moodUpload||(importingPin?'Finding the largest Pinterest image…':'')} error={moodUploadError||pinError||undefined}
     smart={{on:smartPick,onChange:on=>{setSmartPick(on);if(!on)clearPicked()},count:pickCount,onCount:n=>{setPickCount(n);clearPicked()},state:smartState}} disabled={lock}/>
   </div>
+  <PromptSettings label="Your idea (optional)" value={yourIdea} onChange={v=>setBrief(v.trim()?v:DEFAULT_BRIEF)} placeholder="Golden hour, a quiet city street, warm reflections…" max={2000} inspiration={false}/>
   {quality}
-  <SettingsSection title="How many" id="kv-count-title">
+  <SettingsSection title="How many" section="format">
    <div className="ds-segmented editor-count" role="group" aria-label="How many visuals">{[1,3].map(n=><button key={n} type="button" aria-pressed={visualCount===n} disabled={lock} onClick={()=>setVisualCount(n)}>{n} {n===1?'visual':'visuals'}</button>)}</div>
   </SettingsSection>
-  <p className="editor-cost-line" aria-live="polite">{costLine}</p>
-  <Fold name="kv-advanced" title="Advanced" summary={advancedSummary} className="editor-advanced">
-   <div className="ds-stack">
-    <PromptSettings label="Your idea (optional)" value={yourIdea} onChange={v=>setBrief(v.trim()?v:DEFAULT_BRIEF)} placeholder="Golden hour, a quiet city street, warm reflections…" max={2000} inspiration={false}/>
-    <SettingsSection title="Art direction" id="kv-direction-title">
-     {provider!=='higgsfield'&&(can('studio.smart_reference')?<SmartControls value={smartPriority} onChange={setSmartPriority} disabled={lock}/>:<p className="ds-help">Smart references <UpsellChip feature="studio.smart_reference" account={account}/></p>)}
-     <InspirationMatch nanoBanana={provider==='google'} value={referenceMode} onChange={setReferenceMode} disabled={lock||provider!=='higgsfield'&&!!smartPriority}/>
-     {smartStatus&&<p className="ds-help" role="status">{smartStatus}</p>}{smartPlan&&<SmartPlanView plan={smartPlan}/>}
-    </SettingsSection>
-    {can('studio.pinterest')&&<Field label="Pinterest pin link" help="Uses the pin’s picture as your main reference.">
-     <Input type="url" value={pin} disabled={lock} onChange={e=>updatePin(e.target.value)} placeholder="https://www.pinterest.com/pin/…"/>
-    </Field>}
-    {showProvider&&<SettingsSection title="Image generator" id="kv-engine-title"><VisualsEngine provider={provider} model={imageModel} size={size} onProvider={chooseImageProvider} onModel={chooseImageModel} onSize={setSize} disabled={lock}/>{paidBy&&<p className="ds-help">{paidBy}</p>}</SettingsSection>}
-   </div>
-  </Fold>
+  <SettingsSection title="Art direction" section="tool">
+   {provider!=='higgsfield'&&(can('studio.smart_reference')?<SmartControls value={smartPriority} onChange={setSmartPriority} disabled={lock}/>:<p className="ds-help">Smart references <UpsellChip feature="studio.smart_reference" account={account}/></p>)}
+   <InspirationMatch nanoBanana={provider==='google'} value={referenceMode} onChange={setReferenceMode} disabled={lock||provider!=='higgsfield'&&!!smartPriority}/>
+   {smartStatus&&<p className="ds-help" role="status">{smartStatus}</p>}{smartPlan&&<SmartPlanView plan={smartPlan}/>}
+  </SettingsSection>
+  {(can('studio.pinterest')||showProvider)&&<SettingsSection title="Advanced" section="advanced" fold="closed">
+   {can('studio.pinterest')&&<Field label="Pinterest pin link" help="Uses the pin’s picture as your main reference.">
+    <Input type="url" value={pin} disabled={lock} onChange={e=>updatePin(e.target.value)} placeholder="https://www.pinterest.com/pin/…"/>
+   </Field>}
+   {showProvider&&<SettingsSection title="Image generator"><VisualsEngine provider={provider} model={imageModel} size={size} onProvider={chooseImageProvider} onModel={chooseImageModel} onSize={chooseSize} disabled={lock}/>{sizeNote&&<p className="ds-help" role="status">{sizeNote}</p>}{paidBy&&<p className="ds-help">{paidBy}</p>}</SettingsSection>}
+  </SettingsSection>}
  </>;
+ // Why Generate can't run yet, in words (it stays focusable and says so, rule 19).
+ const whyNot=!status?'Loading your Studio…':moodUpload?'Wait for the reference to finish uploading.':!pin.trim()&&!mood&&!tray.length?'Add a reference picture first.':null;
  // Smart pick: with no reference added by hand, photos of the car from the
  // photo library (lib/references), as many as asked; once per car and number.
  const handAdded=tray.some(t=>!t.picked),pickedNow=tray.filter(t=>t.picked).length;
@@ -438,8 +440,8 @@ export default function Studio(){
    history={<>{historyError&&<p className="ds-error" role="alert">{historyError}</p>}<VersionHistory versions={versions} current={stage==='result'?shown?.id||null:null} onPick={pickVersion}/></>}
    settings={settings}
    cost={cost} verb={generateVerb} busy={lock} onGenerate={startGenerate} blocked={blocked} payer={provider}
-   disabled={!status||!!moodUpload||(!pin.trim()&&!mood&&!tray.length)}
-   note={mode==='live'?'Takes the configurator’s exact frame of this view, adds your references and generates.':'Uses your saved angle and your references.'}/>
+   why={whyNot}
+   note={<>{costLine} {mode==='live'?'Takes the configurator’s exact frame of this view, adds your references and generates.':'Uses your saved angle and your references.'}</>}/>
 
   <Dialog open={trashOpen} onClose={()=>{if(!managingVisual)setTrashOpen(false)}} title="Deleted images">
    <p className="ds-help">Restore any image to your library. Original files stay available to existing edits and references.</p>
@@ -469,7 +471,7 @@ export default function Studio(){
     {can('studio.area_edit')&&<div><Button size="sm" icon={<Scissors aria-hidden="true"/>} disabled={busy||readingReferences} onClick={()=>{setRefineOpen(false);setStage('result');setAreaOpen(true);setUpscaleOpen(false)}}>Paint an area to refine {meta(areaCost)}</Button></div>}
     <RefinementReferences value={refinementImages} onChange={setRefinementImages} disabled={busy} limit={refinementReferenceLimit(provider,imageModel)} onPreparingChange={setReadingReferences}/>
     <Field label="What would you like to change?" count={{value:refinement.length,max:1000}}><Textarea rows={4} placeholder={refinementImages.length?'Use Reference 1 for the wheel details and Reference 2 for the material finish. Keep everything else unchanged…':referenceMode==='match-inspiration'?'Match the reference shadows more closely, correct wheel details…':'Warmer sunlight, simpler scenery, softer reflections…'} value={refinement} onChange={e=>setRefinement(e.target.value)} maxLength={1000}/></Field>
-    <Advanced name="visuals-refine"><VisualsEngine provider={provider} model={imageModel} size={size} onProvider={chooseImageProvider} onModel={chooseImageModel} onSize={setSize} disabled={busy}/></Advanced>
+    <Advanced level={3}><VisualsEngine provider={provider} model={imageModel} size={size} onProvider={chooseImageProvider} onModel={chooseImageModel} onSize={chooseSize} disabled={busy}/>{sizeNote&&<p className="ds-help" role="status">{sizeNote}</p>}</Advanced>
     {provider==='google'&&googleConnection?.ownKeys&&<div><Button size="sm" kind="quiet" icon={<KeyRound aria-hidden="true"/>} onClick={()=>{setRefineOpen(false);setGoogleOpen(true)}}>{googleConnection?.connected?'Manage Google connection':'Connect your Google key'}</Button></div>}
     <p className="ds-help">Edits the version displayed in the canvas, preserving previous changes. Saves a new version and keeps this one.</p>
    </div>}

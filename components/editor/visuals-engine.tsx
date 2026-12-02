@@ -39,7 +39,7 @@ export const upscalePrices=(o:CreditOverview|null,maxEdge:number)=>([2048,3840,7
 export function VisualsQuality({value,onChange,costs,highAllowed,disabled,children}:{value:Quality;onChange:(q:Quality)=>void;costs:Record<Quality,number|null>;highAllowed:boolean;disabled?:boolean;children?:React.ReactNode}){
  const names=providerNames(useAccount());
  const name=`kv-quality-${React.useId().replace(/[^a-zA-Z0-9]/g,'')}`;
- return <SettingsSection title="Quality" id={`${name}-title`}>
+ return <SettingsSection title="Quality" section="format">
   <RadioGroup legend="Quality" className="editor-quality">
    {(['standard','high'] as Quality[]).map(q=><Radio key={q} name={name} checked={value===q} disabled={disabled||(q==='high'&&!highAllowed)} onChange={()=>onChange(q)}
     label={<span className="editor-quality-label">{q==='standard'?'Standard':'High detail'}{typeof costs[q]==="number"&&<span className="ds-muted">{creditWords(costs[q] as number)}</span>}</span>}

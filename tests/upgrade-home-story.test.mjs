@@ -153,7 +153,7 @@ test('Story has one car control: the free-text car field only without a configur
  assert.equal(boardVehicle({...board,configurator:DEMO_CONFIGURATOR.url},[DEMO_CONFIGURATOR]),'typed earlier');
  const settings=read('components/editor/storyboard-settings.tsx');
  assert.match(settings,/typed=!isCompanyCar\(cars,car\.url\)/);
- assert.match(settings,/\{typed&&<SettingsSection title="Your car" id="story-vehicle-title">/);
+ assert.match(settings,/\{typed&&<SettingsSection title="Your car" section="inputs">/);
  // Saved with the chosen car's name, so the planner still gets it.
  assert.match(read('app/storyboard/page.tsx'),/const body=\{\.\.\.value,vehicle:boardVehicle\(value,presets\)\};/);
 });

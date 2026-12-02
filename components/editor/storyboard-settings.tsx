@@ -13,8 +13,9 @@ import {CarSettings,PromptSettings,QUALITY_LABEL,SettingsSection,type Quality} f
 import {Advanced} from './editor-screen';
 import type {ConfiguratorOptions} from './configurator';
 
-// Story, the one settings panel (Phase 3 group 2): the car, the idea and its
-// atmosphere, how many shots, the film's ending and soundtrack, and quality.
+// Story, the one settings panel, in the panel's shared order (docs/right-panel-rules.md): the car (inputs),
+// the idea with sample ideas (prompt), quality (format), the atmosphere (style), how many shots and the
+// film's ending and soundtrack (the tool's own), then Advanced, folded (the video model).
 // One car control: with a configurator car chosen the picker names the car
 // (the page saves its name as the story's vehicle, lib/story-vehicle.ts); the
 // free-text "Car / trim" field is only for a story without one.
@@ -44,12 +45,20 @@ export function StorySettings({board,edit,cars,car,onCar,count,onCount,expert,on
  const names=cars.some(c=>c.url===car.url)?cars:[...cars,car],typed=!isCompanyCar(cars,car.url);
  return <fieldset className="ds-contents" disabled={disabled}>
   <CarSettings cars={names.map(c=>c.name)} car={car.name} onCar={name=>{const c=names.find(x=>x.name===name);if(c&&!locked&&c.url!==car.url)onCar(c)}} options={NONE} state={{}} onColour={()=>{}} onTrim={()=>{}} onView={()=>{}} controlsInEditor={false} idPrefix="story-car"/>
-  {typed&&<SettingsSection title="Your car" id="story-vehicle-title">
+  {typed&&<SettingsSection title="Your car" section="inputs">
    <Field label="Car / trim" help={planned?'Start a new story for another car.':'How the planner names your car.'}><Input value={board.vehicle} onChange={e=>edit({vehicle:e.target.value})} maxLength={100}/></Field>
   </SettingsSection>}
-  <PromptSettings label="Your idea" value={board.idea} onChange={idea=>edit({idea})} max={2000} inspiration={false} placeholder="A black SUV at a sculptural glass pavilion, warm desert sunset, understated luxury…"/>
-  {!planned&&<div className="ds-row" role="group" aria-label="Start from an idea">{IDEAS.map(([name,idea])=><Button key={name} size="sm" kind="quiet" aria-pressed={board.idea===idea} onClick={()=>edit({idea})}>{name}</Button>)}</div>}
-  <SettingsSection title="Atmosphere" id="story-mood-title">
+  <PromptSettings label="Your idea" value={board.idea} onChange={idea=>edit({idea})} max={2000} inspiration={false} placeholder="A black SUV at a sculptural glass pavilion, warm desert sunset, understated luxury…">
+   {!planned&&<div className="ds-row" role="group" aria-label="Try an example">{IDEAS.map(([name,idea])=><Button key={name} size="sm" kind="quiet" aria-pressed={board.idea===idea} onClick={()=>edit({idea})}>{name}</Button>)}</div>}
+  </PromptSettings>
+  <SettingsSection title="Quality" section="format">
+   <RadioGroup legend="Quality" className="editor-quality">
+    {(['standard','high'] as Quality[]).map(q=><Radio key={q} name="story-quality" checked={standardModel&&quality===q} onChange={()=>edit({model:QUALITY_MODEL[q]})}
+     label={<span className="editor-quality-label">{QUALITY_LABEL[q]}<span className="ds-muted">{standardModel&&quality===q&&quote?quote:'Priced before rendering'}</span></span>}
+     help={q==='standard'?'Balanced cinematic motion for every clip.':'Higher-fidelity motion for the final.'}/>)}
+   </RadioGroup>
+  </SettingsSection>
+  <SettingsSection title="Atmosphere" section="style">
    <Field label={<>Art direction <span className="ds-muted">(optional)</span></>} help={planned?'Changing it, the idea or the references resets the affected images. Earlier versions stay saved.':undefined} count={{value:board.direction.length,max:2000}}><Textarea value={board.direction} onChange={e=>edit({direction:e.target.value})} maxLength={2000} rows={3} placeholder="Natural reflections, warm highlights, cinematic contrast…"/></Field>
    <DropZone name="place picture" label="Drop, paste or upload a picture of the place" hint="Optional · sets the place and light · PNG, JPEG or WebP · up to 40 MB"
     value={board.moodId?'/api/assets/'+board.moodId:null} valueName="Atmosphere picture" valueAlt="Campaign atmosphere reference"
@@ -59,10 +68,10 @@ export function StorySettings({board,edit,cars,car,onCar,count,onCount,expert,on
     <Button size="sm" icon={<Link2 aria-hidden="true"/>} disabled={!board.pin} onClick={onPin}>Add reference</Button>
    </div>
   </SettingsSection>
-  <SettingsSection title="Story" id="story-shots-title">
+  <SettingsSection title="Story" section="tool">
    <Field label="Shots" help={planned?'Set when the shots were planned.':'How many shots the planner writes.'}><Select value={String(count)} onChange={e=>onCount(Number(e.target.value))} disabled={planned}>{[6,12].map(n=><option key={n} value={n}>{n} shots</option>)}</Select></Field>
-  </SettingsSection>
-  <SettingsSection title="Film ending" id="story-ending-title">
+   <Switch label="Choose each shot’s car angle" checked={expert} onChange={e=>onExpert(e.target.checked)}/>
+   <SettingsSection title="Film ending">
    <Field label={<>Brand ending <span className="ds-muted">(optional)</span></>}><Input value={board.brand} onChange={e=>edit({brand:e.target.value})} maxLength={60}/></Field>
    <Field label={<>Closing line <span className="ds-muted">(optional)</span></>}><Input value={board.tagline} onChange={e=>edit({tagline:e.target.value})} maxLength={100}/></Field>
    <div className="editor-row">
@@ -71,18 +80,11 @@ export function StorySettings({board,edit,cars,car,onCar,count,onCount,expert,on
    </div>
    <input hidden className="ds-sr-only" ref={musicInput} type="file" accept="audio/*" aria-label="Continuous soundtrack" onChange={e=>{onMusic(e.target.files?.[0]||null);e.target.value=''}}/>
    <p className="ds-help">{music?music.name+' · uses the first 15 seconds, with a fade in/out.':'Without a soundtrack, the final film is silent. Add music you have permission to use.'}</p>
+   </SettingsSection>
   </SettingsSection>
-  <SettingsSection title="Quality" id="story-quality-title">
-   <RadioGroup legend="Quality" className="editor-quality">
-    {(['standard','high'] as Quality[]).map(q=><Radio key={q} name="story-quality" checked={standardModel&&quality===q} onChange={()=>edit({model:QUALITY_MODEL[q]})}
-     label={<span className="editor-quality-label">{QUALITY_LABEL[q]}<span className="ds-muted">{standardModel&&quality===q&&quote?quote:'Priced before rendering'}</span></span>}
-     help={q==='standard'?'Balanced cinematic motion for every clip.':'Higher-fidelity motion for the final.'}/>)}
-   </RadioGroup>
-   <Switch label="Choose each shot’s car angle" checked={expert} onChange={e=>onExpert(e.target.checked)}/>
-   <Advanced name="story" summary="Video model and connection">
-    <Field label="Video model" help="Changing it needs a new estimate for every clip."><Select value={board.model} onChange={e=>edit({model:e.target.value})}>{FILM_MODELS.filter(m=>!m.reference).map(m=><option key={m.id} value={m.id}>{showNames?m.label:filmModelLabel(m.id)}</option>)}</Select></Field>
-    <a className="ds-link" href="/films?settings=budget">Video connection and daily budget</a>
-   </Advanced>
-  </SettingsSection>
+  <Advanced>
+   <Field label="Video model" help="Changing it needs a new estimate for every clip."><Select value={board.model} onChange={e=>edit({model:e.target.value})}>{FILM_MODELS.filter(m=>!m.reference).map(m=><option key={m.id} value={m.id}>{showNames?m.label:filmModelLabel(m.id)}</option>)}</Select></Field>
+   <a className="ds-link" href="/films?settings=budget">Video connection and daily budget</a>
+  </Advanced>
  </fieldset>;
 }

@@ -6,6 +6,7 @@ import {Badge} from '@/components/ds/feedback';
 import {Dialog} from '@/components/ds/dialog';
 import {DropZone} from '@/components/ds/drop-zone';
 import {Field,Input,Radio,RadioGroup,Select,Slider,Textarea} from '@/components/ds/field';
+import {InspectorSection,type InspectorSectionId} from '@/components/ds/inspector';
 import {credits as creditWords,OWN_KEY_USED,usedOwnKey} from '@/lib/ds/words';
 import {useCredits} from '@/components/credits';
 import type {CreditProvider} from '@/lib/credits/pricing';
@@ -33,8 +34,13 @@ export function CostLine({cost,count=1,unit=null,own=null}:{cost:number|null;cou
  return <p className="editor-cost-line" aria-live="polite">{own?own:cost===null?'The credits show here once the price is known.':<>This will use <b>{creditWords(cost)}</b>{count>1&&typeof unit==='number'?<> ({count} × {creditWords(unit)})</>:null}.</>}</p>;
 }
 
-export function SettingsSection({title,children,id}:{title:string;children:React.ReactNode;id?:string}){
- return <section className="editor-section" aria-labelledby={id}><h3 className="editor-section-title" id={id}>{title}</h3>{children}</section>;
+/** A section of the tool's right panel (docs/right-panel-rules.md, "Tool pages"): `section` places it in the
+ *  shared order (inputs, prompt, format, style, the tool's own, advanced) and `fold` makes it fold. Without
+ *  `section` it is a titled group inside a section (sections are never nested, rule 11). */
+export function SettingsSection({title,children,section,fold}:{title:string;children:React.ReactNode;section?:InspectorSectionId;fold?:'open'|'closed'}){
+ const id=React.useId().replace(/[^a-zA-Z0-9]/g,'')+'-t';
+ if(section)return <InspectorSection section={section} title={title} fold={fold}>{children}</InspectorSection>;
+ return <div className="editor-group" role="group" aria-labelledby={id}><h3 className="editor-group-title" id={id}>{title}</h3>{children}</div>;
 }
 
 /** One row of the settings panel's grid that is not a single Field (a switch with
@@ -55,7 +61,7 @@ export function CarSettings({cars,car,onCar,options,state,onColour,onTrim,onView
  cars:string[];car:string;onCar:(c:string)=>void;options:ConfiguratorOptions;state:{colour?:string;trim?:string;view?:string};
  onColour:(id:string)=>void;onTrim:(id:string)=>void;onView:(id:string)=>void;controlsInEditor:boolean;idPrefix?:string;
  /** "Car and view": the page's own view controls follow the car, in the same section. */title?:string;children?:React.ReactNode}){
- return <SettingsSection title={title} id={`${idPrefix}-title`}>
+ return <SettingsSection title={title} section="inputs">
   <CarChoicePicture car={car}/>
   <Field label="Car"><Select value={car} onChange={e=>onCar(e.target.value)}>{cars.map(c=><option key={c}>{c}</option>)}</Select></Field>
   {controlsInEditor&&options.colours.length>0&&<fieldset className="ds-choices editor-swatches"><legend className="ds-label">Colour</legend>
@@ -81,17 +87,20 @@ export function ChoiceChips({legend,name,choices,value,onChange}:{legend:string;
  </fieldset>;
 }
 
-export function PromptSettings({label='Scene',value,onChange,placeholder,max=600,inspiration=true,onInspiration}:{label?:string;value:string;onChange:(v:string)=>void;placeholder?:string;max?:number;inspiration?:boolean;onInspiration?:(file:File)=>unknown}){
- return <SettingsSection title="Prompt" id="prompt-title">
+export function PromptSettings({label='Scene',value,onChange,placeholder,max=600,inspiration=true,onInspiration,section='prompt',children}:{label?:string;value:string;onChange:(v:string)=>void;placeholder?:string;max?:number;inspiration?:boolean;onInspiration?:(file:File)=>unknown;
+ /** Where it sits: the panel's Prompt section, or (undefined) a group inside another section. */section?:InspectorSectionId;
+ /** Under the prompt: sample prompts ("Try an example", rule 17). */children?:React.ReactNode}){
+ return <SettingsSection title="Prompt" section={section}>
   <Field label={label} count={{value:value.length,max}}><Textarea value={value} onChange={e=>onChange(e.target.value.slice(0,max))} rows={4} placeholder={placeholder}/></Field>
   {/* The tools' own references are components/editor/reference-list.tsx; this preview (the gallery) takes a picture only when given onInspiration. */}
+  {children}
   {inspiration&&<DropZone name="reference picture" label="Drop, paste or upload a reference picture" hint="Optional" onFile={onInspiration} disabled={!onInspiration}/>}
  </SettingsSection>;
 }
 
 /** costs: the price of each choice when it is known before an estimate (null: priced by the estimate). */
-export function QualitySettings({value,onChange,costs,children}:{value:Quality;onChange:(q:Quality)=>void;costs?:Record<Quality,number|null>;/** What else belongs with quality: how many, the Advanced fold. */children?:React.ReactNode}){
- return <SettingsSection title="Quality" id="quality-title">
+export function QualitySettings({value,onChange,costs,children}:{value:Quality;onChange:(q:Quality)=>void;costs?:Record<Quality,number|null>;/** What else belongs with quality: how many. */children?:React.ReactNode}){
+ return <SettingsSection title="Quality" section="format">
   <RadioGroup legend="Quality" className="editor-quality">
    {(['standard','high'] as Quality[]).map(q=><Radio key={q} name="quality" checked={value===q} onChange={()=>onChange(q)} label={<span className="editor-quality-label">{QUALITY_LABEL[q]}{typeof costs?.[q]==='number'&&<span className="ds-muted">{creditWords(costs[q] as number)}</span>}</span>} help={q==='standard'?'Quicker; good for trying ideas.':'Sharper details for the final.'}/>)}
   </RadioGroup>
