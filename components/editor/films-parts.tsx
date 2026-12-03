@@ -47,7 +47,7 @@ export function FilmNameField({value,onChange,disabled}:{value:string;onChange:(
 /** Standard / High detail. The price is the provider's live estimate, so it is
  *  shown for the chosen quality once estimated, never guessed for the other. */
 export function FilmQualitySettings({value,onChange,price}:{value:Quality|null;onChange:(q:Quality)=>void;price:string|null}){
- return <SettingsSection title="Quality" id="film-quality-title">
+ return <SettingsSection title="Quality" section="format">
   <RadioGroup legend="Quality" className="editor-quality">
    {(['standard','high'] as Quality[]).map(q=><Radio key={q} name="film-quality" checked={value===q} onChange={()=>onChange(q)}
     label={<span className="editor-quality-label">{QUALITY_LABEL[q]}<span className="ds-muted">{value===q&&price?price:'Priced at the estimate'}</span></span>}

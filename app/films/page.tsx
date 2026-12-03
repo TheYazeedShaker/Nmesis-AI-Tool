@@ -83,11 +83,13 @@ function FilmStudio(){const router=useRouter(),showNames=providerNames(useAccoun
 
  // Generate: an estimate first (free), then the approved render with its cost on the button; a rendered film starts a new version.
  const working=!!film&&FILM_WORKING.includes(film.status),recovering=!!film&&['unknown','submitting'].includes(film.status);
- let verb='Get film estimate',cost:number|null=null,generateBusy=false,generateDisabled=true,onGenerate=()=>{};
+ // While it can't run, Generate stays focusable and says why (rule 19).
+ const WAIT='Wait for the current step to finish.';
+ let verb='Get film estimate',cost:number|null=null,generateBusy=false,why:string|null=loading?'Loading your films…':'Add a starting frame first.',onGenerate=()=>{};
  if(film&&draft){
-  if(!editable){verb='Create another version';generateBusy=busy==='new';generateDisabled=(isBusy&&!generateBusy)||exporting!==null;onGenerate=()=>void duplicate()}
-  else if(quoted){verb='Generate film';cost=film.credits;generateBusy=busy==='render';generateDisabled=(isBusy&&!generateBusy)||!approved||overBudget;onGenerate=()=>void action('render')}
-  else{verb='Get film estimate';generateBusy=busy==='quote';generateDisabled=isBusy&&!generateBusy;onGenerate=()=>void action('quote')}
+  if(!editable){verb='Create another version';generateBusy=busy==='new';why=exporting!==null?'Wait for the export to finish.':isBusy&&!generateBusy?WAIT:null;onGenerate=()=>void duplicate()}
+  else if(quoted){verb='Generate film';cost=film.credits;generateBusy=busy==='render';why=isBusy&&!generateBusy?WAIT:overBudget?'Not enough credits left this month for this film.':!approved?'Approve the estimate first.':null;onGenerate=()=>void action('render')}
+  else{verb='Get film estimate';generateBusy=busy==='quote';why=isBusy&&!generateBusy?WAIT:null;onGenerate=()=>void action('quote')}
  }
  // Why Generate cannot run here: no video set up (the account and credits are checked by the editor).
  const blocked:GenerateBlocker|null=editable&&connection&&!videoReady?(connection.ownKeys&&!connection.sponsored
@@ -143,7 +145,7 @@ function FilmStudio(){const router=useRouter(),showNames=providerNames(useAccoun
 
  const reference=draft?.mode==='reference',shotCount=draft?.mode==='launch'?3:1;
  const settingsPanel=<>
-  <SettingsSection title="Starting frame" id="film-frame-title">
+  <SettingsSection title="Starting frame" section="inputs">
    <DropZone name="starting frame" label="Drop, paste or upload a picture to start a film from" hint="PNG, JPEG or WebP · up to 40 MB. A new picture starts a new film."
     value={film&&draft?'/api/assets/'+draft.sourceId:null} valueName={draft?.vehicle} valueMeta={reference?'Car reference':'Starting frame'}
     onFile={file=>uploadFrame(file)} busy={busy==='upload'?'Uploading your starting frame…':false} disabled={(isBusy&&busy!=='upload')||loading||exporting!==null}/>
@@ -151,10 +153,7 @@ function FilmStudio(){const router=useRouter(),showNames=providerNames(useAccoun
   </SettingsSection>
   {film&&draft&&<fieldset className="editor-films-fieldset" disabled={!editable||isBusy}>
    <legend className="ds-sr-only">Direct the film</legend>
-   <SettingsSection title="Workflow" id="film-workflow-title">
-    <RadioGroup legend="Choose a workflow">{WORKFLOWS.map(m=><Radio key={m.id} name="film-workflow" checked={draft.mode===m.id} onChange={()=>chooseWorkflow(m.id)} label={m.label} help={m.help}/>)}</RadioGroup>
-   </SettingsSection>
-   <SettingsSection title="Prompt" id="film-prompt-title">
+   <SettingsSection title="Prompt" section="prompt">
     {reference?<Field label="Describe your video" help="Describe the action, camera, location and lighting. The car image guides its appearance; it does not have to be the opening frame." count={{value:(draft.creativePrompt||'').length,max:2000}}>
       <Textarea value={draft.creativePrompt||''} maxLength={2000} rows={5} placeholder="The car moves through a rain-soaked city at blue hour. Low tracking camera, soft reflections on the road, calm premium mood…" onChange={e=>edit({creativePrompt:e.target.value})}/>
      </Field>
@@ -167,20 +166,21 @@ function FilmStudio(){const router=useRouter(),showNames=providerNames(useAccoun
     </>}
     {editable&&<span className="editor-row"><Button size="sm" busy={busy==='save'} disabled={!dirty||(isBusy&&busy!=='save')} onClick={()=>void run('save',async()=>{await save();notify(reference?'Direction saved.':'Storyboard saved.')})}>{dirty?(reference?'Save direction':'Save storyboard'):(reference?'Direction saved':'Storyboard saved')}</Button></span>}
    </SettingsSection>
-   <SettingsSection title="Film" id="film-film-title">
+   {hasQuality(draft.mode)&&<FilmQualitySettings value={qualityOf(draft.model)} onChange={q=>chooseModel(QUALITY_MODEL[q])} price={price}/>}
+   <SettingsSection title="Film" section="tool">
+    <RadioGroup legend="Workflow">{WORKFLOWS.map(m=><Radio key={m.id} name="film-workflow" checked={draft.mode===m.id} onChange={()=>chooseWorkflow(m.id)} label={m.label} help={m.help}/>)}</RadioGroup>
     <div className="ds-field"><span className="ds-label">Length</span><p className="ds-help">{filmDuration(draft)} seconds{draft.mode==='launch'?', three shots of 5 seconds':''}. The workflow sets it.</p></div>
     {draft.mode==='animate'&&<><Switch label="Allow driving" checked={draft.vehicleMotion==='driving'} onChange={e=>edit({vehicleMotion:e.target.checked?'driving':'stationary'})}/><p className="ds-help">Follow the driving action in your shot direction.</p></>}
     {selectedModel.sound?<><Switch label="Cinematic sound" checked={draft.sound} onChange={e=>edit({sound:e.target.checked})}/><p className="ds-help">Ambient sound and instrumental direction.</p></>:<p className="ds-help">This model creates a silent video.</p>}
    </SettingsSection>
-   {hasQuality(draft.mode)&&<FilmQualitySettings value={qualityOf(draft.model)} onChange={q=>chooseModel(QUALITY_MODEL[q])} price={price}/>}
   </fieldset>}
-  {film&&draft&&quoted&&<SettingsSection title="Estimate" id="film-estimate-title">
+  {film&&draft&&quoted&&<SettingsSection title="Estimate" section="tool">
    <p><span className="editor-films-price">{price}</span> <span className="ds-muted">for this film</span></p>
    <p className="ds-help">{connection?.connected?OWN_KEY:w('Reserved when it starts, charged once Higgsfield accepts it')}. Price checked again before submission. A higher price requires your approval again.</p>
    <Checkbox label="I approve this source image, storyboard and estimated cost." checked={approved} onChange={e=>setApproved(e.target.checked)}/>
    <span className="editor-row"><Button size="sm" kind="quiet" icon={<RefreshCw aria-hidden="true"/>} busy={busy==='quote'} disabled={isBusy&&busy!=='quote'} onClick={()=>void action('quote')}>Refresh estimate</Button></span>
   </SettingsSection>}
-  <Advanced name="film" summary={film&&draft?'Model and video connection':'Video connection'}>
+  <Advanced>
    {film&&draft&&<Field label="Model" help={<>{selectedModel.description}. {draft.mode==='launch'?w('Three-shot films use Kling 3.0 with a separate direction for each shot.'):reference?w('Seedance uses your image as a car reference. Your text describes the shot and setting.'):w('The image anchors the first frame. Kling, Seedance and PixVerse are available.')} The price is checked for your selection before rendering.</>}>
      <Select value={selectedModel.id} disabled={!editable||isBusy} onChange={e=>chooseModel(e.target.value)}>{FILM_MODELS.filter(m=>reference?m.reference:draft.mode==='launch'?m.launch:!m.reference).map(m=><option key={m.id} value={m.id}>{modelName(m)}{m.sound?'':' · Silent'}</option>)}</Select>
     </Field>}
@@ -192,7 +192,7 @@ function FilmStudio(){const router=useRouter(),showNames=providerNames(useAccoun
   <EditorScreen tool="films" onTool={t=>{const href=EDITOR_TOOLS.find(x=>x.id===t)?.href;if(href&&t!=='films')router.push(href)}}
    bar={bar} stage={stage}
    history={<VersionHistory versions={versions} current={selected||null} onPick={id=>{const f=films.find(x=>x.id===id);if(f)void choose(f)}} onCancel={cancelInHistory?id=>void action('cancel',films.find(f=>f.id===id)):undefined}/>}
-   loading={loading} settings={settingsPanel} cost={cost} verb={verb} busy={generateBusy} disabled={generateDisabled} blocked={blocked} payer="higgsfield" onGenerate={onGenerate} note={note}/>
+   loading={loading} settings={settingsPanel} cost={cost} verb={verb} busy={generateBusy} why={why} blocked={blocked} payer="higgsfield" onGenerate={onGenerate} note={note}/>
   <input ref={uploadInput} className="editor-films-hidden" type="file" hidden tabIndex={-1} aria-hidden="true" accept="image/png,image/jpeg,image/webp" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void uploadFrame(file)}}/>
   {film?.videoUrl&&draft&&<FilmExportDialog open={exportOpen} onClose={()=>setExportOpen(false)} videoUrl={film.videoUrl} brand={draft.brand} tagline={draft.tagline} onBrand={brand=>setDraft({...draft,brand})} onTagline={tagline=>setDraft({...draft,tagline})} shape={shape} onShape={setShape} exporting={exporting} onExport={()=>void makeExport()} onCancel={()=>exportController.current?.abort()}/>}
   <FilmConnectionDialog open={settings} onClose={()=>setSettings(false)} connection={connection} words={w} busy={isBusy} saving={busy==='key'} error={settings?error:''} onSave={saveKey} onRemove={removeConnection}/>

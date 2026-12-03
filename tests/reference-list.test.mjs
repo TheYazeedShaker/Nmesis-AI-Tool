@@ -16,7 +16,7 @@ const stubs = { '@/components/references/references-panel': { ReferenceCredit: (
 const { ReferenceList, PICK_COUNTS } = tsxLoader(stubs)('components/editor/reference-list.tsx');
 const photo = (n, extra = {}) => ({ key: `unsplash:demo-${n}`, src: `https://photos.example/demo-${n}.jpg`, thumb: `https://photos.example/demo-${n}-thumb.jpg`, name: `Demo SUV ${n}`, provider: 'unsplash', ...extra });
 const noop = () => {};
-const list = (props) => renderToStaticMarkup(h(ReferenceList, { id: 'refs-title', title: 'References', items: [], limit: 6, onAdd: noop, onFile: noop, onRemove: noop, ...props }));
+const list = (props) => renderToStaticMarkup(h(ReferenceList, { title: 'References', items: [], limit: 6, onAdd: noop, onFile: noop, onRemove: noop, ...props }));
 const smart = { on: true, onChange: noop, count: 1, onCount: noop, state: { kind: 'ready' } };
 
 test('both pages draw the one shared reference list, with the tool’s limit from the tray', () => {
@@ -26,10 +26,10 @@ test('both pages draw the one shared reference list, with the tool’s limit fro
     assert.equal(page.match(/<ReferenceList /g)?.length, 1, file);
     assert.doesNotMatch(page, /InspirationCard|ReferencesSettings|Find a photo in References/, file);
   }
-  assert.match(kv, /<ReferenceList id="kv-references-title" title="References" limit=\{referenceLimit\('visuals'\)\}/);
+  assert.match(kv, /<ReferenceList title="References" limit=\{referenceLimit\('visuals'\)\}/);
   assert.match(kv, /smart=\{\{on:smartPick,onChange:on=>\{setSmartPick\(on\);if\(!on\)clearPicked\(\)\},count:pickCount,onCount:n=>\{setPickCount\(n\);clearPicked\(\)\},state:smartState\}\}/);
   // Car lineup: one inspiration (the tray's first), and its own controls in the list's slot.
-  assert.match(lineup, /<ReferenceList id="lineup-inspiration-title" title="Inspiration" limit=\{referenceLimit\('lineup'\)\}[\s\S]*?items=\{inspiration\?\[inspiration\]:\[\]\} onAdd=\{\(\)=>openPanel\('references'\)\} onFile=\{file=>addMood\(file\)\}/);
+  assert.match(lineup, /<ReferenceList title="Inspiration" limit=\{referenceLimit\('lineup'\)\}[\s\S]*?items=\{inspiration\?\[inspiration\]:\[\]\} onAdd=\{\(\)=>openPanel\('references'\)\} onFile=\{file=>addMood\(file\)\}/);
   const slot = lineup.slice(lineup.indexOf('<ReferenceList '), lineup.indexOf('</ReferenceList>'));
   assert.match(slot, /<PinterestLink value=\{pin\} onChange=\{v=>\{setPin\(v\);setPinError\(''\)\}\} onAdd=\{addPin\} busy=\{busy==='Loading inspiration…'\} error=\{pinError\|\|undefined\}/);
   assert.match(slot, /<LineupReferenceSwitch active=\{strictReference\}/);
@@ -41,7 +41,8 @@ test('both pages draw the one shared reference list, with the tool’s limit fro
 
 test('up to six references: the drop zone while empty, then the pictures with their credits, Add references, Upload and the count', () => {
   const empty = list({ smart });
-  assert.match(empty, /<h3 class="editor-section-title" id="refs-title">References<\/h3>/);
+  // The panel's Inputs section (docs/right-panel-rules.md, tool pages).
+  assert.match(empty, /^<section class="ds-inspector-section" data-editor-section="inputs" aria-labelledby="([^"]+)"><h2 class="ds-inspector-title" id="\1">References<\/h2>/);
   assert.match(empty, /Drop, paste or upload a picture</);
   assert.match(empty, /Choose file<span class="ds-sr-only">: reference picture<\/span>/);
   assert.match(empty, /Add references<\/button>/);
@@ -81,7 +82,7 @@ test('Smart pick (Key visual): a row of the settings grid, its name in the label
 test('a limit of one is one inspiration: the words say so, and adding stays open because a new picture replaces it', () => {
   const props = { title: 'Inspiration', limit: 1, help: 'Its cars are replaced by yours.' };
   const empty = list(props);
-  assert.match(empty, /Inspiration<\/h3><p class="ds-help">Its cars are replaced by yours\.<\/p>/);
+  assert.match(empty, /Inspiration<\/h2><p class="ds-help">Its cars are replaced by yours\.<\/p>/);
   assert.match(empty, /Drop, paste or upload your inspiration</);
   assert.match(empty, /Choose file<span class="ds-sr-only">: inspiration picture<\/span>/);
   assert.match(empty, /<button type="button" class="ds-btn sm">[\s\S]*?Find a photo in References<\/button>/);

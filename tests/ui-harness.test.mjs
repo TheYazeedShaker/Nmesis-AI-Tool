@@ -348,7 +348,8 @@ test('editor rules: merge joins the rule states and refuses one measured twice',
 
 test('editor rules: the journeys that measure and use the rebuilt panel', () => {
   const src = fs.readFileSync('scripts/check-ui.mjs', 'utf8');
-  for (const j of EDITOR_JOURNEYS) { assert.equal(j.from, 'editor'); assert.ok(src.includes(`\n  '${j.id}': async (page, problems`), j.id); }
+  // Each runs from the editor as its person; the gallery's tool proposals from the gallery, as staff.
+  for (const j of EDITOR_JOURNEYS) { assert.ok(j.from === 'editor' || (j.from === 'design-system' && j.role === 'staff'), j.id); assert.ok(src.includes(`\n  '${j.id}': async (page, problems`), j.id); }
   for (const id of ['editor-rule-states', 'editor-layers-keyboard', 'editor-group-undo', 'editor-shortcuts-sheet', 'editor-snapping', 'editor-performance']) assert.ok(EDITOR_JOURNEYS.some((j) => j.id === id), id);
   // The v1 design opens before anything else touches it.
   assert.equal(EDITOR_JOURNEYS[0].id, 'editor-open-v1-design');

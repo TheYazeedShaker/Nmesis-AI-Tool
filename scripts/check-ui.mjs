@@ -42,7 +42,7 @@ import { initScript, quietFor, vitals, layoutChecks, shellOutsideProbe, focusSta
 import { PROVIDER_PATTERN } from '../lib/provider-words.ts';
 import { runPerf } from './ui/perf.mjs';
 import { VISUAL_ID } from '../lib/work-ref.ts';
-import { EDITOR_JOURNEYS, EDITOR_VISUAL_ID, V1_DESIGN_ID, RULE_STATE_SIZES, TOAST_SIZES, TOOL_TOAST_SIZES, TOOL_TOAST_PAGES, PERF_DESIGN_ID, PERF_PICTURE_ID, PERF_LAYERS } from './ui/screens.mjs';
+import { EDITOR_JOURNEYS, EDITOR_VISUAL_ID, V1_DESIGN_ID, RULE_STATE_SIZES, TOAST_SIZES, TOOL_TOAST_SIZES, TOOL_TOAST_PAGES, TOOL_PANEL_SIZES, TOOL_PANEL_PROPOSALS, PERF_DESIGN_ID, PERF_PICTURE_ID, PERF_LAYERS } from './ui/screens.mjs';
 import { ROLES, NO_PROVIDER_NAMES, SCREENS, STATES, FLOWS, ALL_VIEWPORTS, QUICK_VIEWPORTS, KEY_WIDTHS, SHOT_WIDTHS, THEMES, selectScreens, pageJobs, shardJobs } from './ui/screens.mjs';
 import { finish } from './ui/ratchet.mjs';
 import { decode as decodePngFile } from 'fast-png';
@@ -636,6 +636,45 @@ async function toolToasts(page, problems, run, { screen, to, w, h, four }) {
     if (SHOTS) await page.screenshot({ path: path.join(OUT, 'shots', `${screen}-${state}${tool ? '' : '-home'}--${w}--light.png`) }).catch(() => {});
     run.ruleStates.push({ screen, state: tool ? state : `${state}-home`, role: 'owner', w, h, theme: 'light', editorRules: await page.evaluate(editorRules) });
     await page.evaluate(() => { for (const t of document.querySelectorAll('.ds-toasts [data-harness]')) t.remove(); });
+  }
+}
+/**
+ * A tool page's right panel at one size (docs/right-panel-rules.md, tool pages): docked from 1024 px, a bottom
+ * sheet below it, opened by the bar's Settings (rule 26). Generate is never a disabled button (rule 19). Every
+ * folded section and "More" is opened, the panel measured (a rule state under `screen`), then folded back; at 390
+ * Esc closes the sheet. A page that sends the person Home (a tool Coming soon) is measured as it is ("-home").
+ * `name`: what tells this panel from others under the same screen (the gallery's proposals, one per tool), so
+ * each is its own rule state and screenshot; the merge refuses two states with one name (scripts/ui/merge.mjs).
+ */
+async function toolPanel(page, problems, run, { screen, to, w, h, role, name }) {
+  await page.setViewportSize({ width: w, height: h });
+  await page.goto(to, { waitUntil: 'load', timeout: 30_000 });
+  await ready(page);
+  const at = new URL(page.url()).pathname, tool = (await page.locator('.ds-editor').count()) > 0, sheet = w < 1024;
+  if (at === to && !tool) { problems.push(`${screen} at ${w} x ${h}: ${to} did not show the tool`); return; }
+  const state = `${name ? `${name}-` : ''}${sheet ? 'panel-sheet' : 'panel'}`, where = `${screen} ${state} at ${w} x ${h}`;
+  let unfolded = [], opened = 0;
+  if (tool) {
+    await page.locator('.ds-editor:not([data-loading])').waitFor({ timeout: 10_000 }).catch(() => problems.push(`${where}: the tool was still loading`));
+    if (sheet) {
+      await page.locator('.ds-phone-generate').getByRole('button', { name: 'Settings', exact: true }).click({ timeout: 5000 });
+      if (!(await until(page, () => !!document.querySelector('dialog.ds-panel-sheet[open] [data-panel] [data-panel-body]')))) { problems.push(`${where}: Settings did not open the panel as a bottom sheet`); return; }
+    }
+    const dead = await page.evaluate(() => [...document.querySelectorAll('[data-panel-footer] button, .ds-phone-generate button')]
+      .filter((b) => b.disabled && b.getBoundingClientRect().width > 0).map((b) => b.innerText.trim().replace(/\s+/g, ' ')));
+    if (dead.length) problems.push(`${where}: a dead disabled button by Generate: ${dead.join(', ')}`);
+    unfolded = await page.evaluate(() => { const shut = [...document.querySelectorAll('[data-panel] [data-editor-section] button.ds-inspector-toggle[aria-expanded="false"]')].filter((b) => b.getBoundingClientRect().width > 0); for (const b of shut) b.click(); return shut.map((b) => b.id); });
+    if (unfolded.length) await until(page, (ids) => ids.every((id) => document.getElementById(id)?.getAttribute('aria-expanded') === 'true'), unfolded);
+    opened = await page.evaluate(() => { const shut = [...document.querySelectorAll('[data-panel] details:not([open])')]; for (const d of shut) d.open = true; return shut.length; });
+  }
+  if (SHOTS) await page.screenshot({ path: path.join(OUT, 'shots', `${screen}-${state}${tool ? '' : '-home'}--${w}--light.png`) }).catch(() => {});
+  run.ruleStates.push({ screen, state: tool ? state : `${state}-home`, role, w, h, theme: 'light', editorRules: await page.evaluate(editorRules) });
+  if (!tool) return;
+  if (opened) await page.evaluate(() => { for (const d of document.querySelectorAll('[data-panel] details[open]')) d.open = false; });
+  if (unfolded.length) await page.evaluate((ids) => { for (const id of ids) { const b = document.getElementById(id); if (b?.getAttribute('aria-expanded') === 'true') b.click(); } }, unfolded);
+  if (sheet) {
+    await page.keyboard.press('Escape');
+    if (!(await until(page, () => !document.querySelector('dialog.ds-panel-sheet[open]')))) problems.push(`${where}: Esc did not close the sheet`);
   }
 }
 /** Another tab in the same context, set up as the journeys' own. */
@@ -1265,6 +1304,28 @@ function editorSteps() { return {
       for (const [w, h] of TOOL_TOAST_SIZES) {
         const p = await journeyPage(page.context(), problems);
         try { await toolToasts(p, problems, run, { screen, to, w, h, four }); }
+        finally { await p.close().catch(() => {}); }
+      }
+    }
+  },
+  // The tool pages' right panel (feat/right-panel-tools): each page at 1440 and 1024 docked, and at 390 as the
+  // bottom sheet Settings opens, measured with every fold open (toolPanel). Each page and size in a tab of its own.
+  'tool-panel-states': async (page, problems, run) => {
+    for (const { screen, path: to } of TOOL_TOAST_PAGES) {
+      for (const [w, h] of TOOL_PANEL_SIZES) {
+        const p = await journeyPage(page.context(), problems);
+        try { await toolPanel(p, problems, run, { screen, to, w, h, role: 'owner' }); }
+        finally { await p.close().catch(() => {}); }
+      }
+    }
+  },
+  // The same on the gallery's proposal of each tool (synthetic data, the shared panel), so Film, Swap and Story,
+  // still Coming soon, are measured too.
+  'tool-panel-proposals': async (page, problems, run) => {
+    for (const tool of TOOL_PANEL_PROPOSALS) {
+      for (const [w, h] of TOOL_PANEL_SIZES) {
+        const p = await journeyPage(page.context(), problems);
+        try { await toolPanel(p, problems, run, { screen: 'design-system', to: `/design-system/proposals/editor-${tool}`, w, h, role: 'staff', name: `editor-${tool}` }); }
         finally { await p.close().catch(() => {}); }
       }
     }

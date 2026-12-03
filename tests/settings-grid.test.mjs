@@ -24,43 +24,29 @@ const rule = (css, selector) => {
   return css.slice(at, css.indexOf('}', at));
 };
 
-test('the grid: fields, groups of choices and settings rows share the label column and the field column', () => {
+test('the panel: a label above its control, groups of choices spaced by the panel’s gaps, never margins (rules 4 and 6)', () => {
   const css = read('app/design-system.css');
-  const grid = '.ds-settings-body .ds-field:has(> .ds-select, > .ds-input, > .ds-affix),\n.ds-settings-body .ds-choices,\n.ds-settings-body .ds-settings-row {\n  display: grid; grid-template-columns: var(--ds-settings-label-w) minmax(0, 1fr); align-items: center; column-gap: var(--ds-space-12); row-gap: var(--ds-space-4);\n}';
-  assert.ok(css.includes(grid), 'one grid for all three');
-  // A group of choices: the legend, floated (so it is an ordinary box, not drawn in the border), is the first grid item in the label column; every choice is in the field column.
-  assert.match(css, /\.ds-settings-body \.ds-choices \{ align-items: start; \}/);
-  assert.match(css, /\.ds-settings-body \.ds-choices > legend \{ float: left; grid-column: 1; grid-row: 1; margin: 0; padding: var\(--ds-space-2\) 0 0; \}/);
-  assert.match(css, /\.ds-settings-body \.ds-choices > :not\(legend\) \{ grid-column: 2; \}/);
-  // A settings row: its label in the label column, the controls and their help in the field column.
-  assert.match(css, /\.ds-settings-body \.ds-settings-row > \.ds-label \{ grid-column: 1; margin-bottom: 0; \}/);
-  assert.match(css, /\.ds-settings-body \.ds-settings-row > :not\(\.ds-label\) \{ grid-column: 2; \}/);
-  // Off the side panel (the phone sheet), a row is a label above its controls, like a field.
+  // Inside the right panel (docs/right-panel-rules.md): the label 4 px above its control; a group's legend is its
+  // first row (floated, so it is an ordinary flex item), spaced by the same gap.
+  assert.match(css, /\.ds-inspector \.ds-field > \.ds-label \{ margin-bottom: 0; \}/);
+  assert.match(css, /\.ds-inspector \.ds-choices \{ gap: var\(--ds-editor-label-gap\); \}/);
+  assert.match(css, /\.ds-inspector fieldset > legend:not\(\.ds-sr-only\) \{ float: left; width: 100%; margin: 0; padding: 0; \}/);
+  assert.match(css, /\.ds-inspector \.ds-choice-text \{ gap: var\(--ds-editor-label-gap\); \}/);
+  // A settings row is a label above its controls, like a field.
   assert.match(css, /\n\.ds-settings-row \{ display: flex; flex-direction: column; gap: var\(--ds-space-4\); min-width: 0; \}/);
-  // Every rule that uses the label column is scoped to the side panel.
+  // The old side panel's label column is gone: no rule reads it or the old settings body.
   for (const file of ['app/design-system.css', 'app/editor.css']) {
     const src = read(file).replace(/\/\*[\s\S]*?\*\//g, '');
-    for (const m of src.matchAll(/([^{}]+)\{[^{}]*--ds-settings-label-w[^{}]*\}/g)) {
-      // Split the selector list on the commas outside :has(…).
-      const list = []; let depth = 0, at = 0;
-      for (let i = 0; i < m[1].length; i++) { const c = m[1][i]; if (c === '(') depth++; else if (c === ')') depth--; else if (c === ',' && !depth) { list.push(m[1].slice(at, i)); at = i + 1; } }
-      list.push(m[1].slice(at));
-      for (const sel of list.map((s) => s.trim()).filter(Boolean)) assert.match(sel, /^\.ds-settings-body /, `${file}: ${sel}`);
-    }
+    assert.doesNotMatch(src, /--ds-settings-label-w|\.ds-settings-body/, file);
   }
 });
 
-test('chips, swatches and the quality cards: the legend centred on the first line of choices; the choices wrap in the field column', () => {
+test('chips, swatches and the quality cards: the choices wrap; the credits drop under the name', () => {
   const css = read('app/editor.css');
   assert.match(rule(css, '.editor-swatch-list, .editor-chip-list'), /display: flex; flex-wrap: wrap; align-items: center; gap: var\(--ds-space-8\); min-width: 0;/);
-  assert.match(rule(css, '.ds-settings-body .editor-chips > legend'), /padding-top: calc\(\(var\(--ds-control-h-sm\) - var\(--ds-text-base\) \* var\(--ds-leading-base\)\) \/ 2\)/);
-  assert.match(rule(css, '.ds-settings-body .editor-swatches > legend'), /padding-top: calc\(\(var\(--ds-control-h\) - var\(--ds-text-base\) \* var\(--ds-leading-base\)\) \/ 2\)/);
-  assert.match(rule(css, '.ds-settings-body .editor-quality > legend'), /padding-top: calc\(var\(--ds-border-width\) \+ var\(--ds-space-8\) \+ var\(--ds-space-2\)\)/);
-  assert.match(rule(css, '.editor-quality-label'), /flex-wrap: wrap;/, 'the credits drop under the name in a narrow column');
-  // How many: a section that is one segmented group; its title is the row's label.
-  assert.match(rule(css, '.ds-settings-body .editor-section:has(> .editor-section-title:first-child + .ds-segmented:last-child)'),
-    /display: grid; grid-template-columns: var\(--ds-settings-label-w\) minmax\(0, 1fr\); align-items: center; column-gap: var\(--ds-space-12\);/);
-  assert.match(read('app/key-visual/page.tsx'), /<SettingsSection title="How many" id="kv-count-title">\n\s*<div className="ds-segmented editor-count" role="group" aria-label="How many visuals">/, 'the markup the rule reads');
+  assert.match(rule(css, '.editor-quality-label'), /flex-wrap: wrap;/, 'the credits drop under the name in a narrow panel');
+  // How many: one segmented group in the Format section.
+  assert.match(read('app/key-visual/page.tsx'), /<SettingsSection title="How many" section="format">\n\s*<div className="ds-segmented editor-count" role="group" aria-label="How many visuals">/);
 });
 
 test('every group of choices is a .ds-choices fieldset with its legend first, so the grid can place it', () => {

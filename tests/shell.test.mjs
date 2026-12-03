@@ -140,16 +140,21 @@ test('theme: light, dark or the system’s, kept in this browser', async () => {
   assert.equal(themeAttribute('dark'), 'dark');
 });
 
-test('Key visual settings: one column in the beginner order, everything else under a closed Advanced', () => {
+test('Key visual settings: the panel’s order (inputs, prompt, format, the tool’s own), then Advanced, folded', () => {
   const kv = read('app/key-visual/page.tsx');
   const block = kv.slice(kv.indexOf(' const settings=<>'), kv.indexOf('\n const notices=<>'));
-  const order = ['<CarSettings title="Car and view"', '<ReferenceList id="kv-references-title" title="References" ', '{quality}', '<SettingsSection title="How many"', '<p className="editor-cost-line" aria-live="polite">{costLine}</p>', '<Fold name="kv-advanced" title="Advanced"'];
+  // docs/right-panel-rules.md, tool pages: Inputs, Prompt, Format, the tool's own section, Advanced (folded).
+  const order = ['<CarSettings title="Car and view"', '<ReferenceList title="References" ', '<PromptSettings label="Your idea (optional)"', '{quality}', '<SettingsSection title="How many" section="format">', '<SettingsSection title="Art direction" section="tool">', '<SettingsSection title="Advanced" section="advanced" fold="closed">'];
   let at = -1;
   for (const piece of order) { const next = block.indexOf(piece); assert.ok(next > at, `${piece} comes next`); at = next; }
-  // Advanced holds the idea, art direction, the pin link and (staff, own keys) the engine; it is not opened by default.
-  const advanced = block.slice(block.indexOf('<Fold name="kv-advanced"'));
-  for (const piece of ['<PromptSettings label="Your idea (optional)"', '<SettingsSection title="Art direction"', 'label="Pinterest pin link"', '{showProvider&&<SettingsSection title="Image generator"']) assert.ok(advanced.includes(piece), piece);
-  assert.doesNotMatch(advanced, /defaultOpen/);
+  // Advanced holds the pin link and (staff, own keys) the engine; it is folded until opened.
+  const advanced = block.slice(block.indexOf('<SettingsSection title="Advanced"'));
+  for (const piece of ['label="Pinterest pin link"', '{showProvider&&<SettingsSection title="Image generator">']) assert.ok(advanced.includes(piece), piece);
+  // "Use this view" sits with the car while the configurator is on the canvas.
+  assert.match(block, /\{mode==='live'&&stage==='car'&&<div className="editor-row"><Button size="sm" icon=\{<Camera aria-hidden="true"\/>\} busy=\{capturing\} disabled=\{lock\|\|preparing\} onClick=\{\(\)=>void captureView\(\)\}>Use this view<\/Button><\/div>\}/);
+  // Generate says why it can't run instead of being disabled; what it will use is its note.
+  assert.match(kv, /why=\{whyNot\}/);
+  assert.match(kv, /note=\{<>\{costLine\} /);
   // Smart pick is on by default and picks one photo (still adjustable); the cost line follows the price live.
   assert.match(kv, /const \[smartPick,setSmartPick\]=useState\(true\);const \[pickCount,setPickCount\]=useState\(1\);/);
   assert.match(kv, /const costLine=[\s\S]*This will use <b>\{creditWords\(cost\)\}<\/b>/);
@@ -237,7 +242,7 @@ test('accessibility of the shell (check:ui on PR 42): references point only at w
   assert.match(read('app/key-visual/page.tsx'), /if\(!smartPick\|\|!car\|\|!mayChange\|\|handAdded/);
 });
 
-test('design pass: what is shown uses the stage, the versions sit right under it, settings fade at Generate (fix/studio-editor-fixes)', () => {
+test('design pass: what is shown uses the stage, the versions sit right under it, the panel’s body scrolls above Generate (fix/studio-editor-fixes)', () => {
   const css = read('app/editor.css').replace(/\/\*[\s\S]*?\*\//g, '');
   const block = css.match(/@media \(min-width: 769px\) \{\s*\.ds-canvas-stage > \.editor-stage > \.editor-stage-main:has\(\.editor-configurator, \.editor-result\)[\s\S]*?\n\}/)?.[0] || '';
   assert.ok(block, 'the stage rules exist');
@@ -249,6 +254,6 @@ test('design pass: what is shown uses the stage, the versions sit right under it
   // The versions keep one card's height from the start: nothing moves when they load.
   assert.match(block, /> \.editor-stage-history \{ min-height: calc\(var\(--ds-space-64\) \* 2\); \}/);
   assert.doesNotMatch(block, /\d(d|s|l)?vh\b/, 'container units, never a viewport height');
-  // The settings' last pixels fade into the panel above Generate instead of being sliced.
-  assert.match(read('app/design-system.css'), /\.ds-settings-body::after \{\s*content: ""; position: sticky;[^}]*linear-gradient\(to bottom, transparent, var\(--ds-panel\)\); pointer-events: none;/);
+  // The panel's body is its one scroll, between the header and Generate's sticky footer (docs/right-panel-rules.md, rule 3).
+  assert.match(read('app/design-system.css'), /\.ds-inspector-body \{\s*flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;/);
 });

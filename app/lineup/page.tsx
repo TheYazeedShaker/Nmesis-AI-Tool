@@ -33,9 +33,8 @@ import {Menu,MenuItem} from '@/components/ds/menu';
 import {useToast} from '@/components/ds/toast';
 import {OpenInEditor} from '@/components/canvas/open-in-editor';
 import {WorkspaceFrame} from '@/components/workspace/frame';
-import {EDITOR_TOOLS,EditorScreen,type GenerateBlocker} from '@/components/editor/editor-screen';
-import {CostBadge,CostLine,PromptSettings,SaveToProject,SettingsSection,VersionHistory,type Version} from '@/components/editor/parts';
-import {Fold} from '@/components/ds/layout';
+import {Advanced,EDITOR_TOOLS,EditorScreen,type GenerateBlocker} from '@/components/editor/editor-screen';
+import {CostBadge,PromptSettings,SaveToProject,SettingsSection,VersionHistory,type Version} from '@/components/editor/parts';
 import {useProject} from '@/components/editor/use-project';
 import {ReferenceList} from '@/components/editor/reference-list';
 import {PinterestLink} from '@/components/editor/pinterest-link';
@@ -72,7 +71,7 @@ function LineupStudio(){
  const tray=useReferenceTray();const inspiration=lineupInspiration(tray);
  const [pin,setPin]=useState(''),[pinAdded,setPinAdded]=useState(''),[brief,setBrief]=useState(''),[provider,setProvider]=useState<ImageProvider>('openai'),[model,setModel]=useState<string>(OPENAI_IMAGE_MODEL),[size,setSize]=useState('2048x1152');
  const [visuals,setVisuals]=useState<Visual[]>([]),[currentId,setCurrentId]=useState<string|null>(null),[view,setView]=useState<'setup'|'result'>('setup'),[refineCar,setRefineCar]=useState(''),[refinement,setRefinement]=useState(''),[refineOpen,setRefineOpen]=useState(false),[areaOpen,setAreaOpen]=useState(false),[connected,setConnected]=useState(false),[status,setStatus]=useState<{known:boolean;ownKeys:boolean}>({known:false,ownKeys:false}),[ready,setReady]=useState(false),[busy,setBusy]=useState(''),[error,setError]=useState(''),[downloading,setDownloading]=useState(false);
- const [moodError,setMoodError]=useState(''),[pinError,setPinError]=useState('');
+ const [moodError,setMoodError]=useState(''),[pinError,setPinError]=useState(''),[sizeNote,setSizeNote]=useState('');
  const working=useRef(false),pollIndex=useRef(0),download=useRef<AbortController|null>(null);
  const tell=useCallback((message:string)=>toast.toast({message:names?message:plainProviderText(message),kind:'ok'}),[toast,names]);
  const put=useCallback((v:Visual)=>setVisuals(p=>[v,...p.filter(x=>x.id!==v.id)]),[]);
@@ -93,6 +92,8 @@ function LineupStudio(){
  function chooseHero(id:string){setHeroId(id);if(layout==='hero')setCars(arrangeCars(cars,layout,id))}
  function moveCar(i:number,by:-1|1){const j=i+by;if(j<0||j>=cars.length)return;const next=[...cars];[next[i],next[j]]=[next[j],next[i]];setCars(arrangeCars(next,layout,heroId))}
  function removeCar(id:string){if(cars.length<=2)return;const next=cars.filter(c=>c.id!==id),hero=heroId===id?next[0].id:heroId;setHeroId(hero);setCars(arrangeCars(next,layout,hero))}
+ // Rule 21: switching the generator keeps the output size when the new one makes it; otherwise 2K, said in a note.
+ function chooseProvider(p:ImageProvider){setProvider(p);const m=p==='openai'?OPENAI_IMAGE_MODEL:HIGGSFIELD_IMAGE_MODELS[0].id;setModel(m);const sizes=p==='openai'?['1536x864','2048x1152','3840x2160']:['1024x576','2048x1152',...(higgsImageModel(m).max4k?['3840x2160']:[])];if(!sizes.includes(size)){setSize('2048x1152');setSizeNote('This generator doesn’t make that size, so it is set to 2K.')}else setSizeNote('')}
  function addCar(){if(cars.length>=MAX_LINEUP_CARS)return;setCars(arrangeCars([...cars,newCar(presets[0])],layout,heroId))}
  // Every way in goes through the shell's one action: in Car lineup it makes the picture the inspiration.
  async function importPin(){const d=await importPinterestReference(pin);addAsReference({key:'pinterest:'+d.id,src:asset(d.id),name:d.name||'Pinterest inspiration',provider:'pinterest',assetId:d.id});setPinAdded(pin);tell('Inspiration added. Its vehicles will be replaced by your lineup.');return d.id as string}
@@ -160,12 +161,13 @@ function LineupStudio(){
   :<State kind={shown.status==='failed'?'error':'empty'} icon={shown.status==='failed'?undefined:<Loader2 className="ds-spin-icon"/>} title={shown.status==='failed'?'Could not finish':'Creating your lineup…'}
     actions={shown.provider==='higgsfield'?<Button size="sm" disabled={!!busy} onClick={()=>checkOriginal(shown)}>Check original request</Button>:undefined}>{say(shown.error||'Aligning cars, light and atmosphere.')}</State>;
 
- // The settings, one column, for someone new: the cars, the inspiration, Quality,
- // what it will use; the layout, your words and the engine under Advanced (closed).
+ // The settings, in the panel's shared order (docs/right-panel-rules.md): the inputs (the cars, the
+ // inspiration), the prompt (your words), the few choices (Quality), the tool's own (Layout), then
+ // Advanced, folded (the image generator, for staff and companies with their own keys).
  const settings=<fieldset className="editor-lineup-fields" disabled={!!busy}>
   <LineupCars cars={cars} heroId={heroId} strict={strictReference} ready={ready} onEdit={setCaptureId} onSaved={setLibraryId} onHero={chooseHero} onMove={moveCar} onRemove={removeCar} onAdd={addCar}/>
   <div className="ds-contents" onPaste={e=>{const file=clipboardImage(e.clipboardData);if(file){e.preventDefault();if(!busy)void addMood(file,'Adding inspiration…')}}}>
-  <ReferenceList id="lineup-inspiration-title" title="Inspiration" limit={referenceLimit('lineup')} help="Its cars are replaced by yours: the picture sets the staging, light and atmosphere."
+  <ReferenceList title="Inspiration" limit={referenceLimit('lineup')} help="Its cars are replaced by yours: the picture sets the staging, light and atmosphere."
    items={inspiration?[inspiration]:[]} onAdd={()=>openPanel('references')} onFile={file=>addMood(file)} onRemove={key=>{removeReference(key);setPin('');setPinAdded('');setMoodError('')}}
    busy={busy==='Uploading inspiration…'||busy==='Adding inspiration…'?busy:''} error={moodError||undefined} disabled={!!busy}>
    <PinterestLink value={pin} onChange={v=>{setPin(v);setPinError('')}} onAdd={addPin} busy={busy==='Loading inspiration…'} error={pinError||undefined} disabled={!!busy&&busy!=='Loading inspiration…'}
@@ -173,17 +175,11 @@ function LineupStudio(){
    <LineupReferenceSwitch active={strictReference} onChange={active=>{setStrictReference(active);if(active)setLayout('inspiration')}}/>
   </ReferenceList>
   </div>
+  <PromptSettings label="Anything else? (optional)" value={brief} onChange={setBrief} max={2000} inspiration={false} placeholder="A mountain overlook at sunset. Keep every car visible, with warm light from the right…"/>
   <LineupQuality o={o} provider={provider} model={model} size={size} onSize={setSize} names={names}/>
-  <CostLine cost={cost} own={billing||null}/>
-  <Fold name="lineup-advanced" title="Advanced" summary={['Layout',brief.trim()?'your words':'your idea',names?'image generator, model and size':''].filter(Boolean).join(' · ')} className="editor-advanced">
-   <div className="ds-stack">
-    <LineupLayout cars={cars} layout={layout} strict={strictReference} expert={expert} onLayout={chooseLayout} onExpert={setExpert} onPlace={update}/>
-    <PromptSettings label="Anything else? (optional)" value={brief} onChange={setBrief} max={2000} inspiration={false} placeholder="A mountain overlook at sunset. Keep every car visible, with warm light from the right…"/>
-    {names&&<SettingsSection title="Image generator" id="lineup-engine-title"><LineupEngine names={names} provider={provider} model={model} size={size}
-     onProvider={p=>{setProvider(p);setModel(p==='openai'?OPENAI_IMAGE_MODEL:HIGGSFIELD_IMAGE_MODELS[0].id);setSize('2048x1152')}}
-     onModel={m=>{setModel(m);if(provider==='higgsfield'&&!higgsImageModel(m).max4k&&size==='3840x2160')setSize('2048x1152')}} onSize={setSize}/></SettingsSection>}
-   </div>
-  </Fold>
+  <LineupLayout cars={cars} layout={layout} strict={strictReference} expert={expert} onLayout={chooseLayout} onExpert={setExpert} onPlace={update}/>
+  <Advanced><SettingsSection title="Image generator"><LineupEngine names={names} provider={provider} model={model} size={size}
+   onProvider={chooseProvider} onModel={m=>{setModel(m);if(provider==='higgsfield'&&!higgsImageModel(m).max4k&&size==='3840x2160'){setSize('2048x1152');setSizeNote('This generator doesn’t make that size, so it is set to 2K.')}else setSizeNote('')}} onSize={v=>{setSize(v);setSizeNote('')}}/></SettingsSection>{sizeNote&&<p className="ds-help" role="status">{sizeNote}</p>}</Advanced>
  </fieldset>;
 
  const jobs=busy||error?<div className="ds-stack">
@@ -192,12 +188,14 @@ function LineupStudio(){
  </div>:undefined;
  // Why Generate cannot run here (the account and credits are checked by the editor).
  const blocked:GenerateBlocker|null=status.known&&provider==='openai'&&!connected?(status.ownKeys?{title:say('Connect your OpenAI key to generate'),body:'Your company uses its own keys. An owner connects it in Company settings, under Own keys.'}:{title:'AI generation isn’t set up for your Studio yet',body:'Ask Nmesis to set it up.'}):null;
- const note=issue?say(issue):!hasInspiration(tray,pin)?NEED_INSPIRATION:[billing,'Creates one paid image. Original references and earlier versions stay saved.'].filter(Boolean).join(' ');
+ // Why Generate can't run yet, in words (it stays focusable and says so, rule 19).
+ const whyNot=!ready||!status.known?'Loading your Studio…':issue?say(issue):!hasInspiration(tray,pin)?NEED_INSPIRATION:null;
+ const note=[billing,'Creates one paid image. Original references and earlier versions stay saved.'].filter(Boolean).join(' ');
 
  return <WorkspaceFrame current="lineup" bleed notices={<AccountNotices variant="ds"/>}>
   <EditorScreen tool="lineup" loading={!status.known} onTool={t=>{if(t!=='lineup')router.push(EDITOR_TOOLS.find(x=>x.id===t)?.href||'/')}}
    bar={bar} stage={stage} history={<VersionHistory versions={versions} current={showResult?currentId:null} onPick={id=>{const v=visuals.find(x=>x.id===id);if(v)pick(v)}}/>}
-   jobs={jobs} settings={settings} cost={cost} busy={!!busy} blocked={blocked} payer={provider} disabled={!ready||!status.known||!!issue||!hasInspiration(tray,pin)} onGenerate={()=>void generate()} note={note}/>
+   jobs={jobs} settings={settings} cost={cost} busy={!!busy} blocked={blocked} payer={provider} why={whyNot} onGenerate={()=>void generate()} note={note}/>
   {selected&&selected.status==='ready'&&<SharePanel open={shareOpen} onClose={()=>setShareOpen(false)} item={{kind:'visual',id:selected.id,title:selected.title,src:selected.src,mine:selected.mine!==false}}/>}
   {editCar&&editConfig&&<LineupCarDialog key={editCar.id} car={editCar} index={cars.indexOf(editCar)} config={editConfig} onPatch={patch=>update(editCar.id,patch)} onClose={()=>setCaptureId('')}/>}
   {libraryId&&<LineupSavedDialog saved={Array.from(savedMap.values())} cars={cars} targetId={libraryId} onClose={()=>setLibraryId('')} onPick={c=>{update(libraryId,{name:c.name,configurator:c.configurator,finish:c.finish,views:c.views.slice(0,2)});setLibraryId('')}}/>}

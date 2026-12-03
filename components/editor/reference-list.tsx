@@ -27,7 +27,7 @@ export type SmartPick={
 };
 
 export type ReferenceListProps={
- /** The section title's id. */id:string;title:string;
+ title:string;
  /** One line under the title: what the pictures are for. */help?:React.ReactNode;
  items:readonly TrayItem[];
  /** How many the tool uses (referenceLimit): 1 makes it one inspiration that a new picture replaces. */limit:number;
@@ -39,11 +39,11 @@ export type ReferenceListProps={
  /** The tool's own controls, under the list. */children?:React.ReactNode;
 };
 
-export function ReferenceList({id,title,help,items,limit,onAdd,onFile,onRemove,busy,error,disabled,smart,children}:ReferenceListProps){
+export function ReferenceList({title,help,items,limit,onAdd,onFile,onRemove,busy,error,disabled,smart,children}:ReferenceListProps){
  const file=React.useRef<HTMLInputElement>(null),auto=React.useId().replace(/[^a-zA-Z0-9]/g,'');
  const one=limit===1,shown=items.slice(0,limit),full=!one&&shown.length>=limit;
  const label=(r:TrayItem,i:number)=>r.picked?'Picked for you':one?'Your inspiration':i===0?'Main reference':`Reference ${i+1}`;
- return <SettingsSection title={title} id={id}>
+ return <SettingsSection title={title} section="inputs">
   {help&&<p className="ds-help">{help}</p>}
   {shown.length===0
    ?<DropZone name={one?'inspiration picture':'reference picture'} label={one?'Drop, paste or upload your inspiration':'Drop, paste or upload a picture'} hint="PNG, JPEG or WebP · up to 40 MB" onFile={onFile} disabled={disabled||!!busy}/>

@@ -57,19 +57,19 @@ export function EditorProposal({tool:initial}:{tool:EditorTool}){
  const carSettings=<CarSettings cars={CARS} car={car} onCar={setCar} options={OPTIONS} state={state} onColour={c=>setState(s=>({...s,colour:c}))} onTrim={t=>setState(s=>({...s,trim:t}))} onView={v=>setState(s=>({...s,view:v}))} controlsInEditor/>;
  const settings=<>
   {tool==='lineup'
-   ?<SettingsSection title="Cars" id="cars-title"><ol className="editor-lineup">{CARS.slice(0,3).map((c,i)=><li key={c} className="editor-lineup-car"><span className="editor-lineup-thumb" aria-hidden="true">{/* eslint-disable-next-line @next/next/no-img-element -- synthetic */}
+   ?<SettingsSection title="Cars" section="inputs"><ol className="editor-lineup">{CARS.slice(0,3).map((c,i)=><li key={c} className="editor-lineup-car"><span className="editor-lineup-thumb" aria-hidden="true">{/* eslint-disable-next-line @next/next/no-img-element -- synthetic */}
 <img src={thumb(i+2)} alt=""/></span><span><b>{c}</b><span className="ds-muted">{OPTIONS.colours[i].name} · {OPTIONS.views[i].name}</span></span>{i===0&&<span className="ds-badge">Hero</span>}</li>)}</ol><Button size="sm">Add a car</Button></SettingsSection>
    :tool==='swap'
-   ?<><SettingsSection title="Reference ad" id="ad-title"><div className="editor-upload"><Upload aria-hidden="true"/><span><b>Showroom loop.mp4</b><span className="ds-muted">8 seconds · 1920 × 1080</span></span><Button size="sm" kind="quiet">Replace</Button></div></SettingsSection>{carSettings}</>
+   ?<><SettingsSection title="Reference ad" section="inputs"><div className="editor-upload"><Upload aria-hidden="true"/><span><b>Showroom loop.mp4</b><span className="ds-muted">8 seconds · 1920 × 1080</span></span><Button size="sm" kind="quiet">Replace</Button></div></SettingsSection>{carSettings}</>
    :tool==='films'
-   ?<SettingsSection title="Starting frame" id="frame-title"><div className="editor-upload"><span className="editor-lineup-thumb" aria-hidden="true">{/* eslint-disable-next-line @next/next/no-img-element -- synthetic */}
+   ?<SettingsSection title="Starting frame" section="inputs"><div className="editor-upload"><span className="editor-lineup-thumb" aria-hidden="true">{/* eslint-disable-next-line @next/next/no-img-element -- synthetic */}
 <img src={thumb(3)} alt=""/></span><span><b>Demo SUV · Coast road</b><span className="ds-muted">Key visual · version 4</span></span><Button size="sm" kind="quiet">Change</Button></div></SettingsSection>
    :carSettings}
   <PromptSettings label={tool==='films'?'Motion':tool==='storyboard'?'Your idea':tool==='swap'?'Anything to keep?':'Scene'} value={prompt} onChange={setPrompt} inspiration={tool==='visuals'||tool==='lineup'||tool==='storyboard'}/>
-  {tool==='films'&&<SettingsSection title="Film" id="film-title"><LengthSettings value={length} onChange={setLength} choices={[5,10,15]}/><Switch label="Sound" checked={sound} onChange={e=>setSound(e.target.checked)}/></SettingsSection>}
-  {tool==='storyboard'&&<SettingsSection title="Story" id="story-title"><Field label="Shots"><Select value={String(shots)} onChange={e=>setShots(Number(e.target.value))}>{[4,6,8].map(n=><option key={n} value={n}>{n} shots</option>)}</Select></Field></SettingsSection>}
-  {tool==='lineup'&&<SettingsSection title="Layout" id="layout-title"><ChoiceChips legend="Layout" name="layout" choices={[{id:'row',name:'In a row'},{id:'v',name:'V-shape'},{id:'hero',name:'Hero in front'}]} value="hero" onChange={()=>{}}/></SettingsSection>}
   <QualitySettings value={quality} onChange={setQuality} costs={COST[tool]}/>
+  {tool==='films'&&<SettingsSection title="Film" section="tool"><LengthSettings value={length} onChange={setLength} choices={[5,10,15]}/><Switch label="Sound" checked={sound} onChange={e=>setSound(e.target.checked)}/></SettingsSection>}
+  {tool==='storyboard'&&<SettingsSection title="Story" section="tool"><Field label="Shots"><Select value={String(shots)} onChange={e=>setShots(Number(e.target.value))}>{[4,6,8].map(n=><option key={n} value={n}>{n} shots</option>)}</Select></Field></SettingsSection>}
+  {tool==='lineup'&&<SettingsSection title="Layout" section="tool"><ChoiceChips legend="Layout" name="layout" choices={[{id:'row',name:'In a row'},{id:'v',name:'V-shape'},{id:'hero',name:'Hero in front'}]} value="hero" onChange={()=>{}}/></SettingsSection>}
  </>;
  const stageNode=tool==='visuals'&&stage==='car'
   ?<ConfiguratorStage frame={frame} frames={OPTIONS.frames} onFrame={setFrame} onCapture={()=>{setStage('result');toast.toast({message:'View captured. It is the car for your next version.',kind:'ok'})}}>

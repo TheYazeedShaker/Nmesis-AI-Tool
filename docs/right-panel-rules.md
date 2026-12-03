@@ -127,7 +127,7 @@ zero (`scripts/ui/ratchet.mjs`), so one break fails the pull request.
 |---|---|---|
 | `editorPanelWidth` | 2 | the panel beside the canvas is not 340 px |
 | `editorPanelOverCanvas` | 1 | anything from a panel drawn over the canvas |
-| `editorSectionOrder` | 13, 14 | a section out of the element-first order, or Position and size / Opacity before the element's own section |
+| `editorSectionOrder` | 13, 14, 17 | a section out of the element-first order, or Position and size / Opacity before the element's own section; on a tool page, a section out of Inputs, Prompt, Format, Style, the tool's own, Advanced |
 | `editorSpacing` | 4 | a margin on anything inside the panel, a gap or padding that is not 4, 8, 16 or 24 |
 | `panelTouching` | 4 | two controls (or rows) in the panel that touch or overlap |
 | `panelControlHeight` | 5, 9, 10 | a control in the body that is not 32 px (an icon button's hit area not 32 px, a swatch not 28 px), or a footer action not 40 px |
@@ -145,3 +145,16 @@ Enter and Space) is checked by pressing the keys in the journey
 `panel-keyboard`, which also reads the header's and the Layers row's name of a
 two-line text (one line of words) and switches Design and Layers at
 1024 × 768 with each scrolled (each opens at its own place).
+
+The tool pages are measured by two journeys, each page and size in its own
+tab, with every section unfolded:
+
+- `tool-panel-states` (owner): the real Key visual and Line-up pages, docked
+  at 1440 × 900 and 1024 × 768, and at 390 × 844 as the bottom sheet (opened
+  with Settings, then closed with Esc). A disabled Generate in the footer or
+  the phone bar is a problem (rule 19), and so is a sheet that Esc leaves open
+  (rule 26).
+- `tool-panel-proposals` (staff): the gallery's panel for all five tools
+  (`/design-system/proposals/editor-<tool>`) at the same three sizes. Film,
+  Swap and Story are closed tools (their pages send people Home), so until
+  they open, the proposal is the only measure of their panel.
