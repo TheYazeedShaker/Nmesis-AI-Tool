@@ -65,11 +65,11 @@ export function lineupBillingNote(o:CreditOverview|null,provider:ImageProvider,m
 export function LineupQuality({o,provider,model,size,onSize,names,children}:{o:CreditOverview|null;provider:ImageProvider;model:string;size:string;onSize:(s:string)=>void;names:boolean;/** The Advanced fold (staff, own keys). */children?:React.ReactNode}){
  let fourK=true;
  try{fourK=provider!=='higgsfield'||higgsImageModel(model).max4k}catch{fourK=false/* unknown model: offer only what every model makes */}
- if(!fourK)return <SettingsSection title="Quality" id="lineup-quality-title"><p className="ds-help">{names?'Grok makes 1K or 2K. For High detail, choose another model under Advanced.':'Standard (up to 2K) for this version.'}</p>{children}</SettingsSection>;
+ if(!fourK)return <SettingsSection title="Quality" section="format"><p className="ds-help">{names?'Grok makes 1K or 2K. For High detail, choose another model under Advanced.':'Standard (up to 2K) for this version.'}</p>{children}</SettingsSection>;
  const value=sizeQuality(size);
  const costs={standard:lineupCredits(o,provider,model,QUALITY_SIZE.standard),high:lineupCredits(o,provider,model,QUALITY_SIZE.high)};
  if(costs.standard!==null&&costs.high!==null)return <QualitySettings value={value} onChange={q=>onSize(QUALITY_SIZE[q])} costs={costs as Record<Quality,number>}>{children}</QualitySettings>;
- return <SettingsSection title="Quality" id="lineup-quality-title">
+ return <SettingsSection title="Quality" section="format">
   <RadioGroup legend="Quality" className="editor-quality">
    {(['standard','high'] as Quality[]).map(q=><Radio key={q} name="lineup-quality" checked={value===q} onChange={()=>onSize(QUALITY_SIZE[q])} label={QUALITY_LABEL[q]} help={q==='standard'?'Quicker; good for trying ideas.':'Sharper details for the final.'}/>)}
   </RadioGroup>
@@ -119,7 +119,7 @@ export function LineupReferenceSwitch({active,onChange,refining=false}:{active:b
 // ── The cars ─────────────────────────────────────────────────────────────
 export function LineupCars({cars,heroId,strict,ready,onEdit,onSaved,onHero,onMove,onRemove,onAdd}:{cars:LineupCar[];heroId:string;strict:boolean;ready:boolean;
  onEdit:(id:string)=>void;onSaved:(id:string)=>void;onHero:(id:string)=>void;onMove:(i:number,by:-1|1)=>void;onRemove:(id:string)=>void;onAdd:()=>void}){
- return <SettingsSection title="Cars" id="lineup-cars-title">
+ return <SettingsSection title="Cars" section="inputs">
   <p className="ds-help">2–6 cars. One main angle and an optional detail view for each; keep each car’s colour and trim consistent.</p>
   <ol className="editor-lineup" aria-busy={!ready||undefined}>
    {cars.map((car,i)=>{const hero=car.id===heroId;return <li key={car.id} className="editor-lineup-car" data-hero={hero||undefined}>
@@ -148,7 +148,7 @@ const PLACE:[keyof Pick<LineupCar,'x'|'y'|'scale'>,string,number,number][]=[['x'
 export function LineupLayout({cars,layout,strict,expert,onLayout,onExpert,onPlace}:{cars:LineupCar[];layout:Lineup['layout'];strict:boolean;expert:boolean;
  onLayout:(l:Lineup['layout'])=>void;onExpert:(on:boolean)=>void;onPlace:(id:string,patch:Partial<LineupCar>)=>void}){
  const chosen=LINEUP_LAYOUTS.find(l=>l.id===layout);
- return <SettingsSection title="Layout" id="lineup-layout-title">
+ return <SettingsSection title="Layout" section="tool">
   {strict?<p className="ds-help">Reference composition is locked. Car order replaces reference vehicles from left to right.</p>
    :<><ChoiceChips legend="Layout" name="lineup-layout" choices={LINEUP_LAYOUTS.map(l=>({id:l.id,name:l.name}))} value={layout} onChange={id=>onLayout(id as Lineup['layout'])}/>
     <p className="ds-help">{chosen?.description} {layout==='inspiration'?'The inspiration sets the final camera and staging.':'The generator adapts placement to realistic perspective and vehicle sizes.'}</p></>}

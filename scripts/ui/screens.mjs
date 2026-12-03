@@ -102,6 +102,12 @@ export const TOOL_TOAST_PAGES = [
   { screen: 'workspace', path: '/key-visual' }, { screen: 'lineup', path: '/lineup' },
   { screen: 'films', path: '/films' }, { screen: 'swap', path: '/swap' }, { screen: 'storyboard', path: '/storyboard' },
 ];
+// The tool pages' right panel (feat/right-panel-tools, journeys tool-panel-states and tool-panel-proposals): docked
+// at 1440 and 1024, a bottom sheet at 390, opened by Settings and measured open. Each page and size is a rule state
+// under the tool's own screen; the gallery's five proposals (/design-system/proposals/editor-<tool>) under
+// design-system, so the three tools still Coming soon are measured on the same shared panel too.
+export const TOOL_PANEL_SIZES = [[1440, 900], [1024, 768], [390, 844]];
+export const TOOL_PANEL_PROPOSALS = ['visuals', 'lineup', 'films', 'swap', 'storyboard'];
 export const PERF_PICTURE_ID = '00000000-0000-4000-8000-000000010901';
 export const PERF_DESIGN_ID = '00000000-0000-4000-8000-000000010902';
 export const PERF_UPLOAD_ID = '00000000-0000-4000-8000-000000010903';
@@ -109,8 +115,14 @@ export const PERF_LAYERS = 50;
 export const EDITOR_JOURNEYS = [
   { id: 'editor-open-v1-design', role: 'owner', from: 'editor' },
   { id: 'editor-rule-states', role: 'owner', from: 'editor' },
+  // The right panel by keyboard (feat/right-panel-system): a segmented control's arrows, a section header's Enter
+  // and Space, a number field's arrows (docs/right-panel-rules.md, rules 11, 12 and 27).
+  { id: 'panel-keyboard', role: 'owner', from: 'editor' },
   { id: 'editor-toasts', role: 'owner', from: 'editor' },
   { id: 'tool-toasts', role: 'owner', from: 'editor' },
+  // The tool pages' right panel at 1440, 1024 and 390 (the sheet), on the pages and on the gallery's proposals.
+  { id: 'tool-panel-states', role: 'owner', from: 'editor' },
+  { id: 'tool-panel-proposals', role: 'staff', from: 'design-system' },
   { id: 'editor-layers-keyboard', role: 'owner', from: 'editor' },
   { id: 'editor-group-undo', role: 'owner', from: 'editor' },
   { id: 'editor-shortcuts-sheet', role: 'owner', from: 'editor' },

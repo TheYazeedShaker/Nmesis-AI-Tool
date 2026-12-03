@@ -86,7 +86,7 @@
 .workspace-closed{background:#30251f;color:#ffd4b9;border-bottom-color:#7b583c}
 .workspace-closed svg{flex-shrink:0}
 .plan-chip{display:inline-flex;align-items:center;border:1px solid color-mix(in srgb,var(--primary) 55%,transparent);color:var(--primary);background:color-mix(in srgb,var(--primary) 10%,transparent);border-radius:999px;padding:1px 8px;font-size:11px;letter-spacing:.4px;white-space:nowrap}
-.upsell{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
+.upsell{display:inline-flex;align-items:center;gap:var(--ds-space-8);flex-wrap:wrap}
 .feature-off{display:inline-flex;align-items:center;gap:7px;color:var(--muted-foreground);cursor:default}
 .ask-nmesis-popover{max-width:280px;font-size:13px;line-height:1.55}
 .plan-gate{display:grid;place-items:start center;padding:72px 16px}

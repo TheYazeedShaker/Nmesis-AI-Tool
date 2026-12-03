@@ -51,7 +51,7 @@ export function SwapAlert({error,onDismiss}:{error:string;onDismiss:()=>void}){
 }
 
 export function SwapAdSection({name,seconds,onFile,busy,disabled}:{name?:string;seconds?:number;onFile:(file:File)=>unknown;busy?:boolean;disabled?:boolean}){
- return <SettingsSection title="Reference ad" id="swap-ad-title">
+ return <SettingsSection title="Reference ad" section="inputs">
   <DropZone kind="video" name="reference ad" label="Drop or upload your reference ad" hint="MP4 · 4–30 seconds · at least 409,600 pixels per frame · up to 48 MB"
    value={name?'ad':null} valueName={name} valueMeta={typeof seconds==='number'?`${seconds.toFixed(1)} seconds`:undefined}
    onFile={onFile} busy={busy?'Uploading your ad…':false} disabled={disabled}/>
@@ -60,7 +60,7 @@ export function SwapAdSection({name,seconds,onFile,busy,disabled}:{name?:string;
 }
 
 export function SwapCarViews({views,onRemove,disabled}:{views:CarView[];onRemove:(id:string)=>void;disabled?:boolean}){
- return <SettingsSection title="Car views" id="swap-views-title">
+ return <SettingsSection title="Car views" section="inputs">
   <div className="editor-row editor-swap-views-head"><span className="ds-label">{views.length} / 8 car views</span></div>
   {views.length?<ol className="editor-swap-refs" aria-label="Car views">{views.map((v,i)=><li key={v.id} className="editor-swap-ref">
     {/* eslint-disable-next-line @next/next/no-img-element -- private media on signed URLs */}
@@ -77,7 +77,7 @@ export function SwapCarViews({views,onRemove,disabled}:{views:CarView[];onRemove
  *  quote for the ad's length, so no fixed price is shown per choice. */
 export function SwapQuality({value,onChange,disabled}:{value:Quality;onChange:(q:Quality)=>void;disabled?:boolean}){
  const name='swap-quality'+React.useId().replace(/[^a-zA-Z0-9]/g,'');
- return <SettingsSection title="Quality" id="swap-quality-title">
+ return <SettingsSection title="Quality" section="format">
   <RadioGroup legend="Quality" className="editor-quality">
    <Radio name={name} checked={value==='standard'} disabled={disabled} onChange={()=>onChange('standard')} label={<span className="editor-quality-label">Standard<span className="ds-muted">480p</span></span>} help="A lower-cost test."/>
    <Radio name={name} checked={value==='high'} disabled={disabled} onChange={()=>onChange('high')} label={<span className="editor-quality-label">High detail<span className="ds-muted">720p</span></span>} help="Sharper; for the final."/>
@@ -114,7 +114,7 @@ export function SwapConnectionSection({connection,w,keyValue,onKey,onSave,disabl
 export function SwapCostSection({quote,label,showNames,creditsLeft,approved,onApprove,onRefresh,overBudget,disabled}:{
  quote:boolean;label:string;showNames:boolean;creditsLeft?:number;approved:boolean;onApprove:(v:boolean)=>void;onRefresh:()=>void;overBudget:boolean;disabled?:boolean}){
  if(!quote)return null;
- return <SettingsSection title="Cost" id="swap-cost-title">
+ return <SettingsSection title="Cost" section="tool">
   <>
    <p className="editor-swap-estimate"><span className="ds-label">Maximum cost at the current rate</span><b>{label}</b></p>
    <p className="ds-help">{showNames?'From Higgsfield’s current rate and the rounded-up video length.':'From the current rate and the rounded-up video length.'} It is checked again before submission; a higher amount needs new approval.{typeof creditsLeft==='number'?` Your company has ${creditsLabel(creditsLeft)} left this month.`:''}</p>

@@ -11,14 +11,20 @@ settings (no floating toolbar); one text effect at a time; one person edits at
 a time (others see "Being edited by …", no live co-editing); what a plan allows
 follows the plans data.
 
+**The right panel itself follows [the right panel rules](right-panel-rules.md)**
+(2026-12-01), which win wherever this page disagrees about the panel: its
+three zones, its sizes, the element-first section order, folding sections, the
+header's icon actions. Rules 2–5, 8 and 11 below are kept as the editor's
+summary of them.
+
 | # | Rule | Measured by `check:ui` |
 |---|---|---|
 | 1 | **The canvas is central.** Panels are fixed and never float over it. | `editorPanelOverCanvas`, `editorToastOverPanels` |
 | 2 | **Selection settings live in one place:** the right panel, 340 px, fixed width. | `editorPanelWidth` |
-| 3 | **Fixed section order:** Position & size → Appearance → Text → Effects → Arrange. W/H and X/Y stay together. | `editorSectionOrder` |
-| 4 | **Spacing uses tokens only:** 4 (label to control), 8 (within a section), 16 (panel padding), 24 (between sections). The container sets the spacing, never margins on single elements. | `editorSpacing` |
-| 5 | **Every control has a plain-word label.** No icon-only rows. | `editorUnlabelled` |
-| 6 | **Show only the controls that apply** to the current selection; rare ones go under "More". | review |
+| 3 | **Element-first section order** (right panel rule 14): the element's own section, then its effect, then Position and size (folded), then Opacity. W/H and X/Y stay together. | `editorSectionOrder` |
+| 4 | **Spacing uses tokens only:** 4 (label to control), 8 (within a section), 16 (panel padding), 24 (between sections). The container sets the spacing, never margins on single elements; nothing touches. | `editorSpacing`, `panelTouching` |
+| 5 | **Every control has a plain-word label.** An icon button only in the header, with its name and a tooltip (right panel rule 10). | `editorUnlabelled` |
+| 6 | **Show only the controls that apply** to the current selection; rare actions go in the header's "More". | review |
 | 7 | **A toggle or checkbox** wherever a dropdown would only add a click. | review |
 | 8 | **Rows, not columns.** Full-width inputs. One vertical scroll, no nested or sideways scroll. | `editorNestedScroll` |
 | 9 | **Every change can be undone** (Ctrl/Cmd+Z), and **the save status is always visible.** | `editorSaveStatus`, tests |
@@ -46,21 +52,27 @@ follows the plans data.
    it at the screen's bottom, as over a dialog.
 2. `.canvas-inspector` is `--ds-editor-panel` wide (340 px) at every desktop
    width, whatever is selected. Below 768 px the editor is not offered.
-3. Sections are `<section data-editor-section="…">` in that order; a section
-   that does not apply is left out, never moved. Width and height share one
-   row, X and Y share the next.
+3. Sections are `<section data-editor-section="…">` in one shared order
+   (`SECTION_ORDER` in `components/ds/inspector.tsx`, the same list
+   `check:ui` holds): page, layers, align, group, text, paragraph, photo,
+   colours, stroke, effects, corners, position, opacity, credit. A section that
+   does not apply is left out, never moved, and Position and size or Opacity is
+   never first. Width and height share one row, X and Y the next, each with a
+   one-letter label inside its field; a lock-ratio button sits beside W and H.
 4. The panel's spacing comes from four tokens in `app/tokens.css`:
    `--ds-editor-label-gap` (4), `--ds-editor-row-gap` (8),
    `--ds-editor-pad` (16) and `--ds-editor-section-gap` (24), set as `gap` and
    `padding` on containers. `check:ui` fails a control or row inside the panel
    with its own margin, and a gap or padding that is not one of the four.
 5. Every input, select, button and slider in the panel has a visible text
-   label (its own words or a `<label>`); an icon button also needs words next
-   to it, so a row of icons alone fails. A choice in a group (a colour swatch,
+   label (its own words or a `<label>`). The one exception is the header's icon
+   buttons (Duplicate, Delete, More): each has its name and shows it
+   as a tooltip on hover and keyboard focus (right panel rule 10). A choice in a group (a colour swatch,
    a segmented choice) is named by its group's visible label and its own
    accessible name (the colour's name), like a radio button in a fieldset.
 6. Each selection type has its own list of sections (below, "The panel by
-   selection"). Rarely used controls go in the section's "More" disclosure.
+   selection"). Rare actions (order, group, show in Layers) go in the header's
+   "More" menu; sections fold, but nothing folds inside a section.
 7. On/off and two-way choices (flip, lock, show, alignment of three) are
    toggles, checkboxes or segmented buttons, never a `<select>`.
 8. The panel scrolls once, vertically. No element inside it has its own
@@ -96,16 +108,22 @@ choices, colour swatches, "More", buttons in words, the tabs);
 
 | Selected | Sections, in order |
 |---|---|
-| Nothing | Page (its size; background: your picture or a colour, the colour solid or a linear or radial gradient), Brand (its colours and fonts) |
-| A picture | Position & size (W/H, X/Y, rotation; More: align to the page) → Appearance (opacity, corner radius, flip left to right, flip upside down) → Arrange → Credit (a photo from the Photos panel only: "Photo by <name> on <library>", both linked; information, not a setting, so it comes after the settings) |
-| A text | Position & size → Appearance (opacity) → Text (words, Type on the canvas, font (the font list), size, weight (only the weights the font has; a slider on a variable font's axis; none for a font of one weight), italic (only where the font has one), alignment, colour (with the contrast hint); More: line and letter spacing) → Effects (one at a time: None, Shadow, Outline, Lift, Neon, Background, Curve, as tiles; the chosen one's 2–5 controls) → Arrange |
-| A shape | Position & size → Appearance (fill: solid, linear or radial; outline and its width, opacity) → Arrange |
-| An icon | Position & size → Appearance (colour, line weight (not for a solid icon), opacity) → Arrange |
-| A line or a frame | Position & size → Appearance (colour, line weight; a line: dashed, arrowheads; a frame: corner radius; opacity) → Arrange |
-| A group, or several | Position & size (their box; X/Y move them together; align to each other, or a group to the page; distribute across or down) → Appearance (opacity for all) → Arrange (with Group or Ungroup) |
+| Nothing | Page (its size; background: your picture or a colour, the colour solid or a linear or radial gradient) → Layers (how many, and Show layers) |
+| A picture | Photo (flip left to right, flip upside down) → Corners (corner radius) → Position and size (folded: W/H with the lock, X/Y, rotation, align to the page) → Opacity → Credit (a photo from the Photos panel only: "Photo by <name> on <library>", both linked; information, not a setting, so it comes after the settings) |
+| A text | Text (font (the font list), weight (only the weights the font has; a slider on a variable font's axis; none for a font of one weight), italic (only where the font has one), size, colour (with the contrast hint), words, Type on the canvas) → Paragraph (alignment, line spacing, letter spacing) → Effect (one at a time: None, Shadow, Outline, Lift, Neon, Background, Curve, as tiles; the chosen one's 2–5 controls) → Position and size (folded) → Opacity |
+| A shape | Colour (fill: solid, linear or radial) → Outline (its colour and width) → Position and size (folded) → Opacity |
+| An icon | Colour → Line (line weight; not for a solid icon) → Position and size (folded) → Opacity |
+| A line or a frame | Colour → Line (line weight; a line: dashed, arrowheads) → a frame: Corners (corner radius) → Position and size (folded) → Opacity |
+| A group, or several | Align and distribute (to each other, or a group to the page; distribute across or down) → Group (Group or Ungroup) → Position and size (folded: their box; X/Y move them together) → Opacity (for all; "Mixed" when they differ) |
 
-Arrange is always Forward, Backward, Group or Ungroup where it applies,
-Duplicate and Delete; under More: To front, To back, Lock in place.
+The header names the selection (its kind's icon, its name to rename in place)
+and holds Duplicate and Delete as icon buttons, then More: Lock or Unlock, Hide
+or Show, Bring forward, Send backward, Bring to front, Send to back, Group or Ungroup where
+it applies, Show in Layers. Lock and Hide are in More so the name has room
+(owner, 2026-12-01); while the selection is locked or hidden, the type's icon is
+a lock or a crossed-out eye and says so to a screen reader. Not built yet: a picture's Replace, Crop, Adjust
+and AI edits, a text's Case, a border on pictures (each needs the design
+format or a later phase).
 
 ## The font list and the colour picker
 
@@ -190,3 +208,7 @@ request.
 | `--ds-editor-pad` | 16 px | the panel's edge and its content |
 | `--ds-editor-section-gap` | 24 px | one section and the next |
 | `--ds-editor-panel` | 340 px | the right panel's width |
+
+The right panel's sizes (rows 32 px, the header 48 px, swatches 28 px, icon
+buttons 28 px to see and 32 px to hit, a slider's number 56 px) are in
+[the right panel rules](right-panel-rules.md), "The numbers".

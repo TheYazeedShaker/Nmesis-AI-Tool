@@ -156,13 +156,25 @@
   --ds-space-40: 40px;
   --ds-space-48: 48px;
   --ds-space-64: 64px;
-  /* The canvas editor's right panel (docs/editor-rules.md, rules 2 and 4): its
-     width and the only four spacings inside it. */
+  /* The right panel (docs/right-panel-rules.md, "The numbers"): its width,
+     the only four spacings inside it, and its sizes. The canvas editor and
+     every tool page read these; nothing in a panel has a size of its own. */
   --ds-editor-panel: 340px;
   --ds-editor-label-gap: var(--ds-space-4);
   --ds-editor-row-gap: var(--ds-space-8);
   --ds-editor-pad: var(--ds-space-16);
   --ds-editor-section-gap: var(--ds-space-24);
+  /* Every control row in the body (rule 5), and the footer's primary button. */
+  --ds-editor-row-h: 32px;
+  --ds-editor-action-h: 40px;
+  /* The header's row (rule 3). */
+  --ds-editor-header-h: 48px;
+  /* A colour swatch, an icon button's visual and its hit area (rules 9 and 10). */
+  --ds-editor-swatch: 28px;
+  --ds-editor-icon-btn: 28px;
+  --ds-editor-hit: 32px;
+  /* A slider's typed number (rule 8). */
+  --ds-editor-number-w: 56px;
 
   /* Type. Each size has its line height under the same name; use them as
      a pair. Outfit for headings and big figures, Inter for the rest. */
@@ -265,6 +277,11 @@
   :root {
     --ds-control-h: 44px;
     --ds-control-h-sm: 44px;
+    /* The right panel on a touch screen: its rows and targets at the touch size. */
+    --ds-editor-row-h: 44px;
+    --ds-editor-action-h: 48px;
+    --ds-editor-hit: 44px;
+    --ds-editor-header-h: 56px;
   }
 }
 

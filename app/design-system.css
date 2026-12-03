@@ -420,39 +420,165 @@
 .ds-slider > input[type="range"]::-webkit-slider-thumb { appearance: none; width: var(--ds-space-20); height: var(--ds-space-20); margin-top: calc(var(--ds-space-8) * -1); border-radius: var(--ds-radius-round); background: var(--ds-accent); border: var(--ds-focus-width) solid var(--ds-accent-edge); }
 .ds-slider > input[type="range"]::-moz-range-thumb { width: var(--ds-space-16); height: var(--ds-space-16); border-radius: var(--ds-radius-round); background: var(--ds-accent); border: var(--ds-focus-width) solid var(--ds-accent-edge); }
 .ds-slider-value { width: 9ch; flex: none; text-align: right; font-variant-numeric: var(--ds-numeric); }
-/* The slider's number as a box to type in (the editor's panel, rule 11 of docs/editor-rules.md). */
+/* The slider's number as a box to type in (the right panel, rule 8 of docs/right-panel-rules.md). */
 .ds-slider-edit { gap: var(--ds-space-8); }
 .ds-slider-number { width: calc(var(--ds-space-64) + var(--ds-space-24)); flex: none; }
 .ds-slider-number > input, .ds-affix.ds-slider-number > span { padding: 0 var(--ds-space-8); }
 
-/* ── Editor panel (components/ds/inspector.tsx, docs/editor-rules.md) ─────────
-   Every space comes from the four editor tokens and is set by a container
-   (gap, the panel's padding); nothing inside has a margin of its own. */
+/* ── Right panel (components/ds/inspector.tsx, docs/right-panel-rules.md) ──
+   One docked panel, 340 px. Every size is a --ds-editor-* token and every
+   space is one of the four spacing tokens, set by a container (gap, padding);
+   nothing inside has a margin of its own. Inside it every control is one row
+   high (--ds-control-h is the row's height here), the footer's button the
+   action's height. */
+.ds-inspector {
+  --ds-control-h: var(--ds-editor-row-h); --ds-control-h-sm: var(--ds-editor-row-h);
+  min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--ds-panel); border-left: var(--ds-border-width) solid var(--ds-border);
+}
+/* The header: fixed above the body, a hairline under it (rule 3). */
+.ds-inspector-head { flex: none; display: flex; flex-direction: column; padding: 0 var(--ds-editor-pad); border-bottom: var(--ds-border-width) solid var(--ds-border); }
+.ds-inspector-header { display: flex; align-items: center; gap: var(--ds-editor-label-gap); height: var(--ds-editor-header-h); min-width: 0; }
+.ds-inspector-type { flex: none; display: inline-grid; place-items: center; width: var(--ds-editor-hit); height: var(--ds-editor-hit); border-radius: var(--ds-radius-md); background: var(--ds-panel-2); color: var(--ds-muted); }
+.ds-inspector-type > svg { width: var(--ds-icon); height: var(--ds-icon); }
+.ds-inspector-heading { flex: 1 1 auto; margin: 0; padding: 0 var(--ds-space-8); font-size: var(--ds-text-md); line-height: var(--ds-leading-md); font-weight: var(--ds-weight-semibold); color: var(--ds-text-strong); }
+/* The name reads as the header's title and types as a field: its box shows on hover and focus. */
+.ds-inspector-name {
+  flex: 1 1 auto; min-width: 0; height: var(--ds-editor-row-h); padding: 0 var(--ds-space-8);
+  border: var(--ds-border-width) solid transparent; border-radius: var(--ds-radius-md); background: transparent;
+  color: var(--ds-text-strong); font: inherit; font-size: var(--ds-text-md); font-weight: var(--ds-weight-semibold); text-overflow: ellipsis;
+}
+.ds-inspector-name:hover:not(:disabled) { border-color: var(--ds-border-strong); }
+.ds-app .ds-inspector-name:focus-visible { outline: none; border-color: var(--ds-ring); box-shadow: 0 0 0 var(--ds-border-width) var(--ds-ring), var(--ds-shadow-focus); background: var(--ds-panel); }
+.ds-inspector-name:disabled { cursor: default; }
+.ds-inspector-tools { flex: none; display: flex; align-items: center; gap: var(--ds-editor-label-gap); }
+/* The panel's two modes (Design, Layers): a segmented row above the header's row. */
+.ds-inspector-headtabs { display: flex; flex-direction: column; padding-top: var(--ds-editor-row-gap); }
+.ds-inspector-tabs {
+  display: flex; height: var(--ds-editor-row-h); padding: var(--ds-space-2); border-radius: var(--ds-radius-pill); background: var(--ds-panel-2);
+  border: var(--ds-border-width) solid var(--ds-border);
+}
+.ds-inspector-tab {
+  flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--ds-radius-pill);
+  background: transparent; color: var(--ds-muted); font: inherit; font-size: var(--ds-text-base); font-weight: var(--ds-weight-medium); cursor: pointer;
+}
+.ds-inspector-tab:hover { color: var(--ds-text); }
+.ds-inspector-tab[aria-selected="true"] { background: var(--ds-panel); color: var(--ds-text-strong); box-shadow: var(--ds-shadow-1); }
+/* The body: the panel's one scroll (rule 25). A focused control scrolls fully into view, clear of the edges. */
+.ds-inspector-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: var(--ds-editor-section-gap); padding: var(--ds-editor-pad);
+  scroll-padding-block: var(--ds-editor-pad);
+}
+/* The footer: fixed under the body, a hairline above it (rules 3 and 18). */
+.ds-inspector-foot { flex: none; padding: var(--ds-editor-pad); border-top: var(--ds-border-width) solid var(--ds-border); background: var(--ds-panel); }
+.ds-inspector-foot-body { display: flex; flex-direction: column; gap: var(--ds-editor-label-gap); }
+.ds-inspector-action { min-height: var(--ds-editor-action-h); height: var(--ds-editor-action-h); }
+/* Can't run now: still focusable, quiet, and the reason in words under it (rule 19). */
+.ds-inspector-action[data-blocked] { background: var(--ds-btn-disabled-bg); color: var(--ds-btn-disabled-text); border-color: var(--ds-btn-disabled-edge); cursor: not-allowed; }
+.ds-inspector-why, .ds-inspector-note { margin: 0; font-size: var(--ds-text-sm); line-height: var(--ds-leading-sm); color: var(--ds-muted); }
+.ds-inspector-why { color: var(--ds-text); }
+
 .ds-inspector-panel { display: flex; flex-direction: column; gap: var(--ds-editor-section-gap); min-width: 0; }
 .ds-inspector-section { display: flex; flex-direction: column; gap: var(--ds-editor-row-gap); min-width: 0; }
 .ds-inspector-title {
-  margin: 0; font-family: var(--ds-font-display); font-size: var(--ds-text-sm); line-height: var(--ds-leading-sm);
-  font-weight: var(--ds-weight-semibold); letter-spacing: var(--ds-tracking-label); text-transform: uppercase; color: var(--ds-muted);
+  display: flex; align-items: center; min-height: var(--ds-editor-row-h); margin: 0;
+  font-size: var(--ds-text-md); line-height: var(--ds-leading-md); font-weight: var(--ds-weight-semibold); color: var(--ds-text-strong);
 }
+/* A section that folds: its whole header is the button, the caret at its end (rule 11). */
+.ds-inspector-toggle {
+  flex: 1 1 auto; display: flex; align-items: center; justify-content: space-between; gap: var(--ds-editor-row-gap);
+  height: var(--ds-editor-row-h); padding: 0; border: 0; border-radius: var(--ds-radius-sm); background: transparent;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.ds-inspector-toggle > svg { width: var(--ds-icon); height: var(--ds-icon); flex: none; color: var(--ds-muted); transition: transform var(--ds-dur-fast) var(--ds-ease); }
+.ds-inspector-toggle[aria-expanded="false"] > svg { transform: rotate(-90deg); }
+.ds-inspector-toggle:hover > svg { color: var(--ds-text); }
+.ds-inspector-fold { display: flex; flex-direction: column; gap: var(--ds-editor-row-gap); min-width: 0; }
+.ds-inspector-fold[hidden] { display: none; }
+/* Labels above their controls: 12 px, regular, muted (rule 6). */
 .ds-inspector-row { display: flex; flex-direction: column; gap: var(--ds-editor-label-gap); min-width: 0; }
-.ds-inspector-label { font-weight: var(--ds-weight-medium); color: var(--ds-text); font-size: var(--ds-text-sm); line-height: var(--ds-leading-sm); }
+.ds-inspector-label { font-weight: var(--ds-weight-regular); color: var(--ds-muted); font-size: var(--ds-text-sm); line-height: var(--ds-leading-sm); }
 .ds-inspector-row > .ds-input, .ds-inspector-row > .ds-select, .ds-inspector-row > .ds-affix, .ds-inspector-row > .ds-textarea, .ds-inspector-row > .ds-slider { width: 100%; }
-/* A text box grows with its words: the panel is the one scroll (rule 8). */
-.ds-inspector-row > .ds-textarea { field-sizing: content; min-height: calc(var(--ds-control-h) * 2); resize: none; }
-.ds-inspector-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--ds-editor-row-gap); }
+.ds-inspector .ds-input, .ds-inspector .ds-select, .ds-inspector .ds-affix { height: var(--ds-editor-row-h); min-height: 0; }
+.ds-inspector .ds-affix > input { min-height: 0; }
+/* A text box grows with its words: the panel is the one scroll (rule 25). */
+.ds-inspector-row > .ds-textarea { field-sizing: content; min-height: calc(var(--ds-editor-row-h) * 2); resize: none; }
+/* Two numbers on a row, equal columns, a third for the lock-ratio button (rule 7). */
+.ds-inspector-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--ds-editor-hit); gap: var(--ds-editor-row-gap); align-items: end; }
+/* A number with its one-letter label inside the field, at its start. */
+.ds-affix-lead { align-items: center; }
+.ds-affix-lead > .ds-affix-label { flex: none; display: inline-grid; place-items: center; width: var(--ds-space-24); align-self: stretch; color: var(--ds-muted); font-size: var(--ds-text-sm); cursor: text; }
+.ds-affix-lead > .ds-affix-input { flex: 1 1 auto; min-width: 0; height: 100%; border: 0; background: transparent; padding: 0 var(--ds-space-4) 0 0; color: var(--ds-text); font: inherit; font-variant-numeric: var(--ds-numeric); }
+.ds-app .ds-affix-lead > .ds-affix-input:focus-visible { outline: none; }
+.ds-affix-lead > span { border-left: 0; background: transparent; padding: 0 var(--ds-space-8) 0 0; }
+.ds-affix-lead:has(> input:disabled) { background-color: var(--ds-panel-2); }
+/* Numbers are typed, not spun: no spin buttons inside the panel (the arrow keys step them, rule 27). */
+.ds-inspector input[type="number"] { appearance: textfield; }
+.ds-inspector input[type="number"]::-webkit-inner-spin-button, .ds-inspector input[type="number"]::-webkit-outer-spin-button { appearance: none; }
+/* The slider and its number on one row; the number about 56 px (rule 8). */
+.ds-inspector .ds-slider-number { width: var(--ds-editor-number-w); }
+.ds-inspector .ds-slider-number > input { padding: 0 var(--ds-space-4); text-align: right; }
+.ds-inspector .ds-affix.ds-slider-number > span { padding: 0 var(--ds-space-4); }
+.ds-inspector .ds-slider > input[type="range"] { height: var(--ds-editor-row-h); }
 .ds-inspector-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-editor-row-gap); }
-.ds-inspector-switch { display: flex; width: 100%; align-items: center; }
+.ds-inspector-switch { display: flex; width: 100%; align-items: center; min-height: var(--ds-editor-row-h); padding: 0; }
 .ds-inspector-switch > .ds-choice-text { flex: 1 1 auto; }
-/* Choices in words, side by side and sharing the row's width. */
-.ds-inspector-segmented { display: flex; width: 100%; }
-.ds-inspector-segmented > button { flex: 1 1 0; min-width: 0; }
+/* Choices in words, side by side, one row high and sharing the row's width (rule 12). */
+.ds-segmented.ds-inspector-segmented { display: flex; width: 100%; height: var(--ds-editor-row-h); }
+.ds-segmented.ds-inspector-segmented > button { flex: 1 1 0; min-width: 0; min-height: 0; }
 .ds-segmented > button[aria-checked="true"] { background: var(--ds-panel); color: var(--ds-text-strong); box-shadow: var(--ds-shadow-1); }
 .ds-segmented > button:disabled { opacity: 0.5; cursor: not-allowed; }
-/* Colours: a group of choices (the brand's first), then Custom for any colour. */
+/* An icon alone: 28 px to see, 32 px to hit; its name as a tooltip on hover and focus (rule 10). */
+.ds-inspector-icon {
+  position: relative; flex: none; display: inline-grid; place-items: center; width: var(--ds-editor-hit); height: var(--ds-editor-hit); padding: 0;
+  border: 0; border-radius: var(--ds-radius-md); background: transparent; color: var(--ds-text); cursor: pointer;
+}
+.ds-inspector-icon::before {
+  content: ""; position: absolute; inset: calc((var(--ds-editor-hit) - var(--ds-editor-icon-btn)) / 2); border-radius: var(--ds-radius-md);
+  transition: background-color var(--ds-dur-fast) var(--ds-ease);
+}
+.ds-inspector-icon > svg { position: relative; width: var(--ds-icon); height: var(--ds-icon); }
+.ds-inspector-icon:hover:not(:disabled)::before { background: var(--ds-panel-2); }
+.ds-inspector-icon[aria-pressed="true"]::before { background: var(--ds-selected-bg); box-shadow: inset 0 0 0 var(--ds-border-width) var(--ds-selected-mark); }
+.ds-inspector-icon[aria-pressed="true"] { color: var(--ds-selected-text); }
+.ds-inspector-icon:disabled { color: var(--ds-muted); cursor: not-allowed; }
+.ds-inspector-icon.danger { color: var(--ds-danger); }
+.ds-inspector-icon.danger:hover:not(:disabled)::before { background: var(--ds-danger-soft); }
+.ds-app .ds-inspector-icon:focus-visible { outline: var(--ds-focus-width) solid var(--ds-ring); outline-offset: calc(var(--ds-space-2) * -1); }
+/* The icon button's name, shown on hover and on keyboard focus, hanging from its right edge (or its left). */
+.ds-tip {
+  position: absolute; top: calc(100% + var(--ds-space-4)); right: 0; z-index: var(--ds-z-dropdown); display: none; align-items: center; gap: var(--ds-space-8);
+  padding: var(--ds-space-4) var(--ds-space-8); border-radius: var(--ds-radius-sm); background: var(--ds-text-strong); color: var(--ds-panel);
+  font-size: var(--ds-text-sm); line-height: var(--ds-leading-sm); font-weight: var(--ds-weight-medium); white-space: nowrap; pointer-events: none; box-shadow: var(--ds-shadow-2);
+}
+.ds-inspector-icon[data-tip-at="start"] > .ds-tip { right: auto; left: 0; }
+.ds-tip > kbd { font: inherit; font-weight: var(--ds-weight-regular); }
+.ds-inspector-icon:hover > .ds-tip, .ds-inspector-icon:focus-visible > .ds-tip { display: inline-flex; }
+/* A tool page's header: the credit balance beside the tool's name (rule 16). */
+.ds-inspector-meta { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ds-text-sm); line-height: var(--ds-leading-sm); color: var(--ds-muted); font-variant-numeric: var(--ds-numeric); }
+/* The shared fields inside the panel (the tool pages' settings, rule 4): spaced by the panel's gaps, never by
+   margins. A label sits 4 px above its control; a group's legend is laid out as the group's first row (a floated
+   legend is an ordinary flex item), so the same gap spaces it. */
+.ds-inspector .ds-field > .ds-label { margin-bottom: 0; }
+.ds-inspector .ds-choices { gap: var(--ds-editor-label-gap); }
+.ds-inspector fieldset > legend:not(.ds-sr-only) { float: left; width: 100%; margin: 0; padding: 0; }
+.ds-inspector .ds-choice-text { gap: var(--ds-editor-label-gap); }
+.ds-inspector .ds-choice-text .ds-help { margin-top: 0; }
+/* A radio is a target of its own: 24 px, the smallest target (rule 24). */
+.ds-inspector .ds-radio > input { width: var(--ds-space-24); height: var(--ds-space-24); }
+.ds-inspector .ds-error > svg { margin-top: 0; height: calc(var(--ds-text-sm) * var(--ds-leading-sm)); }
+.ds-inspector .ds-setting { gap: var(--ds-editor-row-gap); padding: var(--ds-editor-row-gap) var(--ds-editor-pad); }
+.ds-inspector .ds-setting-head { gap: var(--ds-editor-row-gap); }
+.ds-inspector .ds-setting-text { gap: var(--ds-editor-label-gap); }
+/* Something opened inside the panel ("View the fixed prompt") grows the body: never a scroll of its own (rule 25). */
+.ds-inspector details[open] { display: flex; flex-direction: column; gap: var(--ds-editor-row-gap); }
+.ds-inspector details pre { max-height: none; overflow: visible; margin: 0; }
+/* Colours: a group of 28 px choices (the brand's first), then Custom for any colour (rule 9). */
 .ds-swatch-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-editor-row-gap); }
 .ds-swatches { display: flex; flex-wrap: wrap; gap: var(--ds-editor-label-gap); }
 .ds-swatch {
-  display: inline-grid; place-items: center; width: var(--ds-control-h-sm); height: var(--ds-control-h-sm); min-width: var(--ds-control-h-sm); padding: 0;
+  display: inline-grid; place-items: center; width: var(--ds-editor-swatch); height: var(--ds-editor-swatch); min-width: var(--ds-editor-swatch); padding: 0;
   border: var(--ds-border-width) solid var(--ds-border-strong); border-radius: var(--ds-radius-round); background: var(--swatch); cursor: pointer;
 }
 .ds-swatch[aria-checked="true"] { box-shadow: 0 0 0 var(--ds-space-2) var(--ds-panel), 0 0 0 var(--ds-space-4) var(--ds-text-strong); }
@@ -461,17 +587,8 @@
 .ds-swatch-none { background: linear-gradient(to top right, transparent calc(50% - var(--ds-border-width)), var(--ds-danger) 50%, transparent calc(50% + var(--ds-border-width))), var(--ds-panel); }
 /* The tick reads on light and dark colours alike: it carries its own contrasting ring. */
 .ds-swatch > svg { width: var(--ds-icon); height: var(--ds-icon); color: var(--ds-on-media); filter: drop-shadow(0 0 var(--ds-space-2) var(--ds-media-shade)); }
-.ds-swatch-custom { display: inline-flex; align-items: center; gap: var(--ds-editor-label-gap); min-height: var(--ds-control-h-sm); cursor: pointer; font-size: var(--ds-text-sm); color: var(--ds-text); }
-.ds-swatch-input { width: var(--ds-control-h-sm); height: var(--ds-control-h-sm); padding: 0; border: var(--ds-border-width) solid var(--ds-border-strong); border-radius: var(--ds-radius-round); background: var(--ds-panel); cursor: pointer; }
-/* "More": rare settings, folded. */
-.ds-more-summary {
-  display: flex; align-items: center; gap: var(--ds-editor-label-gap); min-height: var(--ds-control-h-sm); width: fit-content;
-  list-style: none; cursor: pointer; font-size: var(--ds-text-sm); font-weight: var(--ds-weight-medium); color: var(--ds-text); border-radius: var(--ds-radius-sm);
-}
-.ds-more-summary::-webkit-details-marker { display: none; }
-.ds-more-summary > svg { width: var(--ds-icon); height: var(--ds-icon); color: var(--ds-muted); transition: transform var(--ds-dur-fast) var(--ds-ease); }
-.ds-more[open] > .ds-more-summary > svg { transform: rotate(90deg); }
-.ds-more-body { display: flex; flex-direction: column; gap: var(--ds-editor-row-gap); padding-top: var(--ds-editor-row-gap); }
+.ds-swatch-custom { display: inline-flex; align-items: center; gap: var(--ds-editor-label-gap); min-height: var(--ds-editor-swatch); cursor: pointer; font-size: var(--ds-text-sm); color: var(--ds-text); }
+.ds-swatch-input { width: var(--ds-editor-swatch); height: var(--ds-editor-swatch); padding: 0; border: var(--ds-border-width) solid var(--ds-border-strong); border-radius: var(--ds-radius-round); background: var(--ds-panel); cursor: pointer; }
 
 /* ── Buttons ───────────────────────────────────────────────────────────── */
 .ds-btn {
@@ -580,8 +697,10 @@
 }
 .ds-drawer[open] { animation: ds-slide var(--ds-dur) var(--ds-ease); }
 /* The bottom sheet: an editor's settings on a phone. */
+/* Above the phone's keyboard: components/ds/dialog.tsx sets --ds-keyboard to the height the keyboard covers
+   (from the visual viewport), so the sheet rises by it and never grows past the space left above it. */
 .ds-sheet {
-  margin: auto 0 0; width: 100vw; max-width: 100vw; max-height: 85dvh;
+  margin: auto 0 var(--ds-keyboard, 0px); width: 100vw; max-width: 100vw; max-height: calc(85dvh - var(--ds-keyboard, 0px));
   border-radius: var(--ds-radius-lg) var(--ds-radius-lg) 0 0; border-bottom: 0;
 }
 .ds-sheet[open] { animation: ds-up var(--ds-dur) var(--ds-ease); }
@@ -596,7 +715,7 @@
   }
   .ds-dialog-foot { padding-bottom: calc(var(--ds-space-16) + env(safe-area-inset-bottom)); }
   .ds-dialog-foot .ds-btn { flex: 1 1 0; }
-  .ds-sheet { height: auto; max-height: 85dvh; border-radius: var(--ds-radius-lg) var(--ds-radius-lg) 0 0; margin: auto 0 0; }
+  .ds-sheet { height: auto; max-height: calc(85dvh - var(--ds-keyboard, 0px)); border-radius: var(--ds-radius-lg) var(--ds-radius-lg) 0 0; margin: auto 0 var(--ds-keyboard, 0px); }
 }
 
 /* ── Toasts: one stack, bottom right ───────────────────────────────────── */
@@ -927,9 +1046,9 @@
 .ds-canvas-bar, .ds-toolbar, .ds-filters, .ds-row { flex-wrap: wrap; row-gap: var(--ds-space-8); }
 .ds-segmented > button[aria-pressed="true"] { background: var(--ds-panel); color: var(--ds-text-strong); box-shadow: var(--ds-shadow-1); }
 
-/* ── Editor: tools rail, canvas, settings, one Generate ────────────────── */
+/* ── Editor: tools rail, canvas, the right panel, one Generate ─────────── */
 .ds-editor {
-  display: grid; grid-template-columns: var(--ds-rail-w) minmax(0, 1fr) var(--ds-settings-w);
+  display: grid; grid-template-columns: var(--ds-rail-w) minmax(0, 1fr) var(--ds-editor-panel);
   height: 100%; min-height: 0; background: var(--ds-bg);
 }
 .ds-editor[data-settings="closed"] { grid-template-columns: var(--ds-rail-w) minmax(0, 1fr) 0; }
@@ -952,69 +1071,44 @@
 .ds-canvas-art { width: min(100%, 960px); aspect-ratio: 16 / 9; border-radius: var(--ds-radius); background: var(--ds-media-bg); border: var(--ds-border-width) solid var(--ds-border); display: grid; place-items: center; color: var(--ds-muted); }
 .ds-canvas-art svg { width: var(--ds-space-48); height: var(--ds-space-48); }
 .ds-canvas-jobs { position: absolute; left: var(--ds-space-16); bottom: var(--ds-space-16); width: min(360px, calc(100% - var(--ds-space-32))); z-index: var(--ds-z-raised); }
-.ds-editor-settings { display: flex; flex-direction: column; min-height: 0; background: var(--ds-panel); border-left: var(--ds-border-width) solid var(--ds-border); }
-.ds-settings-head { display: flex; align-items: center; gap: var(--ds-space-8); padding: var(--ds-space-12) var(--ds-space-16); border-bottom: var(--ds-border-width) solid var(--ds-border); }
-.ds-settings-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--ds-space-16); display: flex; flex-direction: column; gap: var(--ds-space-16); }
-/* The settings panel's grid: one label column (--ds-settings-label-w) and one
-   field column, on one spacing scale (16 between sections, 12 between rows,
-   4 between a control and its help). A field, a group of choices (.ds-choices:
-   radios, chips, swatches) and a settings row (.ds-settings-row: a switch with
-   its options) are rows: the label or legend in the label column, the control,
-   the choices and the help in the field column. A picture, a drop zone, a list,
-   a long text box and a field with its own button row take the full width. On
-   the phone sheet (not .ds-settings-body) every label stays above its control. */
-.ds-settings-body .ds-field:has(> .ds-select, > .ds-input, > .ds-affix),
-.ds-settings-body .ds-choices,
-.ds-settings-body .ds-settings-row {
-  display: grid; grid-template-columns: var(--ds-settings-label-w) minmax(0, 1fr); align-items: center; column-gap: var(--ds-space-12); row-gap: var(--ds-space-4);
-}
-.ds-settings-body .ds-field:has(> .ds-select, > .ds-input, > .ds-affix) > .ds-label,
-.ds-settings-body .ds-settings-row > .ds-label { grid-column: 1; margin-bottom: 0; }
-.ds-settings-body .ds-field:has(> .ds-select, > .ds-input, > .ds-affix) > :not(.ds-label),
-.ds-settings-body .ds-settings-row > :not(.ds-label) { grid-column: 2; }
-/* A group of choices starts at the top: its legend lines up with the first
-   choice's words. Floated, a legend is no longer drawn in the fieldset's border
-   but is an ordinary box, so it can be the first grid item. */
-.ds-settings-body .ds-choices { align-items: start; }
-.ds-settings-body .ds-choices > legend { float: left; grid-column: 1; grid-row: 1; margin: 0; padding: var(--ds-space-2) 0 0; }
-.ds-settings-body .ds-choices > :not(legend) { grid-column: 2; }
-/* The one primary Generate, always at the bottom of the settings, with its
-   cost on it before it is pressed. */
-.ds-generate { padding: var(--ds-space-12) var(--ds-space-16) var(--ds-space-16); border-top: var(--ds-border-width) solid var(--ds-border); display: flex; flex-direction: column; gap: var(--ds-space-8); }
-/* The settings scroll under Generate (fix/studio-editor-fixes): their last
-   pixels fade into the panel instead of being sliced by the footer's edge (a
-   reference picture read as cut off), and the end leaves room for the fade. */
-.ds-settings-body::after {
-  content: ""; position: sticky; bottom: calc(var(--ds-space-16) * -1); flex: none;
-  height: var(--ds-space-24); margin-top: calc(var(--ds-space-16) * -1);
-  background: linear-gradient(to bottom, transparent, var(--ds-panel)); pointer-events: none;
-}
-.ds-generate .ds-btn { width: 100%; min-height: var(--ds-space-48); font-size: var(--ds-text-md); }
-.ds-generate-note { color: var(--ds-muted); font-size: var(--ds-text-sm); line-height: var(--ds-leading-sm); text-align: center; font-variant-numeric: var(--ds-numeric); }
+/* The tools' right panel is the shared one (components/ds/inspector.tsx, "Right panel" above): docked in
+   the grid's last track, 340 px. Below 1024 px it is a bottom sheet (rule 26): the panel leaves the grid,
+   a bar holds Settings and Generate, and Settings opens the same panel from the bottom (.ds-panel-sheet). */
+.ds-editor-settings { min-height: 0; }
 .ds-phone-generate { display: none; }
 /* Generate cannot run: one boxed notice at the top of the settings. */
 .ds-banner.ds-generate-blocked { flex-wrap: nowrap; align-items: flex-start; padding: var(--ds-space-12); border: var(--ds-border-width) solid var(--ds-warn); border-radius: var(--ds-radius); color: var(--ds-text); }
-.ds-generate-blocked > svg { margin-top: var(--ds-space-2); }
+.ds-generate-blocked > svg { flex: none; }
 .ds-generate-blocked > .ds-stack { gap: var(--ds-space-4); min-width: 0; }
 .ds-generate-blocked b { color: var(--ds-text-strong); font-weight: var(--ds-weight-semibold); }
-@media (max-width: 1024px) {
-  .ds-editor { --ds-settings-w: 300px; }
+/* Every notice in a panel keeps to the panel's width: its words wrap, a long one (an address) too (rule 25). */
+.ds-inspector .ds-banner, .ds-inspector .ds-banner > span { min-width: 0; overflow-wrap: anywhere; }
+/* The bottom sheet's bar: Settings, then Generate with its cost and, under it, why it can't run. */
+@media (max-width: 1023.98px) {
+  .ds-editor-settings, .ds-editor[data-settings="closed"] .ds-editor-settings { display: none; }
+  .ds-phone-generate {
+    grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--ds-space-8);
+    padding: var(--ds-space-8) var(--ds-space-12); background: var(--ds-panel); border-top: var(--ds-border-width) solid var(--ds-border);
+  }
+  .ds-phone-generate-action { display: flex; flex-direction: column; gap: var(--ds-space-4); min-width: 0; }
+  .ds-phone-generate .ds-inspector-action { height: auto; min-height: var(--ds-control-h); white-space: normal; text-align: center; }
+  .ds-phone-generate .ds-inspector-action .ds-btn-meta { white-space: nowrap; }
+  .ds-phone-generate .ds-inspector-note { display: none; }
+  .ds-hide-phone { display: none; }
 }
+/* The sheet (Dialog variant="sheet" bare): about 60% of the window, full width, a 16 px radius on top, the
+   grip over the header; the panel fills it and its Generate stays at the sheet's foot. */
+.ds-dialog.ds-panel-sheet[open] { height: min(60dvh, calc(100dvh - var(--ds-keyboard, 0px) - var(--ds-space-48))); max-height: calc(85dvh - var(--ds-keyboard, 0px)); border-radius: var(--ds-space-16) var(--ds-space-16) 0 0; }
+.ds-panel-sheet .ds-dialog-inner > .ds-contents > .ds-inspector { flex: 1 1 auto; min-height: 0; border-left: 0; }
+.ds-panel-sheet .ds-inspector-head { padding-top: var(--ds-editor-row-gap); gap: var(--ds-editor-label-gap); }
+.ds-panel-sheet .ds-inspector-head > .ds-sheet-grip { margin: 0; align-self: center; }
 @media (max-width: 768px) {
   .ds-editor { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; height: auto; min-height: 0; }
   .ds-editor-rail { flex-direction: row; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: var(--ds-border-width) solid var(--ds-border); padding: var(--ds-space-4) var(--ds-space-8); }
   .ds-rail-tool { flex: none; width: var(--ds-space-64); min-height: 44px; }
-  .ds-editor-settings, .ds-editor[data-settings="closed"] .ds-editor-settings { display: none; }
   .ds-canvas-stage { padding: var(--ds-space-12); }
   .ds-canvas-jobs { position: static; width: auto; margin: 0 var(--ds-space-12) var(--ds-space-12); }
-  .ds-phone-generate {
-    display: flex; gap: var(--ds-space-8); position: sticky; bottom: var(--ds-phone-nav-h); z-index: var(--ds-z-sticky);
-    padding: var(--ds-space-8) var(--ds-space-12); background: var(--ds-panel); border-top: var(--ds-border-width) solid var(--ds-border);
-  }
-  .ds-phone-generate .ds-btn.primary { flex: 1 1 auto; min-width: 0; white-space: normal; text-align: center; }
-  .ds-phone-generate .ds-btn.primary .ds-btn-meta { white-space: nowrap; }
-  .ds-phone-generate .ds-generate-note { display: none; }
-  .ds-hide-phone { display: none; }
+  .ds-phone-generate { position: sticky; bottom: var(--ds-phone-nav-h); z-index: var(--ds-z-sticky); }
 }
 
 /* ── Gallery and wireframe frames (staff only) ─────────────────────────── */
@@ -1022,6 +1116,9 @@
 .ds-gallery-toc { position: sticky; top: calc(var(--ds-topbar-h) + var(--ds-space-16)); display: flex; flex-direction: column; gap: var(--ds-space-2); max-height: calc(100dvh - var(--ds-topbar-h) - var(--ds-space-32)); overflow-y: auto; }
 .ds-gallery-toc a { display: flex; align-items: center; min-height: var(--ds-control-h-sm); padding: 0 var(--ds-space-8); border-radius: var(--ds-radius-sm); color: var(--ds-muted); text-decoration: none; font-size: var(--ds-text-sm); }
 .ds-gallery-toc a:hover { background: var(--ds-panel-2); color: var(--ds-text); }
+/* The right panel specimen: the panel's own width, a short height so its body scrolls under the footer. */
+.ds-gallery-panel { display: flex; width: var(--ds-editor-panel); max-width: 100%; height: 420px; border: var(--ds-border-width) solid var(--ds-border); border-radius: var(--ds-radius-md); overflow: hidden; }
+.ds-gallery-panel > .ds-inspector { flex: 1 1 auto; border-left: 0; }
 @media (max-width: 1024px) { .ds-gallery { grid-template-columns: minmax(0, 1fr); } .ds-gallery-toc { display: none; } }
 .ds-specimen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ds-space-16); }
 .ds-specimen.stack { grid-template-columns: minmax(0, 1fr); }

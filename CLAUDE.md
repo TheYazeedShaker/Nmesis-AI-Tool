@@ -15,8 +15,9 @@ Operating manual. Permanent standards only; session state lives in `PROGRESS.md`
 
 1. `CLAUDE.md` (this file): standards; wins conflicts on process.
 2. `docs/adr/`: one decision per file; later ADRs supersede earlier ones.
-3. `AGENTS.md`: short collaboration rules for any coding agent.
-4. `README.md`: setup and hosting. `docs/VERIFICATION.md`: what the original export verified.
+3. `docs/right-panel-rules.md`: the right panel's structure and its 28 rules, the source of truth for the panel on the canvas editor and every tool page. Panel work is built from its shared components and reviewed against it.
+4. `AGENTS.md`: short collaboration rules for any coding agent.
+5. `README.md`: setup and hosting. `docs/VERIFICATION.md`: what the original export verified.
 
 ## Priorities when things conflict
 

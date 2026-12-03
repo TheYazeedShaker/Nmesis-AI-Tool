@@ -41,7 +41,7 @@ export function EffectsSection({layer,doc,off,brand,onSet,onEnd,pickFromCanvas}:
  };
  const e=layer.effect;
  const set=(key:string,v:number|string,gesture?:string)=>{if(e)onSet({...e,[key]:v} as TextEffect,gesture)};
- return <InspectorSection section="effects" title="Effects">
+ return <InspectorSection section="effects" title="Effect" fold="open">
   <div className="ds-inspector-row" data-editor-row>
    <span className="ds-inspector-label" data-editor-label id={id}>Effect</span>
    <div className="canvas-effect-tiles" role="radiogroup" aria-labelledby={id} aria-describedby={id+'-one'} onKeyDown={onKeyDown}>

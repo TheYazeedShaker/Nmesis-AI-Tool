@@ -41,8 +41,15 @@ html:has(> body > .studio-frame[data-fill]) > body { height: 100%; overflow: cli
 .studio-frame .ds-main.bleed { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 0; }
 .studio-frame .ds-main.bleed > .ds-editor { flex: 1 1 auto; height: auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
 /* One navigation: the editor's own tool rail is gone (EditorLayout draws none when given no tools). */
-.ds-editor[data-rail="none"] { grid-template-columns: minmax(0, 1fr) var(--ds-settings-w); }
+.ds-editor[data-rail="none"] { grid-template-columns: minmax(0, 1fr) var(--ds-editor-panel); }
 .ds-editor[data-rail="none"][data-settings="closed"] { grid-template-columns: minmax(0, 1fr) 0; }
+/* Below 1024 px the right panel is a bottom sheet (docs/right-panel-rules.md rule 26): the canvas takes the
+   width and the Settings and Generate bar has its own row at the bottom, so it never moves when work loads. */
+@media (max-width: 1023.98px) {
+  .ds-editor, .ds-editor[data-settings="closed"] { grid-template-columns: var(--ds-rail-w) minmax(0, 1fr); }
+  .ds-editor[data-rail="none"], .ds-editor[data-rail="none"][data-settings="closed"] { grid-template-columns: minmax(0, 1fr); }
+  .studio-frame .ds-main.bleed > .ds-editor { grid-template-rows: minmax(0, 1fr) auto; }
+}
 
 /* ── The navigation ───────────────────────────────────────────────────── */
 .studio-side {

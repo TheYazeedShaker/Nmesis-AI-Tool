@@ -23,7 +23,7 @@
 .editor-swap-ref > .ds-btn { position: absolute; top: var(--ds-space-4); right: var(--ds-space-4); }
 .editor-swap-open { display: inline-flex; align-items: center; gap: var(--ds-space-4); font-size: var(--ds-text-sm); }
 .editor-swap-open svg { width: var(--ds-space-12); height: var(--ds-space-12); }
-.editor-swap-note { display: flex; align-items: flex-start; gap: var(--ds-space-12); padding: var(--ds-space-12); border: var(--ds-border-width) solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-panel-2); font-size: var(--ds-text-sm); }
+.editor-swap-note { display: flex; align-items: flex-start; gap: var(--ds-space-8); padding: var(--ds-space-12); border: var(--ds-border-width) solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-panel-2); font-size: var(--ds-text-sm); }
 .editor-swap-note > svg { flex: none; width: var(--ds-icon); height: var(--ds-icon); color: var(--ds-muted); }
 .editor-swap-note > span { display: flex; flex-direction: column; gap: var(--ds-space-4); min-width: 0; }
 .editor-swap-connected { display: flex; align-items: center; gap: var(--ds-space-8); }
