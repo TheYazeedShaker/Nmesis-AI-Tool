@@ -17,13 +17,15 @@ no tab capture and no crop any more, in Key visual, Line-up, Swap and Storyboard
    - the state is checked field by field (`parseFrameState`, `lib/studio-frame.ts`);
    - the company must have that car (the same check as the car's picture: staff any live car,
      a client its own cars), else **404** before anything is asked;
+   - the company's limits (below): **429** with a plain sentence, still before anything is asked;
    - with `STUDIO_FRAME_SECRET` and the configurator's address, the server asks
      `POST <configurator>/api/studio/frame` with `Authorization: Bearer <secret>` (30 s timeout,
      no redirects, 50 MB cap). Only the endpoint's fields are forwarded;
-   - the frame is kept in the person's storage like an upload: `originals/<id>` (a master PNG byte for
-     byte; a web AVIF as a lossless PNG) and `images/<id>` (the working copy, the same pixel size;
-     WebP only when the PNG is over 3 MB). Both are checked to be the frame's own size;
-   - the answer is `{id, url: /api/assets/<id>, width, height, source, view, finish}`.
+   - the frame is kept under its own prefix, `frames/<the person's storage prefix>` (below):
+     `originals/<id>` (a master PNG byte for byte; a web AVIF as a lossless PNG) and `images/<id>`
+     (the working copy, the same pixel size; WebP only when the PNG is over 3 MB). Both are checked to
+     be the frame's own size, and both carry the frame's reference;
+   - the answer is `{id, url: /api/assets/<id>, width, height, source, view, finish, reference}`.
 4. Each tool uses the stored file: Key visual makes it the chosen view (and a saved angle); Line-up,
    Swap and Storyboard add it as a car view.
 
@@ -33,7 +35,61 @@ is offered.
 
 `STUDIO_FRAME_SECRET` is a server-only variable: never `NEXT_PUBLIC_…`, never in an answer, never
 in a log line (the configurator's own refusal sentences are not passed on; only their status is
-logged). Tests: `tests/real-frames.test.mjs`, `tests/accounts-access.test.mjs` (V9).
+logged). Tests: `tests/real-frames.test.mjs`, `tests/accounts-access.test.mjs` (V9),
+`tests/frame-limits.test.mjs`, `tests/frame-storage.test.mjs`, `tests/postgres.test.mjs` (frame counts).
+
+## Limits per company (owner, 2026-12-03)
+
+"Use this view" is limited per company, not per person or network (`lib/frame-limits.ts`, the one
+config file):
+
+- **60 a minute** per company;
+- **a daily allowance** by plan: Starter 50, Growth 200, Enterprise 1,000. A plan whose entitlements
+  carry `studio.frames_per_day` (or `studio_frames_per_day`; the dotted spelling wins) uses that
+  whole number instead. A plan the table doesn't name gets Starter's;
+- staff working inside a client's Studio count against that client; staff in Nmesis's own workspace
+  are counted but never refused;
+- the day is UTC. A view the configurator didn't send (or that couldn't be kept) goes back to the day;
+  the minute keeps it.
+
+The count is one row per company per day in `studio.frame_counts` (migration 0014), written by one
+atomic upsert in the request itself: it adds a view only while both limits have room, so requests at
+once can never take more than the allowance. No timer, no job. Row level security as the other
+company records: a company reads and writes only its own row, per environment.
+
+When a limit is reached the route answers **429** with a sentence the panel shows right under "Use
+this view" (the button stays): "Your company has used today's 200 views from the configurator. More
+tomorrow, or ask Nmesis to raise it." (or the minute's). Generate in Key visual's live mode says it
+where Generate says why. If the counter can't be read the answer is 503 in plain words; until
+migration 0014 runs, views are not counted (said once in the log). The configurator server's own
+60 a minute per network stays as the Studio-wide ceiling.
+
+## Keep the reference, expire the file (owner, 2026-12-03)
+
+A frame is the configurator's own picture, so its file need not be kept: it can always be taken again.
+
+- **Where:** `frames/orgs/<org>/users/<user>/images/<id>` and `…/originals/<id>`
+  (`lib/frame-store.ts`). Frame ids are `frame-<uuid>`, so every route that reads a picture by id
+  (`imageKey`, `lib/studio-server.ts`) finds a frame there and nothing else changes. The prefix sits
+  at the top of the bucket because a lifecycle rule's prefix filter matches the start of a key only,
+  and nothing under `orgs/` may ever expire. A bucket rule expires `frames/` after 7 days
+  (docs/s3-setup.md, section 8). Frames kept before this change stay under `images/` and
+  `originals/`; nothing is moved or back-filled.
+- **The reference:** brand, model, trim, colour, lighting, view, frame index (and the interior's
+  scene, yaw, pitch, field of view and size), kept as each frame file's S3 metadata. Every
+  generation that used a frame (Key visual, Line-up, Swap, Story, with OpenAI, Google or Higgsfield)
+  stores `frames: [{id, reference}]` on its record, read on the server from the frame's own file,
+  never from the request.
+- **Taken again (Key visual and Line-up):** before a generation, a regenerate or a variation, the page sends each frame's
+  reference to the same route with `restore: <its id>`
+  (`restoreFrames`, `components/editor/iframe-configurator.ts`). If the file is still there nothing
+  is asked or counted. If it is gone, the frame is taken again through the same checks and limits and
+  kept at its own id, so everything that holds the id works again. A car no longer in the Studio, or
+  a colour or trim the configurator no longer has, is said in words (`lib/frame-words.ts`).
+  Swap and Story (behind their switches) keep the reference on their records; their pages don't take
+  a gone frame again yet.
+- **Thumbnails** made from a frame (a swap's or story's first picture in the library) are kept with
+  the person's thumbnails, so they outlive the file.
 
 ## The interior
 
@@ -90,6 +146,11 @@ The bucket object is the one the configurator's own manifest names for that trim
 frame. `getDisplayMedia` was wrapped to count calls during the Line-up run: 0. No share prompt appeared.
 
 ## Owner steps
+
+- Run migration 0014 (`npm run db:migrate`) once: the shared database serves Preview and Production.
+- Add the `frames/` lifecycle rule to each environment's bucket (docs/s3-setup.md, section 8).
+- To give a plan its own allowance, add `studio.frames_per_day` (a whole number) to that plan's
+  features in the admin. Without it the plan's default above applies.
 
 - Vercel, Preview and Production separately: `STUDIO_FRAME_SECRET` (Sensitive, the same value as the
   configurator's `STUDIO_FRAME_SECRET`), and `CONFIGURATOR_ORIGIN` (already set). Redeploy.

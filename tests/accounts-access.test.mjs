@@ -391,14 +391,17 @@ test('V9: Use this view keeps the configurator\'s exact frame for one\'s own car
   assert.equal(asked[0].u,CFG+'/api/studio/frame');assert.equal(asked[0].auth,'Bearer '+SECRET,'the secret goes only in the server-to-server header');
   assert.deepEqual(Object.keys(asked[0].body.state).sort(),['brand','colour','frameCount','frameIndex','lighting','model','trim','view'],'only the endpoint\'s fields leave the Studio');
   const pA1=prefix(ORG_A,A1);
-  for(const key of [pA1+'images/'+web.body.id,pA1+'originals/'+web.body.id]){
+  // Under the frames prefix (lib/frame-store.ts), still under the person's own storage prefix; never with uploads.
+  assert.match(web.body.id,/^frame-[0-9a-f-]{36}$/);
+  for(const key of [pA1+'images/'+web.body.id,pA1+'originals/'+web.body.id])assert.equal(await store.get(key),null,'not with uploads: '+key);
+  for(const key of ['frames/'+pA1+'images/'+web.body.id,'frames/'+pA1+'originals/'+web.body.id]){
    const got=await store.get(key);assert.ok(got,key);const bytes=Buffer.from(await got.arrayBuffer());
    const m=await sharp(bytes).metadata();assert.deepEqual([m.width,m.height],[1920,1080],'the stored file is the frame\'s own size: '+key);
   }
   // A master frame (PNG): the original kept byte for byte, the working copy at the same size.
   answer=png;type='image/png';source='master';
   const master=await expect('POST','/api/frames/current',file,post({state:state()}),r=>{assert.equal(r.status,200,r.text);assert.equal(r.body.width,3840);assert.equal(r.body.height,2160);assert.equal(r.body.source,'master')},'200, master frame kept');
-  assert.ok(Buffer.from(await (await store.get(pA1+'originals/'+master.body.id)).arrayBuffer()).equals(png),'the master is kept untouched');
+  assert.ok(Buffer.from(await (await store.get('frames/'+pA1+'originals/'+master.body.id)).arrayBuffer()).equals(png),'the master is kept untouched');
   // The configurator refusing: plain words, never its own sentence, never the secret.
   providerAnswer=async()=>new Response(JSON.stringify({error:'There is no alpha/one on this server. '+SECRET}),{status:404,headers:{'content-type':'application/json'}});
   await expect('POST','/api/frames/current',file,post({state:state()}),r=>{assert.equal(r.status,422);assert.match(r.body.error,/no frame for this view/)},'422, no such frame');

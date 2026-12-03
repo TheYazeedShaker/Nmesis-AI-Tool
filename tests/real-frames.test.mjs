@@ -37,9 +37,10 @@ test('every tool\'s Use this view stores the configurator\'s frame and uses the 
  const kv=read('app/key-visual/page.tsx'),line=read('components/editor/lineup-capture.tsx'),story=read('components/editor/storyboard-car.tsx'),swap=read('app/swap/page.tsx');
  // Key visual: the frame becomes the chosen view (its stored address), for Use this view and for Generate.
  assert.match(kv,/const shot=await a\.capture\(\)/);assert.match(kv,/src:shot\.url/);
- assert.match(kv,/onClick=\{\(\)=>void captureView\(\)\}>Use this view<\/Button>/);assert.match(kv,/if\(mode==='live'\)\{chosen=await takeFrame\(\);setView\(chosen\)\}/);
+ assert.match(kv,/<UseThisView [^>]*onClick=\{\(\)=>void captureView\(\)\}\/>/);assert.match(kv,/if\(mode==='live'\)\{chosen=await takeFrame\(\);setView\(chosen\)\}/);
  // Line-up, Story and Swap: the stored frame's id is the car view, uncropped.
- assert.match(line,/onPatch\(\{views:\[\.\.\.views,\{id:shot\.id,label:shot\.view\|\|'Configurator view'\}\]\}\)/);
+ // Line-up also keeps the frame's reference with its view, so an expired file can be taken again before generating.
+ assert.match(line,/onPatch\(\{views:\[\.\.\.views,\{id:shot\.id,label:shot\.view\|\|'Configurator view',\.\.\.shot\.frame\?\{frame:shot\.frame\}:\{\}\}\]\}\)/);
  assert.match(story,/onViews\(\[\.\.\.views,\{id:shot\.id,label:shot\.view\|\|'Configurator view'\}\],'Saving car views…'\)/);
  assert.match(swap,/setRefs\(prev=>\[\.\.\.prev,\{id:shot\.id,label:shot\.view\|\|'Configurator view'\}\]\)/);
  for(const s of [kv,line,story,swap])assert.match(s,/iframeConfigurator\(/);
@@ -105,12 +106,13 @@ test('fetchFrame: the secret only in the request header; refusals are plain sent
 
 test('a stored frame keeps its own pixel size: a master PNG byte for byte, a web AVIF as a lossless PNG',async()=>{
  const kept=new Map(),store={put:async(k,v,o)=>{kept.set(k,{v,type:o?.httpMetadata?.contentType})}};
+ const reference={brand:'demo',model:'suv',view:'exterior',frameIndex:12};
  const png=await sharp({create:{width:300,height:200,channels:3,background:'#abcdef'}}).png().toBuffer();
- const a=await storeFrame(store,'orgs/o/users/u/',{bytes:png,contentType:'image/png',width:300,height:200});
- assert.ok(kept.get('orgs/o/users/u/originals/'+a.id).v.equals(png));
+ const a=await storeFrame(store,'orgs/o/users/u/',{bytes:png,contentType:'image/png',width:300,height:200},{reference});
+ assert.ok(kept.get('frames/orgs/o/users/u/originals/'+a.id).v.equals(png));
  const avif=await sharp({create:{width:320,height:180,channels:3,background:'#fedcba'}}).avif().toBuffer();
- const b=await storeFrame(store,'orgs/o/users/u/',{bytes:avif,contentType:'image/avif',width:320,height:180});
- for(const k of ['originals/','images/']){const f=kept.get('orgs/o/users/u/'+k+b.id);const m=await sharp(f.v).metadata();assert.deepEqual([m.width,m.height,f.type],[320,180,'image/png'],k)}
+ const b=await storeFrame(store,'orgs/o/users/u/',{bytes:avif,contentType:'image/avif',width:320,height:180},{reference});
+ for(const k of ['originals/','images/']){const f=kept.get('frames/orgs/o/users/u/'+k+b.id);const m=await sharp(f.v).metadata();assert.deepEqual([m.width,m.height,f.type],[320,180,'image/png'],k)}
 });
 
 test('the interior is not guessed: its switch is off, and it needs the configurator\'s view fields',async()=>{

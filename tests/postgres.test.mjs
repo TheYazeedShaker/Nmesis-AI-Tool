@@ -24,7 +24,7 @@ const PASSWORD='local-test-password-0123456789';
 // Stands in for hosted Supabase's SQL-editor user (not a superuser; CREATEROLE).
 const SETUP_ROLE='studio_setup_test';
 const TABLES=['film_budgets','films','swap_jobs','storyboards','image_jobs','topaz_jobs','staff_access_log','folders','folder_items','library_items'];
-const MIGRATIONS=['0001_studio.sql','0002_accounts_access.sql','0003_credits.sql','0004_environment.sql','0005_trash.sql','0006_folders.sql','0007_library_index.sql','0008_alert_recipients.sql','0009_library_backfills.sql','0010_brand_kits.sql','0011_shares.sql','0012_designs.sql','0013_brand_fonts.sql'];
+const MIGRATIONS=['0001_studio.sql','0002_accounts_access.sql','0003_credits.sql','0004_environment.sql','0005_trash.sql','0006_folders.sql','0007_library_index.sql','0008_alert_recipients.sql','0009_library_backfills.sql','0010_brand_kits.sql','0011_shares.sql','0012_designs.sql','0013_brand_fonts.sql','0014_frame_counts.sql'];
 // Client work, filtered by environment (0004); the holds and the staff log record it.
 // The tables 0004 scoped (they existed before it); 0006 adds folders scoped the same way from the start.
 const SCOPED_0004=['films','swap_jobs','storyboards','image_jobs','topaz_jobs','film_budgets'];
@@ -37,6 +37,8 @@ MARKS.push('brand_kits','brand_logos','work_access','share_links');
 MARKS.push('design_versions','design_presence');
 // 0013 (the company's own font files): members read, only owners write; scoped and RLS-checked like client work.
 MARKS.push('brand_fonts');
+// 0014 (views taken from the configurator, per company per day): company records, scoped and RLS-checked like client work.
+MARKS.push('frame_counts');
 const RECORDED=['credit_holds','staff_access_log'];
 // The environment these tests run as: no VERCEL_ENV, not production.
 const ENV='development';
@@ -757,5 +759,50 @@ test('brand fonts (0013): members read; only owners add or remove; creators, sta
   // The same file twice is one font, until it is removed.
   await assert.rejects(()=>add(owner,font('f-again')),/brand_fonts_env_org_file/,'the same file again');
   assert.equal((await add(owner,font('f-bold-again',{style:'Bold',weight:700,sha:'b'.repeat(64)}))).meta.changes,1,'a removed font’s file can come back');
+ }finally{await sql.end({timeout:5})}
+});
+
+// ── Frame limits (0014): views taken from the configurator, per company per day ─────────────
+test('frame counts (0014): requests at once never pass the allowance; a company counts and sees only its own; staff count against the client; Preview counts apart',{skip},async()=>{
+ await setup();
+ await admin.unsafe('delete from studio.frame_counts');
+ const {countFrame,giveBack,FrameLimitError,dailyMessage,COUNT_FRAME_SQL,frameDay,frameMinute}=await import('../lib/frame-limits.ts');
+ // Enough connections that the 20 views really race (as the V1 credits test).
+ process.env.DATABASE_POOL_MAX='24';const sql=connect(appUrl);delete process.env.DATABASE_POOL_MAX;
+ const prod=new StudioDatabase(sql,null,'production'),prev=new StudioDatabase(sql,null,'preview');
+ const a=prod.forUser(USER_A),b=prod.forUser(USER_B),staff=prod.forUser(STAFF);
+ const now=Date.UTC(2026,11,3,12,0,0),day=frameDay(now),limit={exempt:false,perDay:5,perMinute:60},log=()=>{};
+ const counts=async db=>(await db.prepare('SELECT org_id,day,used FROM frame_counts ORDER BY org_id').all()).results.map(r=>({...r}));
+ try{
+  // 20 views at once against an allowance of 5: exactly 5 are counted (one upsert each, on one row); the rest hear the day's sentence.
+  const all=await Promise.allSettled(Array.from({length:20},()=>countFrame(a,ORG_A,limit,{now,log})));
+  assert.equal(all.filter(r=>r.status==='fulfilled').length,5);
+  for(const r of all.filter(r=>r.status==='rejected'))assert.ok(r.reason instanceof FrameLimitError&&r.reason.status===429&&r.reason.message===dailyMessage(5),String(r.reason));
+  assert.deepEqual(all.filter(r=>r.status==='fulfilled').map(r=>r.value.used).sort(),[1,2,3,4,5],'each view its own number');
+  assert.deepEqual(await counts(a),[{org_id:ORG_A,day,used:5}]);
+  // Another company sees none of it, can't change it and can't count into it.
+  assert.deepEqual(await counts(b),[]);
+  assert.equal((await b.prepare('UPDATE frame_counts SET used=0 WHERE org_id=?').bind(ORG_A).run()).meta.changes,0,'not reset by another company');
+  assert.equal((await b.prepare('DELETE FROM frame_counts WHERE org_id=?').bind(ORG_A).run()).meta.changes,0,'not deleted by another company');
+  await assert.rejects(()=>b.prepare(COUNT_FRAME_SQL).bind(ORG_A,day,frameMinute(now),now,limit.perDay,limit.perMinute).first(),/row-level security/,'not counted into another company');
+  // Its own company: its own row.
+  assert.equal((await countFrame(b,ORG_B,limit,{now,log})).used,1);
+  assert.deepEqual(await counts(b),[{org_id:ORG_B,day,used:1}]);
+  // Staff working inside a client count against that client (and see every company's count).
+  assert.equal((await countFrame(staff,ORG_B,limit,{now,log})).used,2);
+  assert.deepEqual((await counts(staff)).map(r=>[r.org_id,r.used]),[[ORG_A,5],[ORG_B,2]]);
+  // A view the configurator didn't send goes back to the day; never below zero.
+  const back=await countFrame(b,ORG_B,limit,{now:now+1,log});assert.equal(back.used,3);
+  await giveBack(b,ORG_B,back,log);
+  assert.equal((await counts(b))[0].used,2);
+  // Preview counts apart: its own row, and Production's are not there.
+  const previewA=prev.forUser(USER_A);
+  assert.deepEqual(await counts(previewA),[]);
+  assert.equal((await countFrame(previewA,ORG_A,limit,{now,log})).used,1);
+  const rows=await admin`select environment, org_id, used from studio.frame_counts order by environment, org_id`;
+  assert.deepEqual(rows.map(r=>[r.environment,r.org_id,r.used]),[['preview',ORG_A,1],['production',ORG_A,5],['production',ORG_B,2]],'one row per environment, company and day');
+  // The table holds its shape whatever writes it.
+  await assert.rejects(()=>a.prepare("UPDATE frame_counts SET used=-1 WHERE org_id=?").bind(ORG_A).run(),/frame_counts_shape_ck/);
+  await assert.rejects(()=>a.prepare('INSERT INTO frame_counts(org_id,day,used,minute,minute_used,updated_at) VALUES(?,?,1,1,1,1)').bind(ORG_A,'tomorrow').run(),/frame_counts_shape_ck/);
  }finally{await sql.end({timeout:5})}
 });

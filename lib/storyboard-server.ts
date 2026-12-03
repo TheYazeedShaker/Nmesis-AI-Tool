@@ -5,6 +5,7 @@ import {openaiKey} from './credentials';
 import {releaseCredits,reserveCredits,settleCredits} from './credits/charge';
 import {framePrompt,type Storyboard,type BoardShot} from './storyboards';
 import {syncWork} from './library-sync';
+import {framesUsed} from './frame-store';
 type Ctx=Awaited<ReturnType<typeof context>>;
 export async function boardRow(ctx:Ctx,id:string,read=false){if(!validId(id))throw new StudioError('Story not found.',404);const db=database(ctx),row=await db.prepare(read?'SELECT data,revision,updated_at FROM storyboards WHERE id=? AND org_id=?':'SELECT data,revision,updated_at FROM storyboards WHERE id=? AND owner=?'+notDeleted(await trashReady(db))).bind(id,read?ctx.org:ctx.prefix).first<{data:string;revision:number;updated_at:number}>();if(!row)throw new StudioError('Story not found.',404);return {...JSON.parse(row.data),id,revision:row.revision,updatedAt:row.updated_at} as Storyboard;}
 export async function withBoard(ctx:Ctx,id:string,revision:unknown,fn:(board:Storyboard,save:(board:Storyboard)=>Promise<void>)=>Promise<void>){
@@ -14,7 +15,9 @@ export async function withBoard(ctx:Ctx,id:string,revision:unknown,fn:(board:Sto
  const save=async(board:Storyboard)=>{const result=await db.prepare('UPDATE storyboards SET data=?,revision=revision+1,updated_at=? WHERE id=? AND owner=? AND lock_token=?').bind(JSON.stringify(board),Date.now(),id,ctx.prefix,token).run();if(!result.meta.changes)throw new StudioError('This operation no longer owns the story. Reload it.',409)};
  try{await fn(await boardRow(ctx,id),save);const out=await boardRow(ctx,id);await syncWork(ctx,'story',id);return out}finally{await db.prepare('UPDATE storyboards SET lock_until=0,lock_token=NULL WHERE id=? AND owner=? AND lock_token=?').bind(id,ctx.prefix,token).run()}
 }
-export async function checkAssets(ctx:Ctx,b:Storyboard){for(const id of [...b.views.map(v=>v.id),...b.moodId?[b.moodId]:[]]){if(!validId(id)||!await bucket(ctx.BUCKET).head(imageKey(ctx.prefix,id)))throw new StudioError('A reference image is missing. Add it again.')}}
+// Every picture the story uses is there; the configurator frames among its car views are kept on it with their references.
+export async function checkAssets(ctx:Ctx,b:Storyboard){for(const id of [...b.views.map(v=>v.id),...b.moodId?[b.moodId]:[]]){if(!validId(id)||!await bucket(ctx.BUCKET).head(imageKey(ctx.prefix,id)))throw new StudioError('A reference image is missing. Add it again.')}
+ const frames=await framesUsed(bucket(ctx.BUCKET),ctx.prefix,b.views.map(v=>v.id));if(frames.length)b.frames=frames;else delete b.frames}
 export async function planStory(ctx:Ctx,b:Storyboard,count:number){
  if(!b.views.length||b.idea.length<8)throw new StudioError('Add car views and a short idea first.');if(b.shots.length)throw new StudioError('This story already has shots. Edit them individually, or create a new story.',409);
  const cred=await openaiKey(ctx),key=cred.key;if(!key)throw new StudioError('Story planning is not connected on this Studio yet.',503);

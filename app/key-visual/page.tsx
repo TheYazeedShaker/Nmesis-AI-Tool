@@ -48,8 +48,8 @@ import {useToast,type ToastKind} from '@/components/ds/toast';
 import {OpenInEditor} from '@/components/canvas/open-in-editor';
 import {WorkspaceFrame} from '@/components/workspace/frame';
 import {Advanced,EDITOR_TOOLS,EditorScreen,type GenerateBlocker} from '@/components/editor/editor-screen';
-import {CarSettings,ChoiceChips,ConfiguratorStage,CostBadge,PromptSettings,QualitySettings,SaveToProject,SettingsSection,VersionHistory,type Quality,type Version} from '@/components/editor/parts';
-import {iframeConfigurator} from '@/components/editor/iframe-configurator';
+import {CarSettings,ChoiceChips,ConfiguratorStage,UseThisView,CostBadge,PromptSettings,QualitySettings,SaveToProject,SettingsSection,VersionHistory,type Quality,type Version} from '@/components/editor/parts';
+import {iframeConfigurator,restoreFrames} from '@/components/editor/iframe-configurator';
 import type {ConfiguratorAdapter} from '@/components/editor/configurator';
 import {useProject} from '@/components/editor/use-project';
 import {QUALITY_SIZE,VisualsEngine,VisualsQuality,imageCostKey,priceOf,qualityOfSize,supportsHigh,upscalePrices} from '@/components/editor/visuals-engine';
@@ -89,6 +89,8 @@ export default function Studio(){
  const [googleConnection,setGoogleConnection]=useState<GoogleConnectionStatus|null>(null),[googleOpen,setGoogleOpen]=useState(false);const googleReady=!!(googleConnection?.connected||googleConnection?.available);
  const [provider,setProvider]=useState<ImageProvider>('openai');const [imageModel,setImageModel]=useState<string>(OPENAI_IMAGE_MODEL);const [higgsConnection,setHiggsConnection]=useState<HiggsBudget|null>(null);const higgsConnected=!!(higgsConnection?.connected||higgsConnection?.available);const creditInfo=useCredits();const [cleaningEmpty,setCleaningEmpty]=useState(false);const [size,setSize]=useState('2048x1152'),[sizeNote,setSizeNote]=useState('');const [results,setResults]=useState<Visual[]>([]);const [busy,setBusy]=useState(false);const [completed,setCompleted]=useState(0);const [jobCount,setJobCount]=useState(3);const [historyError,setHistoryError]=useState('');const [historyLoading,setHistoryLoading]=useState(false);
  const [capturing,setCapturing]=useState(false);
+ // What stopped "Use this view" (the company's views used up, not connected…), shown right under it; the button stays.
+ const [captureError,setCaptureError]=useState('');
  const [trashOpen,setTrashOpen]=useState(false),[deletedVisuals,setDeletedVisuals]=useState<Visual[]>([]),[trashLoading,setTrashLoading]=useState(false),[trashError,setTrashError]=useState(''),[managingVisual,setManagingVisual]=useState('');
  // The editor: what the canvas shows, the version in it, and the result's own dialogs.
  const [stage,setStage]=useState<Stage>('car');const [currentId,setCurrentId]=useState<string|null>(null);const [refineOpen,setRefineOpen]=useState(false);const [compareOpen,setCompareOpen]=useState<false|'references'|'original'>(false);
@@ -128,7 +130,7 @@ export default function Studio(){
  // In live mode the configurator must be on screen to be captured: show it first.
  function startGenerate(){if(mode==='live'&&stage!=='car'){setStage('car');setAreaOpen(false);requestAnimationFrame(()=>requestAnimationFrame(()=>void autoGenerate()));return}void autoGenerate()}
 
- function chooseConfigurator(c:Configurator){clearPicked();captureVersion.current++;setConfigurator(c);setView(savedViews.current[c.id]?.[0]||startView(c));setMode('live');setStage('car');setError('');setDirections(localDirections(brief,'selected vehicle view'));setDirection(0)}
+ function chooseConfigurator(c:Configurator){clearPicked();captureVersion.current++;setCaptureError('');setConfigurator(c);setView(savedViews.current[c.id]?.[0]||startView(c));setMode('live');setStage('car');setError('');setDirections(localDirections(brief,'selected vehicle view'));setDirection(0)}
  const refreshStatus=useCallback(async()=>{try{const r=await studioFetch('/api/status');if(r.status===401){setStatus({generation:false,storage:false,signedOut:true});return}setStatus(await responseJson(r))}catch{setError('Studio connection is unavailable. Your draft is still here.')}},[]);
  const refreshGoogle=useCallback(async()=>{try{setGoogleConnection(await responseJson(await studioFetch('/api/google/connection')))}catch{setGoogleConnection(null)}},[]);
  useEffect(()=>{void refreshGoogle()},[refreshGoogle]);
@@ -180,12 +182,15 @@ export default function Studio(){
  }
  // Use this view: the configurator's exact frame (app/api/frames/current), kept like an upload and saved as an angle.
  // When the configurator sends no view or isn't connected, it says so, and nothing else is offered.
- async function takeFrame(){const a=adapter.current;if(!a)throw new Error(NOT_CONNECTED);const version=captureVersion.current;const shot=await a.capture();if(version!==captureVersion.current)throw new Error('The vehicle changed. Choose its angle and generate again.');
-  const chosen:View={id:shot.id,src:shot.url,title:shot.view||'Your chosen angle',finish:shot.finish||'Exact colour and trim from the configurator'};savedViews.current[configurator.id]=[chosen,...(savedViews.current[configurator.id]||[]).filter(v=>v.id!==chosen.id)].slice(0,6);return chosen}
- async function captureView(){if(capturing||preparing)return;setCapturing(true);setError('');try{const chosen=await takeFrame();setView(chosen);setMode('live');say('This view is ready: the exact frame from the configurator.','ok')}catch(e){setError((e as Error).message)}finally{setCapturing(false)}}
+ async function takeFrame(){const a=adapter.current;if(!a)throw new Error(NOT_CONNECTED);const version=captureVersion.current;const shot=await a.capture();if(version!==captureVersion.current)throw new Error('The vehicle changed. Choose its angle and generate again.');setCaptureError('');
+  const chosen:View={id:shot.id,src:shot.url,title:shot.view||'Your chosen angle',finish:shot.finish||'Exact colour and trim from the configurator',...shot.frame?{frame:shot.frame}:{}};savedViews.current[configurator.id]=[chosen,...(savedViews.current[configurator.id]||[]).filter(v=>v.id!==chosen.id)].slice(0,6);return chosen}
+ async function captureView(){if(capturing||preparing)return;setCapturing(true);setCaptureError('');try{const chosen=await takeFrame();setView(chosen);setMode('live');say('This view is ready: the exact frame from the configurator.','ok')}catch(e){setCaptureError((e as Error).message)}finally{setCapturing(false)}}
  async function generate(parent?:Visual,prepared?:{view:View;mood:{src:string;name:string};moods?:{src:string;name:string}[]}){const productView=prepared?.view||view;const moodReference=prepared?.mood||mood;if(working.current)return;if(!parent&&!productView.src){setError('Add a picture of the car before generating.');return}if(provider==='google'&&!googleReady){if(googleConnection?.ownKeys)setGoogleOpen(true);else setError(w('Nano Banana isn’t available in your Studio right now. Ask Nmesis.'));return}if(!(provider==='openai'?status?.generation:provider==='google'?googleConnection?.connected:higgsConnected)){setError(provider==='openai'?w('Connect OpenAI to generate with ChatGPT.'):w('Connect Higgsfield in Film studio to use this generator.'));return}if(!parent&&!moodReference){setError('Add an inspiration image or Pinterest pin link first.');return}if(parent&&!refinement.trim()){say('Describe what you would like to change.','bad');return}if(parent&&(readingReferences||refinementImages.length>refinementReferenceLimit(provider,imageModel))){say('Wait for your references to load, or choose a model that supports them.','bad');return}
  working.current=true;setBusy(true);setCompleted(0);setError('');const originalRefinement=refinement;const originalReferences=parent?[...refinementImages]:[];const count=generationCount(visualCount,!!parent);setJobCount(count);
  try{
+  // A configurator frame whose file has expired (regenerate, a variation, a saved angle) is taken again from its
+  // reference first, through "Use this view"'s route and the company's limits; it keeps its id.
+  await restoreFrames(parent?parent.frames||[]:[productView.frame],studioFetch);
   const product=parent?.sourceId?{id:parent.sourceId}:await ensureAsset(productView.src);const inspiration=parent?.moodId?{id:parent.moodId}:await ensureAsset(moodReference!.src);
   const refinementReferenceIds:string[]=[];for(const reference of originalReferences)refinementReferenceIds.push((await ensureAsset(reference.src)).id);
   const generationBrief=!parent&&smartPriority&&provider!=='higgsfield'?(brief===DEFAULT_BRIEF?'Create a premium automotive photograph using the supplied car and inspiration.':brief):referenceMode==='match-inspiration'?(parent?.brief||(brief===DEFAULT_BRIEF?'Match the inspiration faithfully.':brief)):parent?.brief||(brief===DEFAULT_BRIEF?brief:DEFAULT_BRIEF+' Additional direction: '+brief);
@@ -371,7 +376,7 @@ export default function Studio(){
    <div className="ds-contents">
     {saved.length>0&&<ChoiceChips legend="View" name={sourceName} choices={[{id:'live',name:'Live configurator'},{id:'capture',name:'Saved angle'}]} value={mode} onChange={v=>{if(!lock){setMode(v);setStage('car')}}}/>}
     <p className="ds-help">{mode==='live'?'Turn the car in the configurator. Use this view, or Generate, takes that exact frame from the configurator.':'Saved angle · '+view.title}</p>
-    {mode==='live'&&stage==='car'&&<div className="editor-row"><Button size="sm" icon={<Camera aria-hidden="true"/>} busy={capturing} disabled={lock||preparing} onClick={()=>void captureView()}>Use this view</Button></div>}
+    {mode==='live'&&stage==='car'&&<UseThisView busy={capturing} disabled={lock||preparing} error={captureError} onClick={()=>void captureView()}/>}
     {mode==='capture'&&saved.length>0&&<div className="ds-stack"><span className="ds-label">Saved angles <span className="ds-muted">{saved.length}</span></span>
      <ul className="editor-visuals-angles" aria-label="Saved angles">{saved.map(v=><li key={v.id}><button type="button" className="editor-visuals-angle" aria-pressed={view.id===v.id&&mode==='capture'} disabled={lock} onClick={()=>chooseView(v)}><span className="editor-visuals-thumb">{/* eslint-disable-next-line @next/next/no-img-element -- private media */}
 <img crossOrigin="anonymous" src={v.src} alt="" loading="lazy"/></span><span className="ds-truncate">{v.title}</span></button></li>)}</ul></div>}

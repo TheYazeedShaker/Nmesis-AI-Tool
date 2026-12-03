@@ -44,7 +44,7 @@ export function LineupCarDialog({car,index,config,onPatch,onClose}:{car:LineupCa
   setBusy('capture');setError('');setNotice('');
   try{
    const shot=await a.capture();
-   onPatch({views:[...views,{id:shot.id,label:shot.view||'Configurator view'}]});
+   onPatch({views:[...views,{id:shot.id,label:shot.view||'Configurator view',...shot.frame?{frame:shot.frame}:{}}]});
    setNotice('View added: the exact frame from the configurator. Give it a descriptive label below.');
   }catch(e){setError((e as Error).message)}
   finally{setBusy('')}
@@ -53,14 +53,13 @@ export function LineupCarDialog({car,index,config,onPatch,onClose}:{car:LineupCa
  return <Dialog open wide onClose={onClose} title={`${car.name} · references`} footer={<Button kind="primary" onClick={onClose}>Done</Button>}>
   <div className="ds-stack">
    <p className="ds-help">Car {index+1}. The first view sets this car’s angle. Add an optional second view for detail accuracy.</p>
-   {error&&<p className="ds-error" role="alert">{error}</p>}
    {notice&&<p className="ds-help" role="status">{notice}</p>}
    <Field label="Car name"><Input value={car.name} onChange={e=>onPatch({name:e.target.value})} maxLength={100}/></Field>
    <Field label="Colour and trim" help="Optional notes; the views show the rest."><Input value={car.finish} onChange={e=>onPatch({finish:e.target.value})} placeholder="As shown in the configurator · optional notes" maxLength={200}/></Field>
    <Field label="Configurator">
     <Select value={config.url} disabled={!!busy} onChange={e=>{const c=options.find(x=>x.url===e.target.value);if(c)onPatch({name:c.name,configurator:c.url,views:[],finish:''})}}>{options.map(x=><option key={x.url} value={x.url}>{x.name}</option>)}</Select>
    </Field>
-   <ConfiguratorStage frame={0} frames={0} onFrame={()=>undefined} onCapture={()=>void capture()} capturing={busy==='capture'}>
+   <ConfiguratorStage frame={0} frames={0} onFrame={()=>undefined} onCapture={()=>void capture()} capturing={busy==='capture'} captureError={error}>
     <LiveFrame frameRef={frame} url={config.url} name={config.name}/>
    </ConfiguratorStage>
    <p className="ds-help">Set the colour, trim and angle in the configurator, then Use this view. Keep the same colour and trim in both views.</p>

@@ -9,6 +9,7 @@ import {MFA_REQUIRED,type StudioContext} from '@/lib/accounts/context';
 import {keySecretState,KeyStorageMisconfigured} from '@/lib/secret-crypto';
 import {noCreditMessage,NO_CREDIT_STATUS,outOfCredit} from '@/lib/provider-credit';
 import type {Timing} from '@/lib/server-timing';
+import {frameKey,isFrameId} from '@/lib/frame-store';
 // Nmesis's own provider keys (server variables, never sent to a browser): the
 // calls of every company without its own key (lib/org-keys.ts) use them.
 export type StudioEnv={DB?:StudioDatabase;BUCKET?:StudioBucket;OPENAI_API_KEY?:string;OPENAI_IMAGE_MODEL?:string;OPENAI_TEXT_MODEL?:string;GOOGLE_AI_API_KEY?:string;HIGGSFIELD_API_KEY?:string;TOPAZ_API_KEY?:string;KEY_ENCRYPTION_SECRET?:string};
@@ -39,7 +40,8 @@ export async function context(request:Request,write=false,timing?:Timing){
 }
 export function bucket(value:StudioBucket|undefined){if(!value)throw new StudioError('Image storage is not connected yet. Your draft is still here.',503);return value}
 export const validId=(id:unknown):id is string=>typeof id==='string'&&/^[a-z0-9-]{8,80}$/.test(id);
-export const imageKey=(prefix:string,id:string)=>prefix+'images/'+id;
+// A picture by id: uploads and generated work under the person's `images/`; a configurator frame under `frames/` (lib/frame-store.ts).
+export const imageKey=(prefix:string,id:string)=>isFrameId(id)?frameKey(prefix,id):prefix+'images/'+id;
 export function str(v:unknown,max=2000){return typeof v==='string'?v.trim().slice(0,max):''}
 export function fail(error:unknown){if(error instanceof StudioError||error instanceof PlanError||error instanceof KeyStorageMisconfigured)return Response.json({error:forClient(error.message)},{status:error.status});console.error('Studio request failed',error instanceof Error?error.name:'UnknownError');return Response.json({error:'Something went wrong. Your draft is safe; please try again.'},{status:500})}
 export async function readJson(request:Request,maxBytes=16000):Promise<Record<string,any>>{if(Number(request.headers.get('content-length')||0)>maxBytes)throw new StudioError('The brief is too long.',413);let data:unknown;try{const text=await request.text();if(new TextEncoder().encode(text).length>maxBytes)throw new StudioError('The brief is too long.',413);data=JSON.parse(text)}catch(e){if(e instanceof StudioError)throw e;throw new StudioError('The request could not be read.')}if(!data||typeof data!=='object'||Array.isArray(data))throw new StudioError('Invalid request.');return data as Record<string,any>}

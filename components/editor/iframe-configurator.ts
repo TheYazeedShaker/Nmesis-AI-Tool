@@ -1,6 +1,7 @@
 'use client';
 import {NOT_CONNECTED} from '@/lib/frame-words';
 import type {Capture,ConfiguratorAdapter,ConfiguratorOptions} from './configurator';
+import type {FrameReference,UsedFrame} from '@/lib/frame-store';
 
 // Today's configurator behind the adapter: the person chooses the colour, trim
 // and view inside the configurator's own page (an iframe, framed with
@@ -63,10 +64,25 @@ export function iframeConfigurator(frame:()=>HTMLIFrameElement|null,url:()=>stri
    const state=await currentState();
    if(!state)throw new Error(NOT_CONNECTED);
    const r=await fetchImpl(FRAME_ROUTE,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({state}),signal:AbortSignal.timeout(90_000)});
-   const d=await r.json().catch(()=>({})) as {id?:string;url?:string;width?:number;height?:number;view?:string;finish?:string;error?:string};
+   const d=await r.json().catch(()=>({})) as {id?:string;url?:string;width?:number;height?:number;view?:string;finish?:string;reference?:FrameReference;error?:string};
    if(!r.ok||!d.id||!d.url)throw new Error(d.error||'The configurator’s frame couldn’t be kept. Try again.');
-   return {id:d.id,url:d.url,width:d.width||0,height:d.height||0,view:d.view||'',finish:d.finish||'',state:{view:d.view,colour:d.finish}};
+   return {id:d.id,url:d.url,width:d.width||0,height:d.height||0,view:d.view||'',finish:d.finish||'',state:{view:d.view,colour:d.finish},...d.reference?{frame:{id:d.id,reference:d.reference}}:{}};
   },
   dispose(){disposed=true;win?.removeEventListener('message',receive as EventListener);waiting.forEach(done=>done())},
  };
+}
+
+// A frame's file expires (a bucket rule on frames/); its reference stays with the work that used it.
+// Before a tool sends work that uses frames (a regenerate, a variation, a reopened line-up), each is
+// taken again through the same route (/api/frames/current with `restore`), counted against the
+// company's limits like any view: a frame whose file is still there is answered at once, nothing asked
+// of the configurator and nothing counted. A refusal is the route's own sentence (the day's views used,
+// the car or its colour gone).
+export async function restoreFrames(frames:(UsedFrame|null|undefined)[],fetchImpl:typeof fetch=(...a)=>fetch(...a)){
+ const seen=new Set<string>();
+ for(const f of frames){
+  if(!f||seen.has(f.id))continue;seen.add(f.id);
+  const r=await fetchImpl(FRAME_ROUTE,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({state:f.reference,restore:f.id}),signal:AbortSignal.timeout(90_000)});
+  if(!r.ok){const d=await r.json().catch(()=>({})) as {error?:string};throw new Error(d.error||'The configurator’s view couldn’t be taken again. Try again.')}
+ }
 }

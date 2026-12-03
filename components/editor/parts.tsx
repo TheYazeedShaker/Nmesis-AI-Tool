@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import {Camera,Check,Coins,FolderInput,Folder as FolderIcon,Image as ImageIcon,Inbox,KeyRound,RotateCw} from 'lucide-react';
+import {AlertCircle,Camera,Check,Coins,FolderInput,Folder as FolderIcon,Image as ImageIcon,Inbox,KeyRound,RotateCw} from 'lucide-react';
 import {Button} from '@/components/ds/button';
 import {Badge} from '@/components/ds/feedback';
 import {Dialog} from '@/components/ds/dialog';
@@ -152,16 +152,30 @@ export function SaveToProject({folders,folderId,onSave,disabled}:{folders:Projec
  </>;
 }
 
+/** "Use this view" in the panel's car inputs (Key visual, Swap), with what stopped it right under it: the
+ *  company's views for the day or the minute used up, the configurator not connected, a car not in the Studio.
+ *  The button stays: a refusal never removes it (owner, 2026-12-03). The sentence is tied to the button
+ *  (aria-describedby) and read out when it appears (role="alert"). */
+export function UseThisView({onClick,busy,disabled,error}:{onClick:()=>void;busy?:boolean;disabled?:boolean;error?:string}){
+ const id=React.useId();
+ return <>
+  <div className="editor-row"><Button size="sm" icon={<Camera aria-hidden="true"/>} busy={busy} disabled={disabled} aria-describedby={error?id:undefined} onClick={onClick}>Use this view</Button></div>
+  {error&&<p className="ds-error" role="alert" id={id} data-use-view-error=""><AlertCircle aria-hidden="true"/>{error}</p>}
+ </>;
+}
+
 /** The configurator in the canvas: the live frame, a turn slider when the car
  *  has frames, and Use this view (capture) where it is given `onCapture`. Key visual and Swap leave it out:
  *  their Use this view is in the panel's car inputs (docs/right-panel-rules.md, tool pages), never twice. */
-export function ConfiguratorStage({frame,frames,onFrame,onCapture,capturing,children}:{frame:number;frames:number;onFrame:(f:number)=>void;onCapture?:()=>void;capturing?:boolean;children:React.ReactNode}){
+export function ConfiguratorStage({frame,frames,onFrame,onCapture,capturing,captureError,children}:{frame:number;frames:number;onFrame:(f:number)=>void;onCapture?:()=>void;capturing?:boolean;/** What stopped Use this view, said right under it (the button stays). */captureError?:string;children:React.ReactNode}){
+ const errorId=React.useId();
  return <div className="editor-configurator">
   <div className="editor-configurator-frame">{children}</div>
   {(frames>0||onCapture)&&<div className="editor-configurator-bar">
    {frames>0&&<label className="editor-turn"><span className="ds-label">Turn</span><Slider value={frame} onValueChange={onFrame} min={0} max={frames-1} format={v=>`${Math.round(v/(frames)*360)}°`} aria-label="Turn the car"/></label>}
-   {onCapture&&<Button kind="primary" busy={capturing} icon={<Camera aria-hidden="true"/>} onClick={onCapture}>Use this view</Button>}
+   {onCapture&&<Button kind="primary" busy={capturing} icon={<Camera aria-hidden="true"/>} aria-describedby={captureError?errorId:undefined} onClick={onCapture}>Use this view</Button>}
   </div>}
+  {onCapture&&captureError&&<p className="ds-error" role="alert" id={errorId} data-use-view-error=""><AlertCircle aria-hidden="true"/>{captureError}</p>}
  </div>;
 }
 
