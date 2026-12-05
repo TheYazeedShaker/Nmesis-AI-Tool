@@ -50,7 +50,7 @@
     "react-hook-form": "^7.85.0",
     "react-konva": "19.3.2",
     "react-resizable-panels": "^4.12.2",
-    "recharts": "^3.8.0",
+    "recharts": "^3.11.3",
     "sharp": "0.35.5",
     "sonner": "^2.0.8",
     "subset-font": "2.9.0",
