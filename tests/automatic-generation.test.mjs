@@ -20,7 +20,7 @@ function harness(overrides={}){
  const scope={preparingRef:{current:false},working:{current:false},moodUpload:'',moodUploadError:'',provider:'openai',status:{generation:true},pin:'',mood:{src:'inspiration'},tray:[],view:{src:'old-view'},mode:'live',
   adapter:{current:{capture:async()=>{calls.push('frame');return FRAME}}},captureVersion:{current:1},configurator:{id:'car',url:'https://car.test'},savedViews:{current:{}},NOT_CONNECTED,
   generate:async(_,refs)=>calls.push({generate:refs}),importPin:async()=>{calls.push('inspiration');return {src:'largest-pin'}},
-  setPreparing:v=>calls.push(['preparing',v]),setError:v=>{if(v)calls.push({error:v})},setView:v=>calls.push({view:v}),setConnectionOpen:()=>calls.push('connect'),
+  setPreparing:v=>calls.push(['preparing',v]),setError:v=>{if(v)calls.push({error:v})},setView:v=>calls.push({view:v}),setCaptureError:v=>calls.push({captureError:v}),setConnectionOpen:()=>calls.push('connect'),
   ...overrides};
  const context=vm.createContext(scope);vm.runInContext(js,context);return {scope,calls,run:()=>context.autoGenerate()};
 }
@@ -31,6 +31,8 @@ test('Generate takes the configurator’s exact frame, then generates once with 
  assert.equal(paid[0].generate.view.title,FRAME.view);assert.equal(paid[0].generate.view.finish,FRAME.finish);
  assert.equal(h.scope.savedViews.current.car.map(v=>v.id).join(),'frame-id','kept as a saved angle');
  assert.deepEqual(h.calls.filter(v=>Array.isArray(v)&&v[0]==='preparing').map(v=>v[1]),[true,false]);
+ // A frame taken clears what stopped the last one (the company's views used up…) under Use this view.
+ assert.deepEqual(h.calls.filter(v=>typeof v==='object'&&v!==null&&'captureError' in v),[{captureError:''}]);
 });
 test('a configurator that isn’t connected says so, and nothing is paid or offered instead',async()=>{
  const h=harness({adapter:{current:{capture:async()=>{throw new Error(NOT_CONNECTED)}}}});await h.run();

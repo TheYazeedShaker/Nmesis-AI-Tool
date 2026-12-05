@@ -24,7 +24,7 @@ Bucket → **Management → Create lifecycle rule**:
 - Action: **Expire current versions of objects**, after **1** day.
 - Also tick **Delete expired object delete markers or incomplete multipart uploads**, incomplete multipart uploads after **1** day.
 
-Never add an expiration that covers `orgs/`: it holds saved media, the library and encrypted provider connections (`orgs/<organization>/users/<user>/…`).
+Never add an expiration that covers `orgs/`: it holds saved media, the library and encrypted provider connections (`orgs/<organization>/users/<user>/…`). The one other expiring prefix is `frames/` (section 8).
 
 ## 3. CORS
 
@@ -103,6 +103,26 @@ The copy is deleted when the link is turned off or replaced, and after it expire
 
 1. **Daily job (Production).** In Vercel → Settings → Environment Variables, add `CRON_SECRET` for Production: a random string of at least 16 characters, marked Sensitive. Then redeploy. Vercel sends it with each cron call, and the route refuses every other caller. Without it, the daily job does nothing; the other sweeps still run.
 2. **Optional backstop, per bucket.** Add an S3 lifecycle rule that expires objects under the `public/` prefix after 31 days. That is one day past the longest link (30 days). Preview has no Vercel Cron, so this rule is the only scheduled cleanup there.
+
+## 8. Configurator frames (`frames/`)
+
+"Use this view" keeps each configurator frame under `frames/orgs/<organization>/users/<user>/…`
+(docs/real-frames.md). A frame can always be taken again from the reference the Studio keeps, so its
+file expires on its own. Do this on each environment's bucket (Preview and Production):
+
+1. Bucket → **Management → Create lifecycle rule**.
+2. **Lifecycle rule name:** `expire-configurator-frames`.
+3. **Choose a rule scope:** *Limit the scope of this rule using one or more filters*.
+   **Prefix:** `frames/` (with the slash; nothing before it). No object tags, no size limits.
+4. **Lifecycle rule actions:** tick only **Expire current versions of objects**.
+5. **Days after object creation:** `7`.
+6. Check the summary says *Expire current versions of objects: 7 days after object creation* and the
+   filter is the prefix `frames/` only. Then **Create rule**.
+
+Versioning is off (section 1), so there are no noncurrent versions to expire. The rule touches nothing
+under `orgs/`, `staging/` or `public/`. The IAM policy in section 4 (`STUDIO_BUCKET/*`) already
+lets the Studio write under `frames/`; if a bucket's policy was ever narrowed to named prefixes, add
+`arn:aws:s3:::STUDIO_BUCKET/frames/*` to its object statement.
 
 ## Notes
 

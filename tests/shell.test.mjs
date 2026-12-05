@@ -151,7 +151,8 @@ test('Key visual settings: the panel’s order (inputs, prompt, format, the tool
   const advanced = block.slice(block.indexOf('<SettingsSection title="Advanced"'));
   for (const piece of ['label="Pinterest pin link"', '{showProvider&&<SettingsSection title="Image generator">']) assert.ok(advanced.includes(piece), piece);
   // "Use this view" sits with the car while the configurator is on the canvas.
-  assert.match(block, /\{mode==='live'&&stage==='car'&&<div className="editor-row"><Button size="sm" icon=\{<Camera aria-hidden="true"\/>\} busy=\{capturing\} disabled=\{lock\|\|preparing\} onClick=\{\(\)=>void captureView\(\)\}>Use this view<\/Button><\/div>\}/);
+  // The shared piece (components/editor/parts.tsx UseThisView), with what stopped it right under it.
+  assert.match(block, /\{mode==='live'&&stage==='car'&&<UseThisView busy=\{capturing\} disabled=\{lock\|\|preparing\} error=\{captureError\} onClick=\{\(\)=>void captureView\(\)\}\/>\}/);
   // Generate says why it can't run instead of being disabled; what it will use is its note.
   assert.match(kv, /why=\{whyNot\}/);
   assert.match(kv, /note=\{<>\{costLine\} /);

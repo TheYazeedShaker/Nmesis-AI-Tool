@@ -52,6 +52,9 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: eslint-config-next
         update-types: ["version-update:semver-major"]
+      # v4 types Date parameters and fails transactions differently: its own PR, with real-database tests.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     target-branch: development

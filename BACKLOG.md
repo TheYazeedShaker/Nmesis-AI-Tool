@@ -43,4 +43,5 @@ _(agent appends: date · task · reason)_
 - 2026-11-14 · HOSTED-ENV · S2.1 adds `STUDIO_PUBLIC_ORIGIN` (per environment) and corrects the `KEY_ENCRYPTION_SECRET` format (exactly 64 hex characters); owner steps are in the S2.1 PR body.
 - 2026-11-18 · HOSTED-ENV · the Studio shell adds `UNSPLASH_ACCESS_KEY` (References panel; per environment, `docs/references.md`) and migrations 0010 and 0011 (`npm run db:migrate`); owner steps in the PR body.
 - 2026-11-25 · HOSTED-ENV · editor Phase 5 adds `PIXABAY_API_KEY` (Photos panel; per environment, `docs/references.md`); no migration.
+- 2026-12-03 · HOSTED-ENV · Studio S4 PR A adds migration 0014 (`npm run db:migrate`) and a 7-day lifecycle rule on `frames/` in each environment's bucket (docs/s3-setup.md, section 8).
 - 2026-12-01 · HOSTED-ENV · real frames add `STUDIO_FRAME_SECRET` (Vercel, per environment, server-only; the same value as the configurator's) and need the configurator's `STUDIO_ORIGIN` set to the Studio's origin; steps in docs/real-frames.md.

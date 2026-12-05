@@ -1,5 +1,6 @@
 import type {StudioBucket} from './portable/storage';
 import type {StudioDatabase} from './portable/database';
+import {frameKey,isFrameId} from './frame-store';
 // The library's index (migration 0007): one row per piece of work, kept in
 // step by the server wherever work is saved, changed, deleted or restored, so
 // the library lists, filters and pages from the database alone. Each row knows
@@ -53,7 +54,8 @@ export async function hidesPrivate(db:Db,ctx:{account?:{viewingAs?:boolean}}){re
 export async function makeThumb(store:StudioBucket,owner:string,assetId:string):Promise<string|null>{
  const key=thumbKey(owner,assetId);
  if(await store.head(key))return key;
- const source=await store.get(owner+'images/'+assetId);
+ // A swap's or a story's first picture may be a configurator frame (its own prefix, lib/frame-store.ts); the thumbnail outlives its file.
+ const source=await store.get(isFrameId(assetId)?frameKey(owner,assetId):owner+'images/'+assetId);
  if(!source)return null;
  const sharp=(await import('sharp')).default;
  const out=await sharp(new Uint8Array(await source.arrayBuffer()),{failOn:'none'}).rotate().resize({width:THUMB_WIDTH,height:THUMB_WIDTH,fit:'inside',withoutEnlargement:true}).webp({quality:72}).toBuffer();

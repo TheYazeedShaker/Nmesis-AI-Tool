@@ -1,5 +1,6 @@
 import sharp from 'sharp';
 import {randomUUID} from 'node:crypto';
+import {encodeReference,frameKey,isFrameId,type FrameReference} from './frame-store.ts';
 
 // The configurator's real frame (replaces every screenshot of the configurator).
 //
@@ -11,9 +12,12 @@ import {randomUUID} from 'node:crypto';
 // `Authorization: Bearer <STUDIO_FRAME_SECRET>`. The secret is a server-only
 // variable: never sent to a browser, never logged, never in an error.
 //
-// The frame is kept in the person's storage like an upload: `images/<id>` (the
-// working copy the tools send on) and `originals/<id>` (lossless), both at the
-// frame's own pixel size. A master frame is a PNG and is kept byte for byte; a
+// The frame is kept in the person's storage under its own prefix (lib/frame-store.ts):
+// `frames/<prefix>images/<id>` (the working copy the tools send on) and
+// `frames/<prefix>originals/<id>` (lossless), both at the frame's own pixel size.
+// The files may expire (a bucket rule on `frames/`); the frame's reference (which
+// car, trim, colour, lighting, view and frame) is kept with the file and with every
+// generation that used it, and takes the same frame again when the file is gone. A master frame is a PNG and is kept byte for byte; a
 // web frame is the bucket's AVIF and becomes a lossless PNG (sharp), because
 // the tools and the providers don't take AVIF. Nothing is ever resized or cropped.
 //
@@ -42,7 +46,9 @@ export type FrameState={
 
 export class FrameError extends Error{
  status:number;
- constructor(message:string,status:number){super(message);this.name='FrameError';this.status=status}
+ /** The configurator had no frame for that state (404), or couldn't read it (400): when taking a gone frame again, its colour or trim is gone. */
+ reason?:'no-frame'|'unreadable';
+ constructor(message:string,status:number,reason?:'no-frame'|'unreadable'){super(message);this.name='FrameError';this.status=status;if(reason)this.reason=reason}
 }
 const bad=(message:string)=>new FrameError(message,400);
 
@@ -161,9 +167,9 @@ export async function fetchFrame({origin,secret,state,fetchImpl=fetch,timeoutMs=
   await r.body?.cancel().catch(()=>undefined);
   if(r.status===401||r.status===503||r.status===405)throw new FrameError(NOT_CONNECTED,503);
   if(r.status===422)throw new FrameError(INTERIOR_NOT_YET,422);
-  if(r.status===404)throw new FrameError('The configurator has no frame for this view. Turn the car a little, then use this view again.',422);
+  if(r.status===404)throw new FrameError('The configurator has no frame for this view. Turn the car a little, then use this view again.',422,'no-frame');
   if(r.status===429)throw new FrameError('Too many views at once. Try again in a minute.',429);
-  if(r.status===400)throw new FrameError('The configurator sent a view the Studio can’t read.',422);
+  if(r.status===400)throw new FrameError('The configurator sent a view the Studio can’t read.',422,'unreadable');
   throw new FrameError('The configurator didn’t send the frame. Try again in a moment.',502);
  }
  const bytes=await readLimited(r,MAX_FRAME_BYTES);
@@ -198,16 +204,21 @@ export async function frameFiles(frame:{bytes:Uint8Array;contentType:string;widt
  return {original,working,workingType};
 }
 
-type Store={put(key:string,value:Uint8Array|Buffer,options?:{httpMetadata?:{contentType?:string}}):Promise<unknown>};
-/** Keeps the frame in the person's storage like an upload (the same keys as /api/assets). */
-export async function storeFrame(store:Store,prefix:string,frame:{bytes:Uint8Array;contentType:string;width:number;height:number}){
+// ─── The reference ───────────────────────────────────────────────────────────
+// Its type, its encoding as the file's metadata, and reading it back are in lib/frame-store.ts (no imports, so every route may read it).
+export {frameReference,framesUsed,storedFrame,decodeReference,encodeReference,type FrameReference,type UsedFrame} from './frame-store.ts';
+export const newFrameId=()=>'frame-'+randomUUID();
+
+type Store={put(key:string,value:Uint8Array|Buffer,options?:{httpMetadata?:{contentType?:string};customMetadata?:Record<string,string>}):Promise<unknown>};
+/** Keeps the frame under the frames prefix (lib/frame-store.ts) with its reference and size; `id` restores a gone frame at its own id. */
+export async function storeFrame(store:Store,prefix:string,frame:{bytes:Uint8Array;contentType:string;width:number;height:number},{reference,id=newFrameId()}:{reference:FrameReference;id?:string}){
+ if(!isFrameId(id))throw new FrameError('That frame can’t be kept.',400);
  const {original,working,workingType}=await frameFiles(frame);
- const id=randomUUID();
- await store.put(prefix+'originals/'+id,original,{httpMetadata:{contentType:'image/png'}});
- await store.put(prefix+'images/'+id,working,{httpMetadata:{contentType:workingType}});
+ const customMetadata={frame:encodeReference(reference),size:frame.width+'x'+frame.height};
+ await store.put(frameKey(prefix,id,'originals'),original,{httpMetadata:{contentType:'image/png'},customMetadata});
+ await store.put(frameKey(prefix,id,'images'),working,{httpMetadata:{contentType:workingType},customMetadata});
  return {id,url:'/api/assets/'+id,width:frame.width,height:frame.height};
 }
-
 /** A short name for the view, for the tools' labels ("Exterior · frame 12 of 81"). */
 export function viewLabel(state:FrameState){
  const name={exterior:'Exterior',interior:'Interior',interaction:'Interaction',daynight:state.variant==='night'?'Night':'Day'}[state.view];

@@ -2,7 +2,7 @@
 import {LiveFrame} from '@/components/editor/live-frame';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
-import {Camera,Check,Download,Film,Plus,RefreshCw,Upload} from 'lucide-react';
+import {Check,Download,Film,Plus,RefreshCw,Upload} from 'lucide-react';
 import {useBackoffPoll} from '@/lib/use-backoff-poll';
 import {TrashControls} from '@/components/trash-controls';
 import {AccountNotices,PlanGate,providerNames,useAccount} from '@/components/studio-account';
@@ -18,7 +18,7 @@ import {State} from '@/components/ds/feedback';
 import {useToast} from '@/components/ds/toast';
 import {WorkspaceFrame} from '@/components/workspace/frame';
 import {Advanced,EDITOR_TOOLS,EditorScreen,type GenerateBlocker} from '@/components/editor/editor-screen';
-import {CarSettings,ConfiguratorStage,CostBadge,PromptSettings,QUALITY_LABEL,SaveToProject,VersionHistory} from '@/components/editor/parts';
+import {CarSettings,ConfiguratorStage,UseThisView,CostBadge,PromptSettings,QUALITY_LABEL,SaveToProject,VersionHistory} from '@/components/editor/parts';
 import {iframeConfigurator} from '@/components/editor/iframe-configurator';
 import type {ConfiguratorAdapter,ConfiguratorOptions} from '@/components/editor/configurator';
 import {useProject} from '@/components/editor/use-project';
@@ -45,6 +45,8 @@ function CarSwap(){
  const showNames=providerNames(useAccount());const w=(text:string)=>showNames?text:plainProviderText(text);
  const creditInfo=useCredits();const creditsLeft=creditInfo&&!creditInfo.unlimited&&creditInfo.billing.higgsfield==='credits'?creditInfo.meter?.left:undefined;
  const [items,setItems]=useState<Configurator[]>(CONFIGURATORS),[config,setConfig]=useState<Configurator>(CONFIGURATORS[0]),[source,setSource]=useState<{id:string;name:string;duration:number}|null>(null),[refs,setRefs]=useState<CarView[]>([]),[notes,setNotes]=useState(''),[resolution,setResolution]=useState<SwapResolution>('720p'),[swaps,setSwaps]=useState<Swap[]>([]),[selected,setSelected]=useState(''),[connection,setConnection]=useState<SwapConnection|null>(null),[key,setKey]=useState(''),[busy,setBusy]=useState(''),[error,setError]=useState(''),[approved,setApproved]=useState(false),[stage,setStage]=useState<Stage>('ad');
+ // What stopped "Use this view", shown right under it; the button stays.
+ const [captureError,setCaptureError]=useState('');
  useConfiguratorPresets(list=>{setItems(mergePresets(list));setConfig(c=>isDemoConfigurator(c)?list[0]:c)});
  const frame=useRef<HTMLIFrameElement>(null),adInput=useRef<HTMLInputElement>(null),action=useRef(false),adapter=useRef<ConfiguratorAdapter|null>(null);const active=swaps.find(s=>s.id===selected)||null;
  const notify=useCallback((message:string)=>toast.toast({message,kind:'ok'}),[toast]);
@@ -59,7 +61,7 @@ function CarSwap(){
  // let go (it is never approved for other settings); a submitted or finished
  // version stays on screen and Generate starts a new version from the settings.
  function changed(){if(active&&editable)setSelected('');setApproved(false)}
- function selectConfig(c:Configurator){if(busy)return;setConfig(c);setRefs([]);setSelected('');setError('')}
+ function selectConfig(c:Configurator){if(busy)return;setConfig(c);setRefs([]);setSelected('');setError('');setCaptureError('')}
  function chooseJob(s:Swap){setSelected(s.id);setStage('result');setSource({id:s.data.sourceId,name:'Saved reference ad',duration:s.data.sourceDuration});setRefs(s.data.imageIds.map((id,i)=>({id,label:'Car view '+(i+1)})));setNotes(s.data.notes);setResolution(s.data.resolution);const vehicle=items.find(x=>x.url===s.data.configurator)||{id:crypto.randomUUID(),name:s.data.vehicle,url:s.data.configurator};setConfig(vehicle);if(!items.some(x=>x.url===vehicle.url))setItems(prev=>[...prev,vehicle]);setApproved(false);history.replaceState(null,'','/swap?id='+s.id)}
  function reset(){setSelected('');setSource(null);setRefs([]);setNotes('');setApproved(false);history.replaceState(null,'','/swap')}
  async function run(label:string,fn:()=>Promise<void>){if(action.current)return;action.current=true;setBusy(label);setError('');try{await fn()}catch(e){setError((e as Error).message)}finally{setBusy('');action.current=false}}
@@ -69,9 +71,9 @@ function CarSwap(){
  async function capture(){
   if(busy)return;if(refs.length>=8){setError('Use up to eight car views.');return}
   const a=adapter.current;if(!a)return;
-  setBusy('capture');setError('');
+  setBusy('capture');setError('');setCaptureError('');
   try{const shot=await a.capture();setRefs(prev=>[...prev,{id:shot.id,label:shot.view||'Configurator view'}]);changed();notify('Car view added: the exact frame from the configurator. Turn the car and use another view if you like.')}
-  catch(e){setError((e as Error).message)}finally{setBusy('')}
+  catch(e){setCaptureError((e as Error).message)}finally{setBusy('')}
  }
  async function prepare(){await run('quote',async()=>{if(!source||!refs.length)throw new Error('Upload an ad and add at least one car view.');if(!connection?.connected&&!connection?.available)throw new Error('Car swap isn’t available in your Studio right now. Ask Nmesis.');let job=active;if(!job||job.status!=='draft'){const d=await api<{swap:Swap}>('/api/swaps','POST',{title:`${config.name} · car swap`,vehicle:config.name,configurator:config.url,sourceId:source.id,sourceDuration:source.duration,imageIds:refs.map(r=>r.id),notes,resolution});job=d.swap;setJob(job);setSelected(job.id);history.replaceState(null,'','/swap?id='+job.id)}const q=await api<{swap:Swap}>(`/api/swaps/${job.id}/quote`,'POST');setJob(q.swap);setApproved(false);await loadConnection()})}
  async function act(name:string,target:Swap|null=active){if(!target)return;await run(name,async()=>{const d=await api<{swap:Swap}>(`/api/swaps/${target.id}/${name}`,'POST',name==='render'?{approvedEstimate:target.credits,approvedRevision:target.revision}:undefined);setJob(d.swap);if(name==='render'){refreshCredits();setStage('result')}setApproved(false);await loadConnection()})}
@@ -132,7 +134,7 @@ function CarSwap(){
  const settings=<>
   <SwapAdSection name={adId?source?.name||'Saved reference ad':undefined} seconds={adSeconds} busy={busy==='ad'} disabled={!!busy&&busy!=='ad'} onFile={file=>uploadAd(file)}/>
   <CarSettings cars={items.map(x=>x.name)} car={config.name} onCar={name=>{const c=items.find(x=>x.name===name);if(c)selectConfig(c)}} options={NO_OPTIONS} state={{}} onColour={id=>void adapter.current?.setColour(id).catch((e:Error)=>setError(e.message))} onTrim={id=>void adapter.current?.setTrim(id).catch((e:Error)=>setError(e.message))} onView={id=>void adapter.current?.setView(id).catch((e:Error)=>setError(e.message))} controlsInEditor={IFRAME_CONTROLS_IN_EDITOR} idPrefix="swap-car">
-   {stage==='car'&&<div className="editor-row"><Button size="sm" icon={<Camera aria-hidden="true"/>} busy={busy==='capture'} disabled={(!!busy&&busy!=='capture')||refs.length>=8} onClick={()=>void capture()}>Use this view</Button></div>}
+   {stage==='car'&&<UseThisView busy={busy==='capture'} disabled={(!!busy&&busy!=='capture')||refs.length>=8} error={captureError} onClick={()=>void capture()}/>}
   </CarSettings>
   <SwapCarViews views={refs} disabled={!!busy} onRemove={id=>{setRefs(prev=>prev.filter(x=>x.id!==id));changed()}}/>
   <PromptSettings label="Anything to keep?" value={notes} max={700} inspiration={false} placeholder="Keep the wet-road reflections; preserve the final overhead shot…" onChange={v=>{setNotes(v);changed()}}/>

@@ -10,6 +10,7 @@ import {refinementReferences} from '@/lib/image-models';
 import {generationPrompt,referenceMode,safePinterest,type Visual} from '@/lib/studio';
 import type {StudioBucket} from '@/lib/portable/storage';
 import {nanoDetailInputs} from '@/lib/nano-detail-inputs';
+import {framesUsed} from '@/lib/frame-store';
 import {nanoStrategy,nanoReferencePrompt,type NanoAnalysis} from '@/lib/nano-reference';
 import {fromVisual,indexQuietly} from '@/lib/library-index';
 export async function POST(request:Request){
@@ -41,6 +42,8 @@ export async function POST(request:Request){
     let smart:Awaited<ReturnType<typeof import('@/lib/smart-reference-server').loadSmartPlan>>|undefined;if(d.smartPlanId!==undefined){smart=await (await import('@/lib/smart-reference-server')).loadSmartPlan(ctx,d);prompt=smart.plan.prompt;inputs.push(...smart.details)}
     recordKey=ctx.prefix+'visuals/'+d.id+'.json';
     record={smartPlanId:smart?.plan.id,smartPriority:smart?.plan.priority,smartTest:d.smartTest===true,nanoStrategy:strategy,analysisId:strategy?d.analysisId:undefined,id:d.id,title:str(d.title,100)||'Campaign visual',src:'/api/assets/'+d.id,status:'pending',createdAt:new Date().toISOString(),provider:'google',model,size,sourceId:d.sourceId,moodId:d.moodId,parentId:d.parentId||null,refinementReferenceIds:extraIds,prompt,brief,referenceMode:mode,vehicle:str(d.vehicle,100),configurator:str(d.configurator,2000),finish:str(d.finish,120),angle:str(d.angle,120),pin:safePinterest(str(d.pin,600))||''};
+    // The configurator frames it uses, with their references, so a gone frame can be taken again.
+    const frames=await framesUsed(store,ctx.prefix,[d.sourceId,d.moodId,...extraIds]);if(frames.length)record.frames=frames;
     // Credits first: a refusal leaves no pending visual behind.
     const hold=await reserveCredits(ctx,{tool:'studio.key_visuals',action:'Key visual',provider:'google',own:cred.own,cost:googleImageCost(model,size)});
     const reservation=await store.put(recordKey,JSON.stringify(record),{onlyIf:{etagDoesNotMatch:'*'},httpMetadata:{contentType:'application/json'}}).catch(e=>{void releaseCredits(ctx,hold);throw e});
