@@ -50,12 +50,29 @@ config file):
 - staff working inside a client's Studio count against that client; staff in Nmesis's own workspace
   are counted but never refused;
 - the day is UTC. A view the configurator didn't send (or that couldn't be kept) goes back to the day;
-  the minute keeps it.
+  the minute keeps it;
+- **the day counts distinct views, not requests** (owner, 2026-12-06). A view is its reference: car,
+  trim, colour, lighting, view, frame and, for the interior, the look angle and size. Taking the same
+  view again that day (Use this view again on the same angle, a regenerate that takes an expired
+  frame again, another person in the company) is free for the day; it still counts towards the
+  minute, and the configurator is still asked. An allowance of 0 refuses the day's first view too.
 
 The count is one row per company per day in `studio.frame_counts` (migration 0014), written by one
 atomic upsert in the request itself: it adds a view only while both limits have room, so requests at
 once can never take more than the allowance. No timer, no job. Row level security as the other
 company records: a company reads and writes only its own row, per environment.
+
+Each view the Studio kept is recorded for the day in `studio.frame_views` (migration 0015: company,
+day, environment and a 32-character hash of the reference; the same row level security). A request
+for a view already there moves only the minute. A new view is counted first, then recorded once the
+frame is kept; two requests for the same new view at once each hold one of the day's views until
+one is recorded, and the other gives its back. Until migration 0015 runs, every request counts, as
+before it (said once in the log).
+
+**Generate reuses the view.** In Key visual's live mode, Generate first asks the configurator for
+its state. If it still shows the view already taken (the same car, trim, colour, lighting, view and
+frame, and the same look angle), that frame is used as it is: no new frame is taken and nothing is
+counted. Any change takes the view again.
 
 When a limit is reached the route answers **429** with a sentence the panel shows right under "Use
 this view" (the button stays): "Your company has used today's 200 views from the configurator. More

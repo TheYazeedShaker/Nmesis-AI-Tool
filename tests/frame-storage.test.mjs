@@ -61,7 +61,7 @@ before(async()=>{
  await store.put(prefix(ORG_A,A1)+'images/mood-000001',framePng,{httpMetadata:{contentType:'image/png'}});
 });
 after(()=>{globalThis.fetch=realFetch;s3?.server.closeAllConnections();s3?.server.close()});
-beforeEach(()=>{state.db.raw.exec('DELETE FROM frame_counts');asked.length=0;openai.length=0;answerFrame=null});
+beforeEach(()=>{state.db.raw.exec('DELETE FROM frame_counts; DELETE FROM frame_views');asked.length=0;openai.length=0;answerFrame=null});
 function as(user,chosenOrg=null){state.user=user;state.chosenOrg=chosenOrg;state.chosenBrand=null}
 async function call(method,path,file,{body,params}={}){
  const headers={origin:ORIGIN};if(body!==undefined)headers['content-type']='application/json';
@@ -73,6 +73,7 @@ const view=(over={})=>({brand:'alpha',model:'one',trim:'base',colour:'Demo_Grey'
 const take=(body)=>call('POST','/api/frames/current','app/api/frames/current/route.ts',{body});
 const used=org=>Number(state.db.raw.prepare('SELECT COALESCE(SUM(used),0) AS n FROM frame_counts WHERE org_id=?').get(org).n);
 const DAY_A='Your company has used today’s 2 views from the configurator. More tomorrow, or ask Nmesis to raise it.';
+const viewsTaken=org=>Number(state.db.raw.prepare('SELECT COUNT(*) AS n FROM frame_views WHERE org_id=?').get(org).n);
 
 test('a frame is kept under its own prefix, frames/<prefix>…, with its reference; uploads and generated work are not there',async()=>{
  const {FRAME_ID,frameKey}=await import('@/lib/frame-store.ts');
@@ -123,6 +124,39 @@ test('per company per day: the plan’s allowance (2 here), then 429 with the se
  assert.equal(used(ORG_B),1);
 });
 
+test('the day counts distinct views: with an allowance of 1, Use this view, then the same angle again, both work; a different angle is refused',async()=>{
+ const was=A_PLAN.features['studio.frames_per_day'];A_PLAN.features['studio.frames_per_day']=1;
+ const DAY_1='Your company has used today’s 1 view from the configurator. More tomorrow, or ask Nmesis to raise it.';
+ try{
+  as(A1);
+  const first=await take({state:view({frameIndex:60})});assert.equal(first.status,200,first.text);
+  assert.equal(used(ORG_A),1);assert.equal(viewsTaken(ORG_A),1);
+  // The same angle again (Use this view again, or a page that took it again): free for the day, a new file each time.
+  for(let i=0;i<2;i++){const again=await take({state:view({frameIndex:60})});assert.equal(again.status,200,again.text);assert.notEqual(again.body.id,first.body.id)}
+  assert.equal(asked.length,3,'the configurator is asked each time (the minute counts every request)');
+  assert.equal(used(ORG_A),1,'the day counts the view once');assert.equal(viewsTaken(ORG_A),1);
+  // Another person in the same company, same angle: the company's view, free too.
+  as(T,ORG_A);assert.equal((await take({state:view({frameIndex:60})})).status,200);assert.equal(used(ORG_A),1);
+  // A different angle (or colour): a new view, refused with the sentence, before the configurator is asked.
+  as(A1);
+  for(const other of [view({frameIndex:61}),view({colour:'Demo_Blue',frameIndex:60})]){
+   const r=await take({state:other});assert.equal(r.status,429);assert.equal(r.body.error,DAY_1);
+  }
+  assert.equal(asked.length,4,'not asked for the refused views');assert.equal(used(ORG_A),1);
+  // And the first angle still works after the refusals.
+  assert.equal((await take({state:view({frameIndex:60})})).status,200);assert.equal(used(ORG_A),1);
+ }finally{A_PLAN.features['studio.frames_per_day']=was}
+});
+
+test('an allowance of 0 refuses the day’s first view, before the configurator is asked',async()=>{
+ const was=A_PLAN.features['studio.frames_per_day'];A_PLAN.features['studio.frames_per_day']=0;
+ try{
+  as(A1);const r=await take({state:view()});
+  assert.equal(r.status,429);assert.equal(r.body.error,'Your company has used today’s 0 views from the configurator. More tomorrow, or ask Nmesis to raise it.');
+  assert.equal(asked.length,0);assert.equal(used(ORG_A),0);assert.equal(viewsTaken(ORG_A),0);
+ }finally{A_PLAN.features['studio.frames_per_day']=was}
+});
+
 test('the car check comes first: a car the company doesn’t have is 404 and uses nothing',async()=>{
  as(A1);
  const r=await take({state:view({brand:'beta'})});
@@ -136,6 +170,7 @@ test('a view the configurator didn’t send goes back to the day',async()=>{
  answerFrame=()=>new Response('{}',{status:500});
  assert.equal((await take({state:view()})).status,502);
  assert.equal(asked.length,2);assert.equal(used(ORG_A),0,'neither counts against the day');
+ assert.equal(viewsTaken(ORG_A),0,'nor is recorded as taken today');
 });
 
 test('staff working inside a client count against that client; staff in their own workspace are not limited',async()=>{
@@ -178,11 +213,14 @@ test('a frame file that is gone is taken again from its reference through the sa
  const without=await regenerate();assert.equal(without.status,400,'without the file, the generation can’t run');
  // The page's helper, wired to the real route (as the browser would send it).
  const viaRoute=(url,init)=>routes['app/api/frames/current/route.ts'].POST(new Request(ORIGIN+url,{...init,headers:{...init.headers,origin:ORIGIN}}));
+ // Files expire after days, so a frame is taken again on a later day: today's record doesn't hold its view.
+ state.db.raw.exec('DELETE FROM frame_views');
  asked.length=0;const before=used(ORG_A);
  await restoreFrames(first.body.visual.frames,viaRoute);
  assert.equal(asked.length,1,'the configurator was asked once');
  assert.deepEqual(asked[0],{brand:'alpha',model:'one',trim:'base',colour:'Demo_Grey',lighting:'Outdoor',view:'exterior',frameIndex:44,frameCount:81},'for exactly the frame of the reference');
  assert.equal(used(ORG_A),before+1,'counted against the company like any view');
+ assert.equal(viewsTaken(ORG_A),1,'and recorded as taken today');
  assert.ok(await store.head(frameKey(pA,frame.body.id)),'back at its own id');
  const again=await regenerate();assert.equal(again.status,200,again.text);
  // A file that is there is answered as it is: nothing asked, nothing counted.
@@ -190,6 +228,11 @@ test('a frame file that is gone is taken again from its reference through the sa
  const kept=await take({state:view({frameIndex:44}),restore:frame.body.id});
  assert.equal(kept.status,200);assert.equal(kept.body.source,'kept');assert.equal(kept.body.id,frame.body.id);
  assert.equal(asked.length,1);assert.equal(used(ORG_A),before+1);
+ // Gone again the same day: that view was taken today, so taking it again is free for the day.
+ for(const kind of ['images','originals'])await store.delete(frameKey(pA,frame.body.id,kind));
+ await restoreFrames(first.body.visual.frames,viaRoute);
+ assert.equal(asked.length,2,'the configurator is asked again');assert.equal(used(ORG_A),before+1,'and nothing more is counted');
+ assert.ok(await store.head(frameKey(pA,frame.body.id)));
  // Restoring is for frame ids only.
  assert.equal((await take({state:view(),restore:'mood-000001'})).status,400);
 });

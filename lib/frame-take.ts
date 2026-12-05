@@ -1,7 +1,8 @@
+import {createHash} from 'node:crypto';
 import {getDirectory} from '@/lib/accounts/directory';
 import {configuratorApiOrigin} from '@/lib/car-pictures';
 import {bucket,StudioError,type RequestContext} from '@/lib/studio-server';
-import {COUNTER_DOWN,countFrame,frameAllowance,giveBack,FrameLimitError} from '@/lib/frame-limits';
+import {COUNTER_DOWN,countFrame,frameAllowance,giveBack,keptView,FrameLimitError} from '@/lib/frame-limits';
 import {isFrameId,storedFrame,frameReference,type FrameReference} from '@/lib/frame-store';
 import {CAR_GONE,FINISH_GONE} from '@/lib/frame-words';
 import {FrameError,NOT_CONNECTED,INTERIOR_NOT_YET,fetchFrame,finishLabel,interiorReady,panoramaView,parseFrameState,storeFrame,viewLabel,type FrameState} from '@/lib/studio-frame';
@@ -15,11 +16,17 @@ import {FrameError,NOT_CONNECTED,INTERIOR_NOT_YET,fetchFrame,finishLabel,interio
 // 429 with a plain sentence), and only then the configurator, server to server
 // with STUDIO_FRAME_SECRET. The secret never leaves this server.
 //
+// The day counts each view once (lib/frame-limits.ts): the same view again that
+// day (the same reference) is free for the day and still one of the minute's.
+//
 // `restore`: a frame whose file is gone (it expires) is taken again from its
 // reference through this same path, counted the same way, and kept at its own
 // id, so every generation, line-up, swap or story that holds the id works again.
 // If the file is still there, it is answered as it is: nothing asked, nothing counted.
 // If the car, or its colour or trim, is no longer there, it says so in words.
+
+/** The day's key for a view (lib/frame-limits.ts): its reference, hashed. The same reference is the same view. */
+export const frameViewKey=(state:FrameReference)=>createHash('sha256').update(JSON.stringify(frameReference(state))).digest('hex').slice(0,32);
 
 export type TakenFrame={id:string;url:string;width:number;height:number;source:'master'|'web'|'unknown'|'kept';view:string;finish:string;reference:FrameReference;restored?:boolean};
 
@@ -46,7 +53,7 @@ export async function takeFrame(ctx:RequestContext,state:FrameState,{restore,log
  if(!ctx.DB)throw new StudioError(COUNTER_DOWN,503);
  const db=ctx.DB;
  let counted;
- try{counted=await countFrame(db,ctx.org,frameAllowance({org:ctx.account.org,entitlements:ctx.entitlements}))}
+ try{counted=await countFrame(db,ctx.org,frameAllowance({org:ctx.account.org,entitlements:ctx.entitlements}),{view:frameViewKey(state)})}
  catch(e){if(e instanceof FrameLimitError){if(e.status===429)log('Frame limit reached',{org:ctx.org,limit:e.limit});throw new StudioError(e.message,e.status)}throw e}
  try{
   const frame=await fetchFrame({origin,secret,state});
@@ -54,7 +61,10 @@ export async function takeFrame(ctx:RequestContext,state:FrameState,{restore,log
   // The interior (behind its switch): the visible view drawn from the panorama with the configurator's own yaw, pitch and field of view.
   const shaped=interior?await panoramaView(frame.bytes,{yaw:state.yaw!,pitch:state.pitch!,hfov:state.hfov!,width:state.viewWidth!,height:state.viewHeight!}):frame;
   const kept=await storeFrame(store,ctx.prefix,shaped,{reference,...again?{id:again}:{}});
+  // Kept: the view is today's, so taking it again today is free (it is counted once).
+  await keptView(db,ctx.org,counted);
   if(again)log('Frame taken again',{org:ctx.org});
+  else if('free' in counted&&counted.free)log('Frame view taken again today, free for the day',{org:ctx.org});
   return {...kept,source:frame.source,view:viewLabel(state),finish:finishLabel(state),reference,...again?{restored:true}:{}};
  }catch(e){
   // Not sent, or not kept: the view goes back to the day (the minute keeps it).

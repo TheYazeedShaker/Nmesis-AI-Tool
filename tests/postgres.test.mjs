@@ -24,7 +24,7 @@ const PASSWORD='local-test-password-0123456789';
 // Stands in for hosted Supabase's SQL-editor user (not a superuser; CREATEROLE).
 const SETUP_ROLE='studio_setup_test';
 const TABLES=['film_budgets','films','swap_jobs','storyboards','image_jobs','topaz_jobs','staff_access_log','folders','folder_items','library_items'];
-const MIGRATIONS=['0001_studio.sql','0002_accounts_access.sql','0003_credits.sql','0004_environment.sql','0005_trash.sql','0006_folders.sql','0007_library_index.sql','0008_alert_recipients.sql','0009_library_backfills.sql','0010_brand_kits.sql','0011_shares.sql','0012_designs.sql','0013_brand_fonts.sql','0014_frame_counts.sql'];
+const MIGRATIONS=['0001_studio.sql','0002_accounts_access.sql','0003_credits.sql','0004_environment.sql','0005_trash.sql','0006_folders.sql','0007_library_index.sql','0008_alert_recipients.sql','0009_library_backfills.sql','0010_brand_kits.sql','0011_shares.sql','0012_designs.sql','0013_brand_fonts.sql','0014_frame_counts.sql','0015_frame_views.sql'];
 // Client work, filtered by environment (0004); the holds and the staff log record it.
 // The tables 0004 scoped (they existed before it); 0006 adds folders scoped the same way from the start.
 const SCOPED_0004=['films','swap_jobs','storyboards','image_jobs','topaz_jobs','film_budgets'];
@@ -39,6 +39,8 @@ MARKS.push('design_versions','design_presence');
 MARKS.push('brand_fonts');
 // 0014 (views taken from the configurator, per company per day): company records, scoped and RLS-checked like client work.
 MARKS.push('frame_counts');
+// 0015 (which views each company took today, so the day counts distinct views): company records, scoped and RLS-checked like client work.
+MARKS.push('frame_views');
 const RECORDED=['credit_holds','staff_access_log'];
 // The environment these tests run as: no VERCEL_ENV, not production.
 const ENV='development';
@@ -784,7 +786,7 @@ test('frame counts (0014): requests at once never pass the allowance; a company 
   assert.deepEqual(await counts(b),[]);
   assert.equal((await b.prepare('UPDATE frame_counts SET used=0 WHERE org_id=?').bind(ORG_A).run()).meta.changes,0,'not reset by another company');
   assert.equal((await b.prepare('DELETE FROM frame_counts WHERE org_id=?').bind(ORG_A).run()).meta.changes,0,'not deleted by another company');
-  await assert.rejects(()=>b.prepare(COUNT_FRAME_SQL).bind(ORG_A,day,frameMinute(now),now,limit.perDay,limit.perMinute).first(),/row-level security/,'not counted into another company');
+  await assert.rejects(()=>b.prepare(COUNT_FRAME_SQL).bind(ORG_A,day,frameMinute(now),now,limit.perDay,limit.perDay,limit.perMinute).first(),/row-level security/,'not counted into another company');
   // Its own company: its own row.
   assert.equal((await countFrame(b,ORG_B,limit,{now,log})).used,1);
   assert.deepEqual(await counts(b),[{org_id:ORG_B,day,used:1}]);
@@ -804,5 +806,59 @@ test('frame counts (0014): requests at once never pass the allowance; a company 
   // The table holds its shape whatever writes it.
   await assert.rejects(()=>a.prepare("UPDATE frame_counts SET used=-1 WHERE org_id=?").bind(ORG_A).run(),/frame_counts_shape_ck/);
   await assert.rejects(()=>a.prepare('INSERT INTO frame_counts(org_id,day,used,minute,minute_used,updated_at) VALUES(?,?,1,1,1,1)').bind(ORG_A,'tomorrow').run(),/frame_counts_shape_ck/);
+ }finally{await sql.end({timeout:5})}
+});
+
+// ── Distinct views (0015): the day counts each view once per company ───────────────────────────
+test('frame views (0015): the same view at once is counted once; distinct views never pass the allowance; free again; a company sees and records only its own; Preview apart',{skip},async()=>{
+ await setup();
+ await admin.unsafe('delete from studio.frame_counts; delete from studio.frame_views');
+ const {countFrame,keptView,FrameLimitError,dailyMessage,KEEP_VIEW_SQL,TAKEN_AGAIN_SQL,COUNT_FRAME_SQL,frameDay,frameMinute}=await import('../lib/frame-limits.ts');
+ process.env.DATABASE_POOL_MAX='24';const sql=connect(appUrl);delete process.env.DATABASE_POOL_MAX;
+ const prod=new StudioDatabase(sql,null,'production'),prev=new StudioDatabase(sql,null,'preview');
+ const a=prod.forUser(USER_A),b=prod.forUser(USER_B),staff=prod.forUser(STAFF);
+ const now=Date.UTC(2026,11,6,12,0,0),day=frameDay(now),minute=frameMinute(now),limit={exempt:false,perDay:5,perMinute:60},log=()=>{};
+ const key=n=>String(n).padStart(32,'0');
+ // One request as the route makes it: count, then record the view once kept.
+ const take=async(db,org,view,at=now)=>{const c=await countFrame(db,org,limit,{view,now:at,log});await keptView(db,org,c,{now:at,log});return c};
+ const used=async db=>(await db.prepare('SELECT org_id,used FROM frame_counts ORDER BY org_id').all()).results.map(r=>[r.org_id,r.used]);
+ const keys=async db=>(await db.prepare('SELECT org_id,view_key FROM frame_views ORDER BY org_id,view_key').all()).results.map(r=>[r.org_id,r.view_key]);
+ try{
+  // 20 requests at once for the same new view: it is counted once, whatever order they land in.
+  const same=await Promise.allSettled(Array.from({length:20},()=>take(a,ORG_A,key(1))));
+  for(const r of same.filter(r=>r.status==='rejected'))assert.ok(r.reason instanceof FrameLimitError&&r.reason.status===429,String(r.reason));
+  assert.ok(same.some(r=>r.status==='fulfilled'));
+  assert.deepEqual(await used(a),[[ORG_A,1]],'one view, counted once');
+  assert.deepEqual(await keys(a),[[ORG_A,key(1)]]);
+  // 20 different views at once against the 4 left: exactly 4 are counted and recorded; the rest hear the day's sentence.
+  const distinct=await Promise.allSettled(Array.from({length:20},(_,i)=>take(a,ORG_A,key(100+i))));
+  assert.equal(distinct.filter(r=>r.status==='fulfilled').length,4);
+  for(const r of distinct.filter(r=>r.status==='rejected'))assert.ok(r.reason instanceof FrameLimitError&&r.reason.message===dailyMessage(5),String(r.reason));
+  assert.deepEqual(await used(a),[[ORG_A,5]]);assert.equal((await keys(a)).length,5);
+  // The day is used: the views already taken are free again; a new one is refused.
+  for(const [,v] of await keys(a))assert.equal((await take(a,ORG_A,v,now+1)).free,true);
+  await assert.rejects(take(a,ORG_A,key(999),now+2),e=>e.limit==='day');
+  assert.deepEqual(await used(a),[[ORG_A,5]]);
+  // Another company sees none of A's views, can't record one for A, can't take A's view free, can't remove one.
+  assert.deepEqual(await keys(b),[]);
+  await assert.rejects(()=>b.prepare(KEEP_VIEW_SQL).bind(ORG_A,day,key(7),now).first(),/row-level security/,'not recorded for another company');
+  assert.equal(await b.prepare(TAKEN_AGAIN_SQL).bind(minute,minute,now,ORG_A,day,5,minute,60,key(1)).first(),null,'not free on another company’s view');
+  assert.equal((await b.prepare('DELETE FROM frame_views WHERE org_id=?').bind(ORG_A).run()).meta.changes,0,'not removed by another company');
+  // Its own company: the same view is new for it.
+  assert.equal((await take(b,ORG_B,key(1))).free,undefined);assert.deepEqual(await keys(b),[[ORG_B,key(1)]]);
+  // Staff inside a client count and record against that client (and see every company's views).
+  assert.equal((await take(staff,ORG_B,key(2))).used,2);
+  assert.equal((await keys(staff)).length,7);
+  // An allowance of 0: the statement itself refuses the day's first view and writes nothing.
+  assert.equal(await b.prepare(COUNT_FRAME_SQL).bind(ORG_B,'2026-12-07',minute,now,0,0,60).first(),null);
+  assert.deepEqual((await admin`select count(*)::int as n from studio.frame_counts where day='2026-12-07'`)[0].n,0);
+  // Preview counts apart: A's view is new there.
+  const previewA=prev.forUser(USER_A);
+  assert.deepEqual(await keys(previewA),[]);
+  assert.equal((await take(previewA,ORG_A,key(1))).free,undefined);
+  const rows=await admin`select environment, org_id, count(*)::int as n from studio.frame_views group by environment, org_id order by environment, org_id`;
+  assert.deepEqual(rows.map(r=>[r.environment,r.org_id,r.n]),[['preview',ORG_A,1],['production',ORG_A,5],['production',ORG_B,2]]);
+  // The table holds its shape whatever writes it.
+  await assert.rejects(()=>a.prepare(KEEP_VIEW_SQL).bind(ORG_A,day,'not-a-key',now).first(),/frame_views_shape_ck/);
  }finally{await sql.end({timeout:5})}
 });
