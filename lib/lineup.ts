@@ -1,6 +1,6 @@
 export const MAX_LINEUP_CARS=6;
 export const MIN_LINEUP_SCALE=12;
-export type LineupCar={id:string;name:string;configurator:string;finish:string;views:{id:string;label:string}[];x:number;y:number;scale:number};
+export type LineupCar={id:string;name:string;configurator:string;finish:string;views:{id:string;label:string;/** A configurator frame's reference (client only; the server keeps its own on the visual). */frame?:import('./frame-store').UsedFrame}[];x:number;y:number;scale:number};
 export type Lineup={strictReference?:boolean;cars:LineupCar[];layout:'inspiration'|'hero'|'straight'|'staggered';heroId:string;targetCarId?:string};
 export const LINEUP_LAYOUTS=[{id:'inspiration',name:'Match inspiration',description:'Follow the reference staging and atmosphere.'},{id:'hero',name:'Hero + supporting',description:'One lead car, with the others behind.'},{id:'straight',name:'Straight lineup',description:'An even row with clear space between cars.'},{id:'staggered',name:'Staggered lineup',description:'Alternating depth for a more dynamic group.'}] as const;
 const idOk=(v:unknown):v is string=>typeof v==='string'&&/^[a-z0-9-]{8,80}$/.test(v);

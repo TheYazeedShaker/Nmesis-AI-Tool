@@ -200,7 +200,8 @@ test('the five tools: inputs, prompt, format, the tool’s own, then Advanced fo
   // Story's sample ideas are the prompt's "Try an example" (rule 17).
   assert.match(read('components/editor/storyboard-settings.tsx'), /role="group" aria-label="Try an example"/);
   // "Use this view" sits with the car in Swap too, while the configurator is on the canvas.
-  assert.match(read('app/swap/page.tsx'), /\{stage==='car'&&<div className="editor-row"><Button size="sm" icon=\{<Camera aria-hidden="true"\/>\} busy=\{busy==='capture'\} disabled=\{\(!!busy&&busy!=='capture'\)\|\|refs\.length>=8\} onClick=\{\(\)=>void capture\(\)\}>Use this view<\/Button><\/div>\}/);
+  // The shared piece (components/editor/parts.tsx UseThisView): the same button, and what stopped it right under it.
+  assert.match(read('app/swap/page.tsx'), /\{stage==='car'&&<UseThisView busy=\{busy==='capture'\} disabled=\{\(!!busy&&busy!=='capture'\)\|\|refs\.length>=8\} error=\{captureError\} onClick=\{\(\)=>void capture\(\)\}\/>\}/);
 });
 
 test('Generate on a tool page is never a dead disabled button: it says why, in words (rule 19)', async () => {
@@ -299,17 +300,29 @@ test('the plan upsell’s gap is the spacing token (rule 4)', () => {
 test('Use this view once on Key visual and Swap: in the panel’s car inputs, not under the car view', async () => {
   for (const f of ['app/key-visual/page.tsx', 'app/swap/page.tsx']) {
     const src = read(f);
-    assert.equal((src.match(/>Use this view<\/Button>/g) || []).length, 1, f);
+    assert.equal((src.match(/<UseThisView /g) || []).length, 1, f);
+    assert.doesNotMatch(src, />Use this view<\/Button>/, f + ': only the shared piece draws it');
     assert.match(src, /<ConfiguratorStage frame=\{0\} frames=\{0\} onFrame=\{\(\)=>undefined\}>/, f);
   }
   // The stage draws its own only where it is given onCapture (Line-up's car dialog, Story's car).
   const { tsxLoader } = await import('./support/load-tsx.mjs');
   const React = (await import('react')).default;
   const { renderToStaticMarkup } = await import('react-dom/server');
-  const { ConfiguratorStage } = tsxLoader({})('components/editor/parts.tsx');
+  const { ConfiguratorStage, UseThisView } = tsxLoader({})('components/editor/parts.tsx');
   const stage = (props) => renderToStaticMarkup(React.createElement(ConfiguratorStage, { frame: 0, frames: 0, onFrame: () => {}, ...props }, React.createElement('iframe', { title: 'Configurator' })));
   assert.doesNotMatch(stage({}), /Use this view|editor-configurator-bar/);
   assert.match(stage({ onCapture: () => {} }), /<div class="editor-configurator-bar">.*Use this view<\/button><\/div>/);
+  // What stopped it (the company's views used up…) is said right under it, tied to it; the button stays and can be pressed again.
+  const LIMIT = 'Your company has used today’s 200 views from the configurator. More tomorrow, or ask Nmesis to raise it.';
+  const underBar = stage({ onCapture: () => {}, captureError: LIMIT });
+  assert.match(underBar, /<div class="editor-configurator-bar">.*Use this view<\/button><\/div><p class="ds-error" role="alert" id="([^"]+)" data-use-view-error="">.*Your company has used today’s 200 views/);
+  assert.match(underBar, new RegExp('aria-describedby="' + /role="alert" id="([^"]+)"/.exec(underBar)[1] + '"'));
+  assert.doesNotMatch(stage({ captureError: LIMIT }), /Use this view|data-use-view-error/, 'no sentence where there is no button');
+  const inPanel = (props) => renderToStaticMarkup(React.createElement(UseThisView, { onClick: () => {}, ...props }));
+  assert.doesNotMatch(inPanel({}), /role="alert"|aria-describedby/);
+  const refused = inPanel({ error: LIMIT });
+  assert.match(refused, /^<div class="editor-row"><button[^>]*aria-describedby="([^"]+)"[^>]*>.*Use this view<\/button><\/div><p class="ds-error" role="alert" id="\1" data-use-view-error="">.*Your company has used today’s 200 views/);
+  assert.doesNotMatch(/<button[^>]*>/.exec(refused)[0], /disabled/, 'a refusal never disables or removes the button');
   for (const f of ['components/editor/lineup-capture.tsx', 'components/editor/storyboard-car.tsx']) assert.match(read(f), /onCapture=\{\(\)=>void capture\(\)\}/, f);
 });
 

@@ -2,12 +2,14 @@ import {readStudioForm} from '@/lib/portable/uploads';
 export const runtime='nodejs';
 export const maxDuration=300;
 import {bucket,context,fail,imageKey,validId,StudioError} from '@/lib/studio-server';
+import {isFrameId} from '@/lib/frame-store';
 import {imageDimensions} from '@/lib/image-dimensions';
 import {MAX_REFERENCE_BYTES} from '@/lib/reference-policy';
 export async function PUT(request:Request,{params}:{params:Promise<{id:string}>}){
  try{
   const ctx=await context(request,true),{id}=await params;
-  if(!validId(id))throw new StudioError('Reference not found.',404);
+  // A configurator frame's original is the server's own (lib/studio-frame.ts storeFrame), never an upload.
+  if(!validId(id)||isFrameId(id))throw new StudioError('Reference not found.',404);
   const store=bucket(ctx.BUCKET);if(!await store.head(imageKey(ctx.prefix,id)))throw new StudioError('Save the prepared reference first.',404);
   let bytes:Uint8Array;
   if(request.headers.get('content-type')?.startsWith('application/json')||request.headers.get('content-type')?.startsWith('multipart/form-data')){

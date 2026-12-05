@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import vm from 'node:vm';
 import ts from 'typescript';
+import * as frameStore from '../lib/frame-store.ts';
 import {studioSchemaSql,userPrefix,MEMBER,ORG} from './sqlite-schema.mjs';
 
 // The library at scale (lib/library-index.ts, lib/library-page.ts, migration
@@ -21,6 +22,8 @@ async function harness(n=1000){
  const sandbox=vm.createContext({console,Date,JSON,Promise,Math,Number,String,Map,Set});
  const stubs={
   './studio-server':{StudioError,validId:x=>typeof x==='string'&&/^[a-z0-9-]{8,80}$/.test(x),bucket:x=>x},
+  // No imports of its own: the real module (a frame's key, for a swap's or story's thumbnail).
+  './frame-store':frameStore,
   './film-server':{database:c=>c.DB},
   './trash-ready':{foldersReady:async()=>ready.folders},
   './library':{companyLibrary:async()=>{throw new Error('the group 1 feed must not be used once the index is ready')}},

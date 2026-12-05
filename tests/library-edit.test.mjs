@@ -5,6 +5,7 @@ import {DatabaseSync} from 'node:sqlite';
 import path from 'node:path';
 import vm from 'node:vm';
 import ts from 'typescript';
+import * as frameStore from '../lib/frame-store.ts';
 import {studioSchemaSql,userPrefix,MEMBER,ORG} from './sqlite-schema.mjs';
 import {tsxLoader,rootPath} from './support/load-tsx.mjs';
 
@@ -33,6 +34,8 @@ async function libraryItems(){
  const sandbox=vm.createContext({console,Date,JSON,Promise,Math,Number,String,Map,Set});
  const stubs={
   './studio-server':{StudioError,validId:x=>typeof x==='string'&&/^[a-z0-9-]{8,80}$/.test(x),bucket:x=>x},
+  // No imports of its own: the real module (a frame's key, for a swap's or story's thumbnail).
+  './frame-store':frameStore,
   './film-server':{database:c=>c.DB},
   './trash-ready':{foldersReady:async()=>true},
   './library':{companyLibrary:async()=>{throw new Error('the index answers')}},
