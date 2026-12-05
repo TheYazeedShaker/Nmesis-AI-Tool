@@ -9,6 +9,7 @@ import {orgOf} from './portable/tenancy';
 import {higgsImageBody,imageSettings,higgsImageModel,TOKEN_IMAGE_RESERVATION,tokenImagePricing,refinementReferences} from './image-models';
 import {generationPrompt,safePinterest,referenceMode,type Visual} from './studio';
 import {fromVisual,indexQuietly,removeFromIndex} from './library-index';
+import {framesUsed} from './frame-store';
 type ImageData={visual:Visual;body?:Record<string,unknown>;quoteAt?:number;fingerprint?:string;parentId?:string;pricingDescription?:string};
 export type ImageRow={id:string;owner:string;payer:string;status:string;data:string;provider_id:string|null;estimate:number;credits:number;hold_id:string|null;reserved_day:string|null;created_at:number;updated_at:number;lock_until:number;error:string|null};
 const imageSpend=(own:boolean)=>({own,provider:'higgsfield' as const,tool:'studio.key_visuals' as const,action:'Key visual'});
@@ -30,6 +31,8 @@ export async function createImage(ctx:FilmContext,d:Record<string,any>){
  let selectedReferenceMode;try{selectedReferenceMode=referenceMode(d.referenceMode)}catch(e){throw new StudioError((e as Error).message)}
  const prompt=lineup?lineupPrompt(lineup,brief,!!d.parentId,str(d.refinement,1000)):generationPrompt({referenceMode:selectedReferenceMode,brief,vehicle:str(d.vehicle,100),finish:str(d.finish,120),angle:str(d.angle,120),scene:str(d.scene,1500),variant:Number.isInteger(d.variant)?Math.max(0,d.variant):0,hasMood:true,refinementReferenceCount:refinementReferenceIds.length,refinement:str(d.refinement,1000)});
  const now=Date.now(),visual:Visual={id:d.id,lineup,title:str(d.title,100)||'Campaign visual',src:'/api/assets/'+d.id,status:'pending',createdAt:new Date(now).toISOString(),prompt,brief,vehicle:str(d.vehicle,100),configurator:str(d.configurator,2000),finish:str(d.finish,120),angle:str(d.angle,120),sourceId:d.sourceId,moodId:d.moodId,parentId:d.parentId||null,refinementReferenceIds,pin:safePinterest(str(d.pin,600))||'',size,provider:'higgsfield',model,referenceMode:selectedReferenceMode};
+ // The configurator frames it uses, with their references, so a gone frame can be taken again.
+ const frames=await framesUsed(store,ctx.prefix,lineup?lineupImageIds(lineup,d.moodId,d.parentId):[d.sourceId,d.moodId,...refinementReferenceIds]);if(frames.length)visual.frames=frames;
  const inserted=await database(ctx).prepare("INSERT INTO image_jobs(id,org_id,owner,payer,status,data,created_at,updated_at) VALUES(?,?,?,?,'draft',?,?,?) ON CONFLICT(id) DO NOTHING").bind(d.id,orgOf(ctx.prefix),ctx.prefix,cred.prefix,JSON.stringify({visual,parentId:d.parentId}),now,now).run();if(!inserted.meta.changes)throw new StudioError('This image request already exists. Refresh your visuals before retrying.',409);const row=await imageRow(ctx,d.id);await indexJob(ctx,row);return row;
 }
 async function quoteImagePrice(key:string,d:ImageData){

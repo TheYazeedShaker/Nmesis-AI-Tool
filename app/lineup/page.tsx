@@ -10,6 +10,7 @@ import {SharePanel} from '@/components/share/share-panel';
 import {useBackoffPoll} from '@/lib/use-backoff-poll';
 import {AccountNotices,PlanGate,hasFeature,providerNames,useAccount} from '@/components/studio-account';
 import {studioFetch} from '@/lib/studio-fetch';
+import {restoreFrames} from '@/components/editor/iframe-configurator';
 import {importPinterestReference} from '@/lib/pinterest-client';
 import {uploadReference} from '@/lib/reference-upload';
 import {clipboardImage} from '@/lib/clipboard-image';
@@ -104,6 +105,10 @@ function LineupStudio(){
  let issue='';try{const l=parseLineup({cars,layout,heroId,strictReference})!;lineupCapacity(l,provider==='higgsfield'?higgsImageModel(model).maxImages:16)}catch(e){issue=(e as Error).message}
  async function generate(parent?:Visual){await run(parent?'Refining your selected car…':'Creating your car lineup…',async()=>{
   const lineup=parseLineup(parent?{...parent.lineup,targetCarId:refineCar,strictReference:refineStrict}:{cars,layout,heroId,strictReference})!;lineupCapacity(lineup,provider==='higgsfield'?higgsImageModel(model).maxImages:16,!!parent);
+  // A car view that is a configurator frame whose file has expired is taken again from its reference first
+  // (the view's own, or the one kept on a saved line-up), through "Use this view"'s route and its limits.
+  const knownFrames=new Map(visuals.flatMap(v=>v.frames||[]).map(f=>[f.id,f]));
+  await restoreFrames((parent?.lineup?.cars||cars).flatMap(c=>c.views.map(v=>v.frame||knownFrames.get(v.id))),studioFetch);
   const moodId=await lineupMoodId({parentMoodId:parent?.moodId,tray:trayItems(),pin,pinAdded,importPin,resolve:resolveTrayReference});
   const id=crypto.randomUUID(),body={id,lineup,sourceId:lineup.cars[0].views[0].id,moodId,brief:parent?.brief||brief||DEFAULT_BRIEF,vehicle:lineup.cars.map(c=>c.name).join(' + '),title:parent?parent.title.replace(/ · refined$/,'')+' · refined':lineup.cars.map(c=>c.name).join(' + ').slice(0,88)+' · lineup',pin:parent?.pin||pin,size,provider,model,parentId:parent?.id,refinement:parent?(refinement||'Restore the locked reference shot.'):undefined,generate:true};
   const pending:Visual={...body,src:'/api/assets/'+id,status:'pending',createdAt:new Date().toISOString()};put(pending);setCurrentId(id);setView('result');

@@ -10,6 +10,7 @@ import {bucket,context,fail,imageKey,readJson,str,validId,StudioError,providerEr
 import {generationPrompt,safePinterest,referenceMode} from '@/lib/studio';
 import type {StudioBucket,StoredObjectBody} from '@/lib/portable/storage';
 import {fromVisual,indexQuietly} from '@/lib/library-index';
+import {framesUsed} from '@/lib/frame-store';
 export async function POST(request:Request){let record:any;let store:StudioBucket|undefined;let recordKey='';
  try{
  const ctx=await context(request,true);const cred=await openaiKey(ctx),key=cred.key;if(!key)throw new StudioError('Live generation is not connected yet. Your selected view, brief and inspiration are ready.',503);
@@ -29,6 +30,8 @@ export async function POST(request:Request){let record:any;let store:StudioBucke
  let smart:Awaited<ReturnType<typeof import('@/lib/smart-reference-server').loadSmartPlan>>|undefined;if(d.smartPlanId!==undefined)smart=await (await import('@/lib/smart-reference-server')).loadSmartPlan(ctx,{...d,provider:'openai',size});
  const prompt=smart?smart.plan.prompt:lineup?lineupPrompt(lineup,brief,!!d.parentId,refinement):generationPrompt({referenceMode:selectedReferenceMode,brief,vehicle:str(d.vehicle,100),finish:str(d.finish,120),angle:str(d.angle,120),scene:str(d.scene,1500),variant:Number.isInteger(d.variant)?Math.max(0,d.variant):0,hasMood:true,refinement,refinementReferenceCount:refinementReferenceIds.length});
  const id=d.id;recordKey=ctx.prefix+'visuals/'+id+'.json';record={smartPlanId:smart?.plan.id,smartPriority:smart?.plan.priority,smartTest:d.smartTest===true,id,lineup,title:str(d.title,100)||'Campaign visual',src:'/api/assets/'+id,status:'pending',createdAt:new Date().toISOString(),prompt,brief,vehicle:str(d.vehicle,100),configurator:str(d.configurator,2000),finish:str(d.finish,120),angle:str(d.angle,120),sourceId:d.sourceId,moodId:d.moodId,refinementReferenceIds,pin:safePinterest(str(d.pin,600))||'',size,provider:'openai',model,parentId:d.parentId||null,referenceMode:selectedReferenceMode};
+ // The configurator frames it uses, with their references (read from the frames' own files), so a gone frame can be taken again.
+ const frames=await framesUsed(store,ctx.prefix,[d.sourceId,d.moodId,...refinementReferenceIds,...(lineup?lineupImageIds(lineup,d.moodId,d.parentId):[])]);if(frames.length)record.frames=frames;
  // Credits first: a refusal leaves no pending visual behind.
  const hold=await reserveCredits(ctx,{tool:lineup?'studio.lineups':'studio.key_visuals',action:lineup?'Line-up':'Key visual',provider:'openai',own:cred.own,cost:openaiImageCost(size)});
  const reserved=await store.put(recordKey,JSON.stringify(record),{onlyIf:{etagDoesNotMatch:'*'},httpMetadata:{contentType:'application/json'}}).catch(e=>{void releaseCredits(ctx,hold);throw e});if(!reserved){await releaseCredits(ctx,hold);throw new StudioError('This generation has already been submitted. Check your saved visuals.',409)}

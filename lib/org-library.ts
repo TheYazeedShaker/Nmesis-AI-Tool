@@ -20,8 +20,12 @@ export async function memberPrefixes(ctx:Ctx):Promise<string[]>{
 }
 // The member prefix under which `suffix` exists, or null. Own prefix first.
 export async function locate(ctx:Ctx,suffix:string,store:Pick<StudioBucket,'head'|'list'>|undefined=ctx.BUCKET){
+ return locateBy(ctx,prefix=>prefix+suffix,store);
+}
+// The same, for an object whose key is not simply the member's prefix and a suffix (a frame: lib/frame-store.ts).
+export async function locateBy(ctx:Ctx,keyOf:(prefix:string)=>string,store:Pick<StudioBucket,'head'|'list'>|undefined=ctx.BUCKET){
  if(!store)return null;
- for(const prefix of await memberPrefixes({...ctx,BUCKET:store as StudioBucket}))if(await store.head(prefix+suffix))return prefix;
+ for(const prefix of await memberPrefixes({...ctx,BUCKET:store as StudioBucket}))if(await store.head(keyOf(prefix)))return prefix;
  return null;
 }
 // Deleting (or restoring) is for whoever made it, or an owner of the company.

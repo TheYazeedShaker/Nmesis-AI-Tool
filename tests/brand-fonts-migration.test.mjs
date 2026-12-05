@@ -13,11 +13,13 @@ const code=sql.replace(/--[^\n]*/g,'');
 
 test('migration 0013 is the next number after 0012_designs, the only one with its number',()=>{
  const names=readdirSync(new URL('../supabase/migrations/',import.meta.url)).filter(n=>/^\d{4}_/.test(n)).sort();
- assert.equal(names.at(-1),'0013_brand_fonts.sql');
+ // Straight after 0012 (later migrations follow it: 0014, tests/frame-limits.test.mjs).
+ const at=names.indexOf('0013_brand_fonts.sql');
+ assert.ok(at>0,'0013 is there');
  assert.equal(names.filter(n=>n.startsWith('0013_')).length,1);
- assert.equal(names.at(-2),'0012_designs.sql');
+ assert.equal(names[at-1],'0012_designs.sql');
  // The Postgres test applies it with the others, in order.
- assert.match(readFileSync(new URL('./postgres.test.mjs',import.meta.url),'utf8'),/'0012_designs\.sql','0013_brand_fonts\.sql'\]/);
+ assert.match(readFileSync(new URL('./postgres.test.mjs',import.meta.url),'utf8'),/'0012_designs\.sql','0013_brand_fonts\.sql'[,\]]/);
 });
 
 test('migration 0013: idempotent, per environment, forced row level security, nothing for anyone else',()=>{
