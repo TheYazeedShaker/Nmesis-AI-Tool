@@ -23,6 +23,10 @@ export const STATE_WAIT_MS=1500;
 export const FRAME_ROUTE='/api/frames/current';
 
 type Heard={source:MessageEventSource;state:Record<string,unknown>};
+// What makes the picture (the fields of a frame's reference, lib/frame-store.ts): the same values, the same view.
+const PICTURE=['brand','model','trim','colour','color','lighting','view','frameIndex','frameCount','interaction','variant','scene','yaw','pitch','hfov','viewWidth','viewHeight'] as const;
+/** The configurator's state as far as the picture goes, in one order. Anything else it sends (a counter, a time) doesn't change the view. */
+export const stateKey=(state:Record<string,unknown>)=>JSON.stringify(PICTURE.map(k=>state[k]??null));
 
 /** frame(): the configurator's iframe now (it can change when the car changes). url: the configurator's address, for its origin. */
 export function iframeConfigurator(frame:()=>HTMLIFrameElement|null,url:()=>string,{fetchImpl=(...a:Parameters<typeof fetch>)=>fetch(...a),win=typeof window==='undefined'?null:window}:{fetchImpl?:typeof fetch;win?:Pick<Window,'addEventListener'|'removeEventListener'>|null}={}):ConfiguratorAdapter{
@@ -66,7 +70,14 @@ export function iframeConfigurator(frame:()=>HTMLIFrameElement|null,url:()=>stri
    const r=await fetchImpl(FRAME_ROUTE,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({state}),signal:AbortSignal.timeout(90_000)});
    const d=await r.json().catch(()=>({})) as {id?:string;url?:string;width?:number;height?:number;view?:string;finish?:string;reference?:FrameReference;error?:string};
    if(!r.ok||!d.id||!d.url)throw new Error(d.error||'The configurator’s frame couldn’t be kept. Try again.');
-   return {id:d.id,url:d.url,width:d.width||0,height:d.height||0,view:d.view||'',finish:d.finish||'',state:{view:d.view,colour:d.finish},...d.reference?{frame:{id:d.id,reference:d.reference}}:{}};
+   return {id:d.id,url:d.url,width:d.width||0,height:d.height||0,view:d.view||'',finish:d.finish||'',state:{view:d.view,colour:d.finish},stateKey:stateKey(state),...d.reference?{frame:{id:d.id,reference:d.reference}}:{}};
+  },
+  // Generate's question before taking a view again: is the configurator still on the view already taken?
+  // Nothing is sent to the Studio's server; a configurator that doesn't answer is not the same view.
+  async sameState(key:string){
+   if(disposed||!frame())return false;
+   const state=await currentState();
+   return !!state&&stateKey(state)===key;
   },
   dispose(){disposed=true;win?.removeEventListener('message',receive as EventListener);waiting.forEach(done=>done())},
  };

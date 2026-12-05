@@ -53,6 +53,27 @@ test('a saved angle and a Pinterest link generate without asking the configurato
  const h=harness({mode:'capture',view:{src:'/api/assets/saved'},pin:'https://pinterest.com/pin/123'});await h.run();
  assert(!h.calls.includes('frame'));assert.equal(h.calls.find(v=>v?.generate).generate.view.src,'/api/assets/saved');
 });
+// Distinct views, not requests (owner, 2026-12-06): Generate reuses the view already taken while the configurator still
+// shows it, and takes it again only when the state changed.
+const TAKEN={id:'frame-taken',src:'/api/assets/frame-taken',title:'Exterior · frame 12 of 81',finish:'Base · Demo Grey · Outdoor',frame:{id:'frame-taken',reference:{brand:'demo',model:'suv',view:'exterior',frameIndex:12}},stateKey:'["demo","suv",12]'};
+test('Generate reuses the view already taken while the configurator’s state is unchanged: no new frame, nothing counted',async()=>{
+ const asked=[];const h=harness({view:TAKEN});h.scope.adapter.current.sameState=async key=>{asked.push(key);return true};await h.run();
+ assert.deepEqual(asked,[TAKEN.stateKey],'the configurator is asked whether it still shows that view');
+ assert(!h.calls.includes('frame'),'no new frame is taken');
+ assert.equal(h.calls.find(v=>v?.generate).generate.view,TAKEN,'the view already taken is the one generated with');
+ assert(!h.calls.some(v=>v?.view),'the chosen view stays as it is');
+});
+test('Generate takes the view again when the state changed, when the configurator can’t say, or for a view with no state',async()=>{
+ const changed=harness({view:TAKEN});changed.scope.adapter.current.sameState=async()=>false;await changed.run();
+ assert(changed.calls.includes('frame'));assert.equal(changed.calls.find(v=>v?.generate).generate.view.src,'/api/assets/frame-id');
+ const older=harness({view:TAKEN});await older.run();// an adapter that can't compare (no sameState)
+ assert(older.calls.includes('frame'));
+ const noKey=harness({view:{...TAKEN,stateKey:undefined}});noKey.scope.adapter.current.sameState=async()=>true;await noKey.run();
+ assert(noKey.calls.includes('frame'),'a view taken before the state was kept with it');
+ // The frame just taken keeps its state for the next Generate.
+ const fresh=harness();fresh.scope.adapter.current.capture=async()=>({...FRAME,stateKey:'["demo","suv",13]'});await fresh.run();
+ assert.equal(fresh.calls.find(v=>v?.generate).generate.view.stateKey,'["demo","suv",13]');
+});
 test('the Key visual never shares a tab',()=>{
  assert.doesNotMatch(source,/getDisplayMedia|setCaptureHandleConfig|live-capture|Share this tab|Upload a screenshot/);
 });
