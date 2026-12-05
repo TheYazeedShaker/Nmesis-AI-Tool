@@ -45,4 +45,4 @@ _(agent appends: date · task · reason)_
 - 2026-11-25 · HOSTED-ENV · editor Phase 5 adds `PIXABAY_API_KEY` (Photos panel; per environment, `docs/references.md`); no migration.
 - 2026-12-03 · HOSTED-ENV · Studio S4 PR A adds migration 0014 (`npm run db:migrate`) and a 7-day lifecycle rule on `frames/` in each environment's bucket (docs/s3-setup.md, section 8).
 - 2026-12-01 · HOSTED-ENV · real frames add `STUDIO_FRAME_SECRET` (Vercel, per environment, server-only; the same value as the configurator's) and need the configurator's `STUDIO_ORIGIN` set to the Studio's origin; steps in docs/real-frames.md.
-- 2026-12-06 · HOSTED-ENV · migration 0015 (`studio.frame_views`) waits for the owner's `npm run db:migrate`; until then every view request counts, as before.
+- 2026-12-06 · HOSTED-ENV · migration 0015 (`studio.frame_views`) is applied by the owner by hand in the SQL editor, with its checksum; until then every view request counts, as before. The allowance-1 proof runs on Production after the release (the configurator's `STUDIO_ORIGIN` is the Production Studio).
