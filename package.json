@@ -53,7 +53,7 @@
     "recharts": "^3.8.0",
     "sharp": "0.35.5",
     "sonner": "^2.0.8",
-    "subset-font": "2.9.0",
+    "subset-font": "2.10.0",
     "tailwind-merge": "3.7.0",
     "vaul": "^1.1.2",
     "zod": "^3.25.76"
