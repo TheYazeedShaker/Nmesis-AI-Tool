@@ -37,7 +37,8 @@ test('every tool\'s Use this view stores the configurator\'s frame and uses the 
  const kv=read('app/key-visual/page.tsx'),line=read('components/editor/lineup-capture.tsx'),story=read('components/editor/storyboard-car.tsx'),swap=read('app/swap/page.tsx');
  // Key visual: the frame becomes the chosen view (its stored address), for Use this view and for Generate.
  assert.match(kv,/const shot=await a\.capture\(\)/);assert.match(kv,/src:shot\.url/);
- assert.match(kv,/<UseThisView [^>]*onClick=\{\(\)=>void captureView\(\)\}\/>/);assert.match(kv,/if\(mode==='live'\)\{chosen=await takeFrame\(\);setView\(chosen\)\}/);
+ assert.match(kv,/<UseThisView [^>]*onClick=\{\(\)=>void captureView\(\)\}\/>/);// Live mode: the frame already taken while the configurator still shows it (sameState), else a new one (owner, 2026-12-06).
+ assert.match(kv,/if\(mode==='live'\)\{const a=adapter\.current;if\(view\.frame&&view\.stateKey&&a\?\.sameState&&await a\.sameState\(view\.stateKey\)\)chosen=view;else\{chosen=await takeFrame\(\);setView\(chosen\)\}\}/);
  // Line-up, Story and Swap: the stored frame's id is the car view, uncropped.
  // Line-up also keeps the frame's reference with its view, so an expired file can be taken again before generating.
  assert.match(line,/onPatch\(\{views:\[\.\.\.views,\{id:shot\.id,label:shot\.view\|\|'Configurator view',\.\.\.shot\.frame\?\{frame:shot\.frame\}:\{\}\}\]\}\)/);
@@ -63,6 +64,27 @@ test('the adapter asks the framed configurator for its view and sends that state
  assert.equal(sent[0][0],FRAME_ROUTE);assert.deepEqual(sent[0][1],{state:{brand:'demo',model:'suv',view:'exterior',frameIndex:3}});
  assert.equal(shot.id,'frame-1');assert.equal(shot.url,'/api/assets/frame-1');
  a.dispose();assert.equal(listeners.size,0);
+});
+
+test('the adapter keeps the state a view was taken of, and says whether the configurator still shows it, sending nothing',async()=>{
+ const {iframeConfigurator,stateKey}=await import('../components/editor/iframe-configurator.ts');
+ const listeners=new Set(),win={addEventListener:(t,f)=>listeners.add(f),removeEventListener:(t,f)=>listeners.delete(f)};
+ const BASE={brand:'demo',model:'suv',trim:'base',colour:'Demo_Grey',view:'exterior',frameIndex:3,frameCount:81};let now=BASE;
+ const contentWindow={postMessage:()=>queueMicrotask(()=>listeners.forEach(f=>f({source:contentWindow,origin:'https://configurator.test',data:{type:'studio:state',state:now}})))};
+ let fetched=0;const fetchImpl=async()=>{fetched++;return Response.json({id:'frame-1',url:'/api/assets/frame-1',view:'Exterior · frame 3',finish:''})};
+ const a=iframeConfigurator(()=>({contentWindow}),()=>'https://configurator.test/demo/suv/',{fetchImpl,win});
+ const shot=await a.capture();assert.equal(fetched,1);
+ assert.equal(shot.stateKey,stateKey(now));
+ // Unchanged, or only something that doesn't make the picture (a counter, a time): the same view.
+ assert.equal(await a.sameState(shot.stateKey),true);
+ now={...now,sequence:7,sentAt:123};assert.equal(await a.sameState(shot.stateKey),true);
+ // The angle, the colour, the trim, the lighting or the interior's look angle changed: not the same view.
+ for(const change of [{frameIndex:4},{colour:'Demo_Blue'},{trim:'sport'},{lighting:'Studio'},{view:'interior',yaw:10,pitch:0,hfov:75}]){now={...BASE,...change};assert.equal(await a.sameState(shot.stateKey),false,JSON.stringify(change))}
+ assert.equal(fetched,1,'asking takes and counts nothing');
+ a.dispose();assert.equal(await a.sameState(shot.stateKey),false,'a closed configurator is not the same view');
+ // A configurator that says nothing is not the same view either.
+ const quiet=iframeConfigurator(()=>({contentWindow:{postMessage(){}}}),()=>'https://configurator.test/x/',{fetchImpl,win});
+ assert.equal(await quiet.sameState(shot.stateKey),false);quiet.dispose();
 });
 
 test('a configurator that sends no state is "not connected", and nothing is sent',async()=>{

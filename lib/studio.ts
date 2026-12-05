@@ -1,5 +1,5 @@
 export const VIEWS=[{id:'capture-empty',title:'Choose a car view',finish:'',src:''}];
-export type View={id:string;title:string;finish:string;src:string;/** A configurator frame: its reference, to take it again when its file is gone. */frame?:import('./frame-store').UsedFrame};
+export type View={id:string;title:string;finish:string;src:string;/** A configurator frame: its reference, to take it again when its file is gone. */frame?:import('./frame-store').UsedFrame;/** The configurator's state when the frame was taken (Capture.stateKey): Generate reuses the frame while it is unchanged. */stateKey?:string};
 export type Direction={title:string;query:string;reason:string;scene:string};
 export type Asset={id:string;url:string};
 export type ReferenceMode='creative'|'match-inspiration';

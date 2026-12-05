@@ -17,7 +17,8 @@ export type ConfiguratorOptions={
 export type ConfiguratorState={colour?:string;trim?:string;view?:string;frame?:number};
 /** The configurator's exact frame, already kept in the person's storage like an upload (/api/assets/<id>). */
 export type Capture={id:string;url:string;width:number;height:number;/** "Exterior · frame 12 of 81" */view:string;/** trim · colour · lighting */finish:string;state:ConfiguratorState;
- /** The frame's reference (which car, trim, colour, lighting, view and frame): its file may expire, and this takes it again (restoreFrames). */frame?:import('@/lib/frame-store').UsedFrame};
+ /** The frame's reference (which car, trim, colour, lighting, view and frame): its file may expire, and this takes it again (restoreFrames). */frame?:import('@/lib/frame-store').UsedFrame;
+ /** The configurator's state when this was taken, as sameState() compares it: the same key, the same view. */stateKey?:string};
 
 export interface ConfiguratorAdapter{
  /** What this car offers. Empty lists when the configurator cannot say (today's iframe). */
@@ -28,6 +29,8 @@ export interface ConfiguratorAdapter{
  setFrame(frame:number):Promise<void>;
  /** The configurator's exact frame of the view shown now, kept in storage. Throws a plain sentence when it can't (never a screenshot). */
  capture():Promise<Capture>;
+ /** Whether the configurator still shows the view a capture was taken of (its stateKey). Asks the configurator as capture() does; takes and counts nothing. */
+ sameState?(key:string):Promise<boolean>;
  /** Whether the person sets colour, trim and view inside the configurator itself (today) or the editor does (remote control). */
  readonly controlsInEditor:boolean;
  dispose():void;
