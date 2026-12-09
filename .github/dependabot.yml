@@ -55,6 +55,12 @@ updates:
       # v4 types Date parameters and fails transactions differently: its own PR, with real-database tests.
       - dependency-name: postgres
         update-types: ["version-update:semver-major"]
+      # 8.0.0 changes the decode return shape. Refused as #26 and raised again a fortnight later.
+      - dependency-name: fast-png
+        update-types: ["version-update:semver-major"]
+      # These follow the Node release the project is pinned to, not Dependabot. Refused as #27.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     target-branch: development
