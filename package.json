@@ -54,7 +54,7 @@
     "sharp": "0.35.5",
     "sonner": "^2.0.8",
     "subset-font": "2.9.0",
-    "tailwind-merge": "3.7.0",
+    "tailwind-merge": "3.7.3",
     "vaul": "^1.1.2",
     "zod": "^3.25.76"
   },
