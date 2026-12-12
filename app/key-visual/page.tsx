@@ -314,8 +314,7 @@ export default function Studio(){
  const cost=tierCosts[tier];
  const billing=creditInfo?.billing[PROVIDER];
  const ready=shown?.status==='ready'&&!shown.example?shown:null;
- const areaProvider=ready?.provider==='google'?'google':'openai';
- const areaCost=priceOf(creditInfo,areaProvider==='google'?googleImageCost(ready?.model&&GEMINI_IMAGE_MODELS.some(m=>m.id===ready.model)?ready.model:GEMINI_IMAGE_MODELS[0].id,'2048x1152'):openaiImageCost('2048x1152'),areaProvider);
+ const areaCost=priceOf(creditInfo,googleImageCost(GEMINI_IMAGE_MODELS[0].id,'2048x1152'),'google');// Mask edit always runs on Gemini's recommended model (lib/image-models.ts MASK_EDIT_MODEL).
  const upscaleCosts=upscalePrices(creditInfo,account?.maxEdge||7680);const upscaleFrom=upscaleCosts.find(c=>c.credits!==null)?.credits??null;
  const refineUnit=priceOf(creditInfo,imageCostKey(PROVIDER,MODEL,TIER_SIZE[tierOfSize(ready?.upscale?undefined:ready?.size)]),PROVIDER);
  const resultBusy=busy||areaBusy||readingReferences||!!managingVisual||creatingFilm;
@@ -356,7 +355,7 @@ export default function Studio(){
  </>;
 
  const resultActions=ready&&<>
-  {can('studio.area_edit')?<Button size="sm" kind="quiet" aria-pressed={areaOpen} icon={<Scissors aria-hidden="true"/>} disabled={areaBusy||readingReferences||busy} onClick={()=>{setAreaOpen(!areaOpen);setUpscaleOpen(false)}}>Area edit {meta(areaCost)}</Button>:<span className="ds-row">Area edit <UpsellChip feature="studio.area_edit" account={account}/></span>}
+  {can('studio.area_edit')?<Button size="sm" kind="quiet" aria-pressed={areaOpen} icon={<Scissors aria-hidden="true"/>} disabled={areaBusy||readingReferences||busy} onClick={()=>{setAreaOpen(!areaOpen);setUpscaleOpen(false)}}>Mask edit {meta(areaCost)}</Button>:<span className="ds-row">Mask edit <UpsellChip feature="studio.area_edit" account={account}/></span>}
   {can('studio.upscale')?<Button size="sm" icon={<ZoomIn aria-hidden="true"/>} disabled={areaBusy||readingReferences||busy||enlargingNow} onClick={()=>{setUpscaleOpen(true);setAreaOpen(false)}}>Upscale {meta(upscaleFrom,true)}</Button>:<span className="ds-row">Upscale <UpsellChip feature="studio.upscale" account={account}/></span>}
   <Button size="sm" icon={<Wand2 aria-hidden="true"/>} disabled={busy||areaBusy||!mayChange} onClick={openRefine}>Refine {meta(refineUnit)}</Button>
   {/* Film is Coming soon (lib/tools.ts): its button shows again when the tool opens. */}
@@ -367,7 +366,7 @@ export default function Studio(){
  const editLink=ready?editorHref('visual',ready.id):null;
  const resultStage=stage==='result'&&<div className="editor-visuals-result">
   {!shown?<State kind="empty" icon={<ImagePlus aria-hidden="true"/>} title={historyLoading?'Loading your versions…':'No versions yet'}>Add a reference, then Generate.</State>
-   :areaOpen&&ready?<AreaEditor key={ready.id} visual={ready} connected={!!status?.generation} onBusy={v=>{setAreaBusy(v);working.current=v}} onSaved={v=>{putImage(v);setCurrentId(v.id);setProvider(v.provider||'openai');setImageModel(v.model||OPENAI_IMAGE_MODEL);setRefinementImages([]);setRefinement('');refinementOwner.current=v.id;setAreaOpen(false);setCompareOpen(false);say('Area edit saved. Everything outside the selection is preserved.','ok')}}/>
+   :areaOpen&&ready?<AreaEditor key={ready.id} visual={ready} onBusy={v=>{setAreaBusy(v);working.current=v}} onSaved={v=>{putImage(v);setCurrentId(v.id);setRefinementImages([]);setRefinement('');refinementOwner.current=v.id;setAreaOpen(false);setCompareOpen(false);say('Mask edit saved. Everything outside the selection is preserved.','ok')}}/>
    :shown.status==='ready'?<figure className="editor-result kv-result">
     <span className="kv-result-frame">
      <button type="button" className="kv-result-open" onClick={()=>openFull([resultItem(shown)],true)} aria-label={`View ${shown.title} full screen`} title="View full screen">
@@ -477,7 +476,7 @@ export default function Studio(){
   <Dialog open={refineOpen&&!!ready} onClose={()=>{if(!readingReferences)setRefineOpen(false)}} title="Refine this version" wide
    footer={<Button kind="primary" icon={<Sparkles aria-hidden="true"/>} busy={busy} disabled={readingReferences||refinementImages.length>refinementReferenceLimit(PROVIDER,MODEL)||!status?.generation||!refinement.trim()} onClick={()=>{const parent=ready;if(!parent)return;setRefineOpen(false);void generate(parent)}}>Create refined version{meta(refineUnit)}</Button>}>
    {ready&&<div className="ds-stack">
-    {can('studio.area_edit')&&<div><Button size="sm" icon={<Scissors aria-hidden="true"/>} disabled={busy||readingReferences} onClick={()=>{setRefineOpen(false);setStage('result');setAreaOpen(true);setUpscaleOpen(false)}}>Paint an area to refine {meta(areaCost)}</Button></div>}
+    {can('studio.area_edit')&&<div><Button size="sm" icon={<Scissors aria-hidden="true"/>} disabled={busy||readingReferences} onClick={()=>{setRefineOpen(false);setStage('result');setAreaOpen(true);setUpscaleOpen(false)}}>Mask edit {meta(areaCost)}</Button></div>}
     <RefinementReferences value={refinementImages} onChange={setRefinementImages} disabled={busy} limit={refinementReferenceLimit(PROVIDER,MODEL)} onPreparingChange={setReadingReferences}/>
     <Field label="What would you like to change?" count={{value:refinement.length,max:1000}}><Textarea rows={4} placeholder={refinementImages.length?'Use Reference 1 for the wheel details and Reference 2 for the material finish. Keep everything else unchanged…':'Match the reference shadows more closely, correct wheel details…'} value={refinement} onChange={e=>setRefinement(e.target.value)} maxLength={1000}/></Field>
     <p className="ds-help">Edits the version displayed in the canvas, preserving previous changes. Saves a new version and keeps this one.</p>

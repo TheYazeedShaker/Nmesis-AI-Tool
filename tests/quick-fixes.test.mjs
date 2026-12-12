@@ -38,7 +38,7 @@ test('cards say the tool and a plain quality, never the provider or model (F-050
   const { visualToolLabel, visualQualityLabel } = load(path.join(rootPath, 'lib/visual-labels.ts'));
   assert.equal(visualToolLabel({}), 'Key visual');
   assert.equal(visualToolLabel({ lineup: {} }), 'Line-up');
-  assert.equal(visualToolLabel({ areaEdit: {} }), 'Area edit');
+  assert.equal(visualToolLabel({ areaEdit: {} }), 'Mask edit');
   assert.equal(visualToolLabel({ upscale: {} }), 'Upscale');
   assert.equal(visualQualityLabel({ width: 1536, height: 864 }), 'Standard');
   assert.equal(visualQualityLabel({ width: 3840, height: 2160 }), 'High detail');

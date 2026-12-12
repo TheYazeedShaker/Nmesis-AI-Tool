@@ -19,11 +19,11 @@ import {AreaEditor} from '@/components/area-editor';
 import {CONFIGURATORS,type Configurator} from '@/lib/configurators';
 import {useConfiguratorPresets,isDemoConfigurator} from '@/lib/configurator-presets';
 import {MAX_LINEUP_CARS,arrangeCars,parseLineup,lineupCapacity,type Lineup,type LineupCar} from '@/lib/lineup';
-import {OPENAI_IMAGE_MODEL,OPENAI_IMAGE_MODELS,higgsImageModel,HIGGSFIELD_IMAGE_MODELS,type ImageProvider} from '@/lib/image-models';
+import {MASK_EDIT_MODEL,OPENAI_IMAGE_MODEL,OPENAI_IMAGE_MODELS,higgsImageModel,HIGGSFIELD_IMAGE_MODELS,type ImageProvider} from '@/lib/image-models';
 import {plainProviderText} from '@/lib/provider-words';
 import {visualQualityLabel} from '@/lib/visual-labels';
 import {credits as creditWords} from '@/lib/ds/words';
-import {openaiImageCost} from '@/lib/credits/words';
+import {googleImageCost} from '@/lib/credits/words';
 import type {Visual} from '@/lib/studio';
 import {costLabel,refreshCredits,useCredits} from '@/components/credits';
 import {Button,IconButton} from '@/components/ds/button';
@@ -46,7 +46,7 @@ import './editor-lineup.css';
 // Line-up: several cars in one picture, in the one editor (Phase 3 group 2).
 // The canvas shows the placement guide or the version picked under it; one
 // settings panel holds the cars, layout, inspiration, prompt, quality and
-// engine; Refine a car, Area edit and Download act on the version shown.
+// engine; Refine a car, Mask edit and Download act on the version shown.
 
 const DEFAULT_BRIEF='A premium automotive lineup. Follow the inspiration lighting and environment, with natural shared reflections, believable relative vehicle sizes and grounded contact shadows.';
 type Reply={visual:Visual;visuals:Visual[];warning?:string;generation?:unknown;ownKeys?:boolean};
@@ -135,7 +135,7 @@ function LineupStudio(){
  for(const v of visuals){if(v.status!=='ready'||!v.sourceId)continue;const refs:LineupCar[]=v.lineup?.cars||[{id:v.id,name:v.vehicle||v.title,configurator:v.configurator||presets[0]?.url||'',finish:v.finish||'',views:[{id:v.sourceId,label:v.angle||'Saved captured view'}],x:50,y:72,scale:35}];for(const c of refs)if(!savedMap.has(c.views[0].id))savedMap.set(c.views[0].id,c)}
  const editCar=cars.find(c=>c.id===captureId),editConfig:Configurator|undefined=editCar?presets.find(c=>c.url===editCar.configurator)||{id:editCar.id,name:editCar.name,url:editCar.configurator}:undefined;
  const cost=lineupCredits(o,provider,model,size),billing=lineupBillingNote(o,provider,model,size,names);
- const areaCost=costLabel(o,openaiImageCost('2048x1152'),'openai'),canArea=hasFeature(account,'studio.area_edit');
+ const areaCost=costLabel(o,googleImageCost(MASK_EDIT_MODEL,'2048x1152'),'google'),canArea=hasFeature(account,'studio.area_edit');
  const engineWords=(v:Visual)=>names?(v.provider==='higgsfield'?'Higgsfield':'ChatGPT'):visualQualityLabel(v);
  const title=showResult&&shown?shown.title:'Car line-up';
 
@@ -146,7 +146,7 @@ function LineupStudio(){
   <span className="editor-bar-actions">
    {selected&&showResult&&<>
     {selected.lineup&&<Button size="sm" kind="quiet" icon={<Wand2 aria-hidden="true"/>} disabled={!!busy} onClick={()=>setRefineOpen(true)}>Refine a car{cost!==null&&<span className="ds-btn-meta">· {creditWords(cost)}</span>}</Button>}
-    {canArea&&<Button size="sm" kind="quiet" icon={<Scissors aria-hidden="true"/>} disabled={!!busy} onClick={()=>setAreaOpen(true)}>Area edit{areaCost&&<span className="ds-btn-meta">· {areaCost}</span>}</Button>}
+    {canArea&&<Button size="sm" kind="quiet" icon={<Scissors aria-hidden="true"/>} disabled={!!busy} onClick={()=>setAreaOpen(true)}>Mask edit{areaCost&&<span className="ds-btn-meta">· {areaCost}</span>}</Button>}
     <IconButton label="Download" size="sm" busy={downloading} onClick={()=>void save(selected)}><Download aria-hidden="true"/></IconButton>
     {selected.status==='ready'&&<Button size="sm" kind="primary" icon={<Share2 aria-hidden="true"/>} onClick={()=>setShareOpen(true)}>Share</Button>}
    </>}
@@ -205,8 +205,8 @@ function LineupStudio(){
   {editCar&&editConfig&&<LineupCarDialog key={editCar.id} car={editCar} index={cars.indexOf(editCar)} config={editConfig} onPatch={patch=>update(editCar.id,patch)} onClose={()=>setCaptureId('')}/>}
   {libraryId&&<LineupSavedDialog saved={Array.from(savedMap.values())} cars={cars} targetId={libraryId} onClose={()=>setLibraryId('')} onPick={c=>{update(libraryId,{name:c.name,configurator:c.configurator,finish:c.finish,views:c.views.slice(0,2)});setLibraryId('')}}/>}
   {refineOpen&&selected?.lineup&&<LineupRefineDialog visual={selected} strict={refineStrict} onStrict={setRefineStrict} carId={refineCar} onCar={setRefineCar} text={refinement} onText={setRefinement} cost={cost} note={billing} onClose={()=>setRefineOpen(false)} onRefine={()=>{setRefineOpen(false);void generate(selected)}}/>}
-  {areaOpen&&selected&&<Dialog open wide title="Edit an exact area" onClose={()=>{if(!busy)setAreaOpen(false)}}>
-   <AreaEditor key={selected.id} visual={selected} connected={connected} onBusy={b=>{working.current=b;setBusy(b?'Editing selected area…':'')}} onSaved={v=>{put(v);pick(v);setAreaOpen(false)}}/>
+  {areaOpen&&selected&&<Dialog open wide title="Mask edit" onClose={()=>{if(!busy)setAreaOpen(false)}}>
+   <AreaEditor key={selected.id} visual={selected} titled={false} onBusy={b=>{working.current=b;setBusy(b?'Editing your selection…':'')}} onSaved={v=>{put(v);pick(v);setAreaOpen(false)}}/>
   </Dialog>}
  </WorkspaceFrame>;
 }
