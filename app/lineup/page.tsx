@@ -200,7 +200,7 @@ function LineupStudio(){
  return <WorkspaceFrame current="lineup" bleed notices={<AccountNotices variant="ds"/>}>
   <EditorScreen tool="lineup" loading={!status.known} onTool={t=>{if(t!=='lineup')router.push(EDITOR_TOOLS.find(x=>x.id===t)?.href||'/')}}
    bar={bar} stage={stage} history={<VersionHistory versions={versions} current={showResult?currentId:null} onPick={id=>{const v=visuals.find(x=>x.id===id);if(v)pick(v)}}/>}
-   jobs={jobs} settings={settings} cost={cost} busy={!!busy} blocked={blocked} payer={provider} why={whyNot} onGenerate={()=>void generate()} note={note}/>
+   jobs={jobs} settings={settings} cost={cost} busy={!!busy} blocked={blocked} why={whyNot} onGenerate={()=>void generate()} note={note}/>
   {selected&&selected.status==='ready'&&<SharePanel open={shareOpen} onClose={()=>setShareOpen(false)} item={{kind:'visual',id:selected.id,title:selected.title,src:selected.src,mine:selected.mine!==false}}/>}
   {editCar&&editConfig&&<LineupCarDialog key={editCar.id} car={editCar} index={cars.indexOf(editCar)} config={editConfig} onPatch={patch=>update(editCar.id,patch)} onClose={()=>setCaptureId('')}/>}
   {libraryId&&<LineupSavedDialog saved={Array.from(savedMap.values())} cars={cars} targetId={libraryId} onClose={()=>setLibraryId('')} onPick={c=>{update(libraryId,{name:c.name,configurator:c.configurator,finish:c.finish,views:c.views.slice(0,2)});setLibraryId('')}}/>}

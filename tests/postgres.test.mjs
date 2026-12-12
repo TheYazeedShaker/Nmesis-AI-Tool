@@ -370,6 +370,11 @@ test('record_usage: allowance first, then packs soonest-expiring first, expired 
   assert.equal(Number((await balanceOf(org)).total),25);
   // The company's own key: 0 credits, provider "own key".
   assert.equal(Number((await record(0,'hold-record-0002','own key'))[0].charged),0);
+  // Work on the company's own key today: its credits on the real provider, no provider cost for Nmesis, marked in the details.
+  assert.equal(Number((await app`select accounts.record_usage(${org}::uuid,${USER_C},'studio.key_visuals',3::numeric,'openai',null,'hold-record-0010','{"action":"Key visual","own_key":true}'::jsonb) as charged`)[0].charged),3);
+  assert.equal(Number((await balanceOf(org)).total),22,'own-key work counts against the balance');
+  const [ownWork]=await admin`select -credits::int as credits, provider_cost_usd, details->>'own_key' as own from accounts.usage_ledger where org_id=${org} and ref='hold-record-0010'`;
+  assert.deepEqual({...ownWork},{credits:3,provider_cost_usd:null,own:'true'});
   for(const [why,run] of [['own key with credits',()=>record(5,'hold-record-0003','own key')],['fractional credits',()=>record(1.5,'hold-record-0004')],['negative credits',()=>record(-1,'hold-record-0005')],['unknown provider',()=>record(1,'hold-record-0006','somewhere')],['actor not a user id',()=>record(1,'hold-record-0007','openai','someone')],['feature outside the Studio',()=>record(1,'hold-record-0008','openai',USER_C,'configurator.cars_max')],['bad reference',()=>record(1,'x')]])
    await assert.rejects(run,/record_usage:/,why);
   // The Studio role reaches the ledger only through the function and the views.

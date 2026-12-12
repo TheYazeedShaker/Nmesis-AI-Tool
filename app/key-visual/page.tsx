@@ -303,7 +303,7 @@ export default function Studio(){
  function openRefine(){if(!shown)return;if(refinementOwner.current!==shown.id)adoptVersion(shown);setAreaOpen(false);setRefineOpen(true)}
  const enlargingNow=progress?.phase==='upscale';
  const working8k=lock||enlargingNow;
- const tierCost=(t:Tier)=>{const image=priceOf(creditInfo,imageCostKey(PROVIDER,MODEL,TIER_SIZE[t]),PROVIDER);if(t!=='8k'||image===null)return image;const up=priceOf(creditInfo,topazCost(TIER_EDGE['8k']),'topaz');return up===null?null:image+up};
+ const tierCost=(t:Tier)=>{const image=priceOf(creditInfo,imageCostKey(PROVIDER,MODEL,TIER_SIZE[t]));if(t!=='8k'||image===null)return image;const up=priceOf(creditInfo,topazCost(TIER_EDGE['8k']));return up===null?null:image+up};
  const tierCosts=Object.fromEntries(TIERS.map(t=>[t,tierCost(t)])) as Record<Tier,number|null>;
  // A quality the plan doesn't include stays visible with a lock and why (rule 20).
  const maxEdge=account?.maxEdge??TIER_EDGE['8k'];
@@ -314,9 +314,9 @@ export default function Studio(){
  const cost=tierCosts[tier];
  const billing=creditInfo?.billing[PROVIDER];
  const ready=shown?.status==='ready'&&!shown.example?shown:null;
- const areaCost=priceOf(creditInfo,googleImageCost(GEMINI_IMAGE_MODELS[0].id,'2048x1152'),'google');// Mask edit always runs on Gemini's recommended model (lib/image-models.ts MASK_EDIT_MODEL).
+ const areaCost=priceOf(creditInfo,googleImageCost(GEMINI_IMAGE_MODELS[0].id,'2048x1152'));// Mask edit always runs on Gemini's recommended model (lib/image-models.ts MASK_EDIT_MODEL).
  const upscaleCosts=upscalePrices(creditInfo,account?.maxEdge||7680);const upscaleFrom=upscaleCosts.find(c=>c.credits!==null)?.credits??null;
- const refineUnit=priceOf(creditInfo,imageCostKey(PROVIDER,MODEL,TIER_SIZE[tierOfSize(ready?.upscale?undefined:ready?.size)]),PROVIDER);
+ const refineUnit=priceOf(creditInfo,imageCostKey(PROVIDER,MODEL,TIER_SIZE[tierOfSize(ready?.upscale?undefined:ready?.size)]));
  const resultBusy=busy||areaBusy||readingReferences||!!managingVisual||creatingFilm;
  const meta=(n:number|null,from?:boolean)=>n===null?null:<span className="ds-btn-meta">· {from?'from ':''}{creditWords(n)}</span>;
  const versions:Version[]=results.map((r,i)=>({id:r.id,n:results.length-i,src:r.status==='ready'?r.src:undefined,quality:visualQualityLabel(r)==='High detail'?'high':'standard',used:typeof r.credits==='number'?r.credits:null,provider:r.provider||'openai',at:when(r.createdAt),label:r.title,
@@ -448,7 +448,7 @@ export default function Studio(){
    stage={<>{carStage}{resultStage}</>}
    history={<div className="kv-history" data-reserve={!historyLoaded||undefined}>{historyError&&<p className="ds-error" role="alert">{historyError}</p>}<VersionStrip versions={versions} current={stage==='result'?shown?.id||null:null} onPick={pickVersion}/></div>}
    settings={settings}
-   cost={cost} verb={generateVerb} busy={working8k||linking} onGenerate={startGenerate} blocked={blocked} payer={PROVIDER}
+   cost={cost} verb={generateVerb} busy={working8k||linking} onGenerate={startGenerate} blocked={blocked}
    why={whyNot}/>
 
   <Viewer items={viewing?.items||[]} index={viewing?viewing.index:null} onIndex={i=>setViewing(v=>v&&{...v,index:i})} onClose={()=>setViewing(null)}

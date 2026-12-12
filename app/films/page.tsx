@@ -23,7 +23,6 @@ import {studioFetch} from '@/lib/studio-fetch';
 import {FILM_MODELS,MOTIONS,SEEDANCE_IMAGE_MODEL,SEEDANCE_REFERENCE_MODEL,VIDEO_MODEL,filmDuration,filmModelInfo,type Film,type FilmDraft} from '@/lib/films';
 import {refreshCredits,useCredits,costLabel} from '@/components/credits';
 import {creditsLabel} from '@/lib/credits/words';
-import {OWN_KEY} from '@/lib/ds/words';
 import './editor-films.css';
 
 // Film in the one editor (Phase 3 group 2): the film or its starting frame in
@@ -176,7 +175,7 @@ function FilmStudio(){const router=useRouter(),showNames=providerNames(useAccoun
   </fieldset>}
   {film&&draft&&quoted&&<SettingsSection title="Estimate" section="tool">
    <p><span className="editor-films-price">{price}</span> <span className="ds-muted">for this film</span></p>
-   <p className="ds-help">{connection?.connected?OWN_KEY:w('Reserved when it starts, charged once Higgsfield accepts it')}. Price checked again before submission. A higher price requires your approval again.</p>
+   <p className="ds-help">{w('Reserved when it starts, charged once Higgsfield accepts it')}. Price checked again before submission. A higher price requires your approval again.</p>
    <Checkbox label="I approve this source image, storyboard and estimated cost." checked={approved} onChange={e=>setApproved(e.target.checked)}/>
    <span className="editor-row"><Button size="sm" kind="quiet" icon={<RefreshCw aria-hidden="true"/>} busy={busy==='quote'} disabled={isBusy&&busy!=='quote'} onClick={()=>void action('quote')}>Refresh estimate</Button></span>
   </SettingsSection>}
@@ -192,7 +191,7 @@ function FilmStudio(){const router=useRouter(),showNames=providerNames(useAccoun
   <EditorScreen tool="films" onTool={t=>{const href=EDITOR_TOOLS.find(x=>x.id===t)?.href;if(href&&t!=='films')router.push(href)}}
    bar={bar} stage={stage}
    history={<VersionHistory versions={versions} current={selected||null} onPick={id=>{const f=films.find(x=>x.id===id);if(f)void choose(f)}} onCancel={cancelInHistory?id=>void action('cancel',films.find(f=>f.id===id)):undefined}/>}
-   loading={loading} settings={settingsPanel} cost={cost} verb={verb} busy={generateBusy} why={why} blocked={blocked} payer="higgsfield" onGenerate={onGenerate} note={note}/>
+   loading={loading} settings={settingsPanel} cost={cost} verb={verb} busy={generateBusy} why={why} blocked={blocked} onGenerate={onGenerate} note={note}/>
   <input ref={uploadInput} className="editor-films-hidden" type="file" hidden tabIndex={-1} aria-hidden="true" accept="image/png,image/jpeg,image/webp" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void uploadFrame(file)}}/>
   {film?.videoUrl&&draft&&<FilmExportDialog open={exportOpen} onClose={()=>setExportOpen(false)} videoUrl={film.videoUrl} brand={draft.brand} tagline={draft.tagline} onBrand={brand=>setDraft({...draft,brand})} onTagline={tagline=>setDraft({...draft,tagline})} shape={shape} onShape={setShape} exporting={exporting} onExport={()=>void makeExport()} onCancel={()=>exportController.current?.abort()}/>}
   <FilmConnectionDialog open={settings} onClose={()=>setSettings(false)} connection={connection} words={w} busy={isBusy} saving={busy==='key'} error={settings?error:''} onSave={saveKey} onRemove={removeConnection}/>
