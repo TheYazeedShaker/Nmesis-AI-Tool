@@ -44,12 +44,10 @@ test('cards say the tool and a plain quality, never the provider or model (F-050
   assert.equal(visualQualityLabel({ width: 3840, height: 2160 }), 'High detail');
   assert.equal(visualQualityLabel({ size: '4096x2304' }), 'High detail');
   assert.equal(visualQualityLabel({}), 'Standard');
-  // The result's line itself names no provider; "Made with …" follows it only
-  // for staff and companies using their own keys.
+  // The result's line names no provider; Key visual names none to anyone (owner item 9, 2026-12-12).
   const page = read('app/key-visual/page.tsx');
   assert.match(page, /<span className="ds-muted">\{visualToolLabel\(r\)\} · \{visualQualityLabel\(r\)\}/);
-  assert.match(page, /\{r\.provider&&showProvider&&<span className="ds-muted">Made with /);
-  assert.match(page, /const showProvider=providerNames\(account\)/);
+  assert.doesNotMatch(page, /Made with|providerNames|showProvider|VisualsEngine|Nano Banana|Higgsfield ·/);
   assert.match(read('components/studio-account.tsx'), /export const providerNames=\(account:AccountSummary\|null\)=>!!account&&\(account\.staff\|\|account\.features\['studio\.own_keys'\]===true\)/);
   assert.doesNotMatch(page, /'Creating with Higgsfield'|ChatGPT \/ OpenAI'\)\}\{r\.status/);
 });
@@ -76,7 +74,9 @@ test('an ended plan says it has ended and to ask Nmesis, never "Available on <th
 
 test('a teammate\'s work in progress does not ask this person to keep the page open (F-034 as it really is)', () => {
   const page = read('app/key-visual/page.tsx');
-  assert.match(page, /r\.mine===false\?<>Someone in your company started this visual\.<br\/>It appears here when it is ready\.<\/>:<>Lighting, materials and atmosphere\.<br\/>Keep this page open while it renders\.<\/>/);
+  // A teammate's: a plain status. Your own: the progress, which asks to keep the page open (components/editor/kv-progress.tsx).
+  assert.match(page, /r\.mine===false\n?\s*\?<State kind="empty" icon=\{<RotateCw className="ds-spin-icon" aria-hidden="true"\/>\} title="Creating your visual"><span role="status">Someone in your company started this visual\.<br\/>It appears here when it is ready\.<\/span><\/State>/);
+  assert.match(read('components/editor/kv-progress.tsx'), /keep this page open/);
   assert.match(page, /Open the Studio within seven days so the finished image can be saved to your library\./);
   assert.doesNotMatch(page, /archive the finished image/);
   assert.match(read('lib/visual-library.ts'), /mine:x\.owner===ctx\.prefix/);

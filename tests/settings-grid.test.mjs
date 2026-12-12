@@ -45,8 +45,8 @@ test('chips, swatches and the quality cards: the choices wrap; the credits drop 
   const css = read('app/editor.css');
   assert.match(rule(css, '.editor-swatch-list, .editor-chip-list'), /display: flex; flex-wrap: wrap; align-items: center; gap: var\(--ds-space-8\); min-width: 0;/);
   assert.match(rule(css, '.editor-quality-label'), /flex-wrap: wrap;/, 'the credits drop under the name in a narrow panel');
-  // How many: one segmented group in the Format section.
-  assert.match(read('app/key-visual/page.tsx'), /<SettingsSection title="How many" section="format">\n\s*<div className="ds-segmented editor-count" role="group" aria-label="How many visuals">/);
+  // Key visual's quality: the same quality cards, in the Format section (components/editor/kv-quality.tsx).
+  assert.match(read('components/editor/kv-quality.tsx'), /<SettingsSection title="Quality" section="format">\n\s*<RadioGroup legend="Quality" className="editor-quality">/);
 });
 
 test('every group of choices is a .ds-choices fieldset with its legend first, so the grid can place it', () => {

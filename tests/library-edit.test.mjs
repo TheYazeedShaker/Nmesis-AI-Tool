@@ -143,7 +143,10 @@ test('nothing in the Studio builds /editor?visual= by hand: only editorHref does
  assert.deepEqual(found,[],'build the editor link with editorHref(kind, id) from components/canvas/open-in-editor.tsx');
  assert.equal(editorAddresses(ONLY,readFileSync(path.join(rootPath,ONLY),'utf8')).length,1,'editorHref is the one place');
  // The tool pages and Projects reach it through the helper.
- for(const f of ['app/key-visual/page.tsx','app/lineup/page.tsx'])assert.match(readFileSync(path.join(rootPath,f),'utf8'),/<OpenInEditor visualId=/,`${f} opens results through OpenInEditor`);
+ assert.match(readFileSync(path.join(rootPath,'app/lineup/page.tsx'),'utf8'),/<OpenInEditor visualId=/,'app/lineup/page.tsx opens results through OpenInEditor');
+ // Key visual (owner item 11, 2026-12-12): a click opens the result full screen; its Edit (beside it and in the viewer) uses editorHref.
+ const kv=readFileSync(path.join(rootPath,'app/key-visual/page.tsx'),'utf8');
+ assert.match(kv,/const editLink=ready\?editorHref\('visual',ready\.id\):null;/);assert.match(kv,/const href=editorHref\('visual',item\.id\);if\(href\)router\.push\(href\)/);
  assert.match(readFileSync(path.join(rootPath,'components/workspace/library.tsx'),'utf8'),/editorHref\(w\.ref\.kind,w\.ref\.id\)/,'Projects’ Edit uses editorHref with the raw id');
 });
 

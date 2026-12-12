@@ -6,7 +6,7 @@ The automotive creative studio, exported as a standard Next.js codebase for GitH
 
 - Key visuals with OpenAI, Higgsfield and Google Nano Banana model selection.
 - Configurator picker, the configurator's exact frame ("Use this view", docs/real-frames.md) and reference uploads.
-- Pinterest inspiration import, reference matching, smart prompt planning and three reference priorities.
+- Reference import from any public image link (Pinterest, Behance or any page), reference matching, smart prompt planning and three reference priorities.
 - Multiple-car lineup visuals, image comparison, reference reuse, refinements of the selected version, and area editing.
 - Object selection, content-aware editing, extra refinement references, Topaz upscaling and external upscale imports.
 - Film Studio, car replacement, storyboard creation, shot generation and browser-based film assembly.
@@ -128,7 +128,7 @@ A company whose plan includes its own keys (`studio.own_keys`, Enterprise) may c
 
 Nmesis staff open a client's workspace only while that client's owner allows support access (Company settings, 7 days, renewable); it is read-only and every opening is listed for the owner.
 
-Select one of your company's configurators, turn the car and choose Use this view (the configurator's exact frame, fetched server to server; docs/real-frames.md), paste a Pinterest link or upload an inspiration, and generate. An iframe may be blocked by the configurator owner's embedding policy. Pinterest must expose a publicly retrievable image; a local inspiration upload remains available if it does not.
+Select one of your company's configurators and turn the car; Generate takes the configurator's exact view itself (fetched server to server; docs/real-frames.md). Add one reference (drop, browse, paste it anywhere on the screen, or paste a link to any image or page, such as a Pinterest pin or a Behance project), choose 1K, 2K, 4K or 8K, and generate. An iframe may be blocked by the configurator owner's embedding policy. A link must lead to a publicly retrievable image; a local upload remains available if it does not.
 
 ## Develop and verify
 
