@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import {Download,Scissors,Sparkles,Upload,ZoomIn} from 'lucide-react';
+import {Download,Scissors,Sparkles,Upload} from 'lucide-react';
 import {Button} from '@/components/ds/button';
 import {Banner} from '@/components/ds/shell';
 import {Field,Select,Switch} from '@/components/ds/field';
@@ -18,7 +18,7 @@ import {thumb} from './thumbs';
 // synthetic data, for the owner's yes. /design-system/proposals/editor-<tool>.
 
 const ACCOUNT={user:{email:'alex@example.test'},org:{id:'c1',name:'Demo Company'},role:'owner',orgs:[{id:'c1',name:'Demo Company'},{id:'c4',name:'Test Dealers'}],switcher:null,staff:false,viewingAs:false,supportUntil:null,internal:false,
- plan:{name:'Enterprise',legacy:false,none:false},features:Object.fromEntries(['studio.key_visuals','studio.lineups','studio.area_edit','studio.upscale','studio.film','studio.swap','studio.storyboards','studio.smart_reference'].map(k=>[k,true])),
+ plan:{name:'Enterprise',legacy:false,none:false},features:Object.fromEntries(['studio.key_visuals','studio.lineups','studio.area_edit','studio.film','studio.swap','studio.storyboards','studio.smart_reference'].map(k=>[k,true])),
  upsell:{},maxEdge:3840,workspace:{open:true,libraryOpen:true,libraryUntil:null}} as unknown as AccountSummary;
 const CREDITS={unlimited:false,meter:{used:1700,left:300,held:0,percent:85,level:80,periodFrom:null,periodTo:null,resetsOn:'5 Dec'},prices:{},billing:{},ignoredKeys:null,usage:true} as unknown as CreditOverview;
 const OPTIONS:ConfiguratorOptions={
@@ -46,7 +46,7 @@ export function EditorProposal({tool:initial}:{tool:EditorTool}){
  const history=versions(tool==='visuals'?0:tool==='lineup'?7:tool==='films'?3:tool==='swap'?9:5,4,tool==='storyboard'?'Draft':tool==='films'?'Cut':undefined);
  const shown=history.find(v=>v.id===current)||history[1];
  const resultActions=tool==='visuals'||tool==='lineup'
-  ?<><Button size="sm" kind="quiet" icon={<Scissors aria-hidden="true"/>}>Area edit <span className="ds-btn-meta">· 3 credits</span></Button><Button size="sm" kind="quiet" icon={<ZoomIn aria-hidden="true"/>}>Upscale <span className="ds-btn-meta">· 8 credits</span></Button><Button size="sm" kind="quiet" icon={<Download aria-hidden="true"/>} aria-label="Download"/></>
+  ?<><Button size="sm" kind="quiet" icon={<Scissors aria-hidden="true"/>}>Area edit <span className="ds-btn-meta">· 3 credits</span></Button><Button size="sm" kind="quiet" icon={<Download aria-hidden="true"/>} aria-label="Download"/></>
   :<Button size="sm" kind="quiet" icon={<Download aria-hidden="true"/>} aria-label="Download"/>;
  const bar=<>
   <NameField value={name} onChange={setName}/>

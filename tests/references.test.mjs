@@ -59,7 +59,7 @@ before(async()=>{
  s3=await startS3();
  Object.assign(process.env,{S3_REGION:'eu-central-1',S3_BUCKET:'studio-test',S3_ENDPOINT:s3.url,S3_FORCE_PATH_STYLE:'true',S3_ACCESS_KEY_ID:'local',S3_SECRET_ACCESS_KEY:'local-secret',KEY_ENCRYPTION_SECRET:'5e'.repeat(32)});
  globalThis.fetch=async(url,init)=>{const u=String(url instanceof Request?url.url:url);if(u.startsWith(s3.url))return realFetch(url,init);libraryCalls.push(u);if(libraryAnswer){const r=await libraryAnswer(new URL(u),init);if(r)return r}throw new Error('Requests to this host are not allowed in this test.')};
- const features=Object.fromEntries(['studio.enabled','studio.key_visuals','studio.lineups','studio.area_edit','studio.object_select','studio.pinterest','studio.smart_reference','studio.upscale','studio.film','studio.swap','studio.storyboards','studio.own_keys'].map(k=>[k,true]));
+ const features=Object.fromEntries(['studio.enabled','studio.key_visuals','studio.lineups','studio.area_edit','studio.object_select','studio.pinterest','studio.smart_reference','studio.film','studio.swap','studio.storyboards','studio.own_keys'].map(k=>[k,true]));
  state.db=sqliteDatabase();
  state.directory=memoryDirectory({
   orgs:[{id:ORG_A,name:'Company A',kind:'client'}],

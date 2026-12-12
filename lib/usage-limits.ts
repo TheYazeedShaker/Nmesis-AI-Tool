@@ -4,7 +4,7 @@
 // day, so one runaway script or a shared login can't empty a month in an hour or fill storage.
 //
 // The config: change the numbers here, nowhere else.
-//   - generation: every paid action that makes a picture, a film or an upscale (one credit
+//   - generation: every paid action that makes a picture or a film (one credit
 //     hold each, lib/credits/charge.ts). Quick text help (creative directions, smart prompts,
 //     image and reference checks, story plans) is not counted: its credits already cover it.
 //   - upload: every file a person brings in (the signed upload ticket, app/api/uploads; the
@@ -156,7 +156,7 @@ export async function giveBackUsage(db:Db,org:string,counted:UsageCounted,log=(m
 // are not uploads.
 export function uploadCount(target:string):{files:0|1}|null{
  if(/^\/api\/assets\/[a-z0-9-]{8,80}\/original$/.test(target))return {files:0};
- if(['/api/assets','/api/swap-source','/api/upscale-import','/api/brand-kit/logos','/api/brand-fonts'].includes(target)||/^\/api\/storyboards\/[a-z0-9-]{8,80}\/video$/.test(target))return {files:1};
+ if(['/api/assets','/api/swap-source','/api/brand-kit/logos','/api/brand-fonts'].includes(target)||/^\/api\/storyboards\/[a-z0-9-]{8,80}\/video$/.test(target))return {files:1};
  return null;
 }
 type UploadCtx={DB?:Db;org:string;account:{org:{kind:string};entitlements?:PlanOf}};

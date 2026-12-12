@@ -10,23 +10,20 @@ export const PROVIDER_NAMES=['OpenAI','ChatGPT','GPT','Higgsfield','Google','Gem
 export const PROVIDER_PATTERN=new RegExp(`\\b(${PROVIDER_NAMES.map(n=>n.replace(/ /g,'\\s+')).join('|')})\\b`,'i');
 
 // Image engines (key visuals, line-ups, area edits): the provider choice.
-export type Engine='openai'|'google'|'higgsfield';
-export const ENGINE_LABEL:Record<Engine,string>={openai:'Studio',google:'Reference match',higgsfield:'Campaign look'};
+export type Engine='openai'|'google';
+export const ENGINE_LABEL:Record<Engine,string>={openai:'Studio',google:'Reference match'};
 // Image models, by id: a plain quality name.
 const IMAGE_MODEL_LABEL:Record<string,string>={
  'gpt-image-2.6-sunburst':'High detail','gpt-image-2.6-flare':'Fast',
  'gemini-3-pro-image':'High detail','gemini-nano-banana-2.1':'Fast',
- 'marketing-studio/image/sunburst':'High detail','marketing-studio/image/flare':'Fast',
 };
-export const imageModelLabel=(id:string|undefined|null)=>(id&&IMAGE_MODEL_LABEL[id])||(id&&/grok/i.test(id)?'Quick · up to 2K':'Standard');
+export const imageModelLabel=(id:string|undefined|null)=>(id&&IMAGE_MODEL_LABEL[id])||'Standard';
 // Film models, by id.
 const FILM_MODEL_LABEL:[RegExp,string][]=[
  [/kling-video\/v3\.0\/pro/,'High detail'],[/kling-video\/v3\.0\/4k/,'4K'],[/kling-video\/v3\.0-turbo/,'Quick'],[/kling-video\/v3\.0/,'Standard'],
  [/kling/,'Single shot'],[/seedance-2\.0\/reference/,'From your car'],[/seedance-2\.0\/image/,'Animate image'],[/pixverse/,'Expressive'],
 ];
 export const filmModelLabel=(id:string|undefined|null)=>FILM_MODEL_LABEL.find(([re])=>id&&re.test(id))?.[1]||'Standard';
-// Upscale models: their own variant, without the maker.
-export const upscaleModelLabel=(m:{id:string;variant?:string;label:string})=>m.id==='bytedance'?'Simple':(m.variant||m.label).replace(/\b(Topaz|Gigapixel|ByteDance)\b\s*[·:-]?\s*/gi,'').replace(/^Upscale\s+/,'').trim()||'Standard';
 
 // Plain words for a message that came from a provider or names one (errors,
 // recovery, notices). The original belongs in the server log, not on screen.

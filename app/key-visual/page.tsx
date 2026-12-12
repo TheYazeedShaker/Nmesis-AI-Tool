@@ -3,7 +3,7 @@ import {LiveFrame} from '@/components/editor/live-frame';
 import {useState,useRef,useEffect,useCallback} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
-import {Camera,Columns2,Download,Film,FileJson,FolderSync,ImagePlus,Info,KeyRound,LogIn,Maximize2,MoreHorizontal,PenLine,RefreshCw,RotateCw,Scissors,Share2,Sparkles,Trash2,Wand2,X,ZoomIn,ChartNoAxesColumn} from 'lucide-react';
+import {Camera,Columns2,Download,Film,FileJson,FolderSync,ImagePlus,Info,KeyRound,LogIn,Maximize2,MoreHorizontal,PenLine,RefreshCw,RotateCw,Scissors,Share2,Sparkles,Trash2,Wand2,X,ChartNoAxesColumn} from 'lucide-react';
 import {useBackoffPoll} from '@/lib/use-backoff-poll';
 import {studioFetch} from '@/lib/studio-fetch';
 import {importPinterestReference} from '@/lib/pinterest-client';
@@ -11,7 +11,7 @@ import {AccountNotices,UpsellChip,hasFeature,useAccount} from '@/components/stud
 import {visualQualityLabel,visualToolLabel} from '@/lib/visual-labels';
 import {plainProviderText} from '@/lib/provider-words';
 import {clipboardImage,validateClipboardImage} from '@/lib/clipboard-image';
-import {GEMINI_IMAGE_MODELS,OPENAI_IMAGE_MODEL,refinementReferenceLimit,type ImageProvider} from '@/lib/image-models';
+import {GEMINI_IMAGE_MODELS,MAX_REFINEMENT_REFERENCES,OPENAI_IMAGE_MODEL,type ImageProvider} from '@/lib/image-models';
 import {VisualComparison,compareOptions,type CompareWith} from '@/components/visual-comparison';
 import {ImageDownload} from '@/components/image-download';
 import {ConnectionSettings,type ConnectionStatus} from '@/components/connection-settings';
@@ -23,14 +23,12 @@ import {SmartReviewView} from '@/components/smart-reference';
 import {addReference,clearPicked,removeReference,trayItems,updateReference,useReferenceTray,type TrayItem} from '@/lib/reference-tray';
 import {toolOpen} from '@/lib/tools';
 import {SharePanel} from '@/components/share/share-panel';
-import {UpscalePanel} from '@/components/upscale-panel';
 import {costLabel,refreshCredits,useCredits} from '@/components/credits';
-import {googleImageCost,openaiImageCost,topazCost} from '@/lib/credits/words';
-import {credits as creditWords,upsellWords} from '@/lib/ds/words';
+import {googleImageCost,openaiImageCost} from '@/lib/credits/words';
+import {credits as creditWords} from '@/lib/ds/words';
 import {useConfiguratorPresets,isDemoConfigurator,mergePresets} from '@/lib/configurator-presets';
 import {NOT_CONNECTED} from '@/lib/frame-words';
 import {VIEWS,localDirections,safePinterest,type View,type Direction,type Visual,type Asset} from '@/lib/studio';
-import type {TopazJob} from '@/lib/topaz';
 import {uploadReference} from '@/lib/reference-upload';
 import {Button,IconButton,buttonClass} from '@/components/ds/button';
 import {Banner} from '@/components/ds/shell';
@@ -47,7 +45,7 @@ import {ConfiguratorStage,CostBadge,SaveToProject,type Version} from '@/componen
 import {iframeConfigurator,restoreFrames} from '@/components/editor/iframe-configurator';
 import type {ConfiguratorAdapter} from '@/components/editor/configurator';
 import {useProject} from '@/components/editor/use-project';
-import {imageCostKey,priceOf,upscalePrices} from '@/components/editor/visuals-engine';
+import {imageCostKey,priceOf} from '@/components/editor/visuals-engine';
 import {KeyVisualReference} from '@/components/editor/kv-reference';
 import {OutputQuality,TIERS,TIER_EDGE,TIER_SIZE,tierOfSize,type Tier} from '@/components/editor/kv-quality';
 import {GenerationProgress,type ProgressPhase} from '@/components/editor/kv-progress';
@@ -57,26 +55,22 @@ import './editor-visuals.css';
 // Key visual in the one editor (owner's pass, 2026-12-12). The canvas shows the car (the live configurator,
 // through the adapter) or the result, with the result's own actions right under the picture and the
 // versions under them once there are two. The panel holds only what the person decides: one reference
-// (drop, browse, paste anywhere, or a link to any image or page) and the quality (1K to 8K, each with its
+// (drop, browse, paste anywhere, or a link to any image or page) and the quality (1K to 4K, each with its
 // credits). Everything else is fixed and never shown: the image engine (OpenAI), matching the reference
 // faithfully, and the written brief. Generate takes the configurator's current view itself.
 
 const DEFAULT_BRIEF='Create a premium automotive key visual using the Pinterest image for art direction, environment, lighting and atmosphere. Preserve the exact vehicle, angle, paint and trim from the configurator. Integrate the car naturally with matching perspective, grounded contact shadows and believable reflections. Remove all configurator controls and interface elements.';
 // Fixed for this screen (owner items 7–9): one engine, reference matching always on.
 const PROVIDER='openai' as const,MODEL=OPENAI_IMAGE_MODEL,REFERENCE_MODE='match-inspiration' as const;
-// The 8K step (app/api/topaz/jobs): checked every few seconds, never for longer than this.
-const ENLARGE_CHECK_MS=6000,ENLARGE_LIMIT_MS=15*60_000;
 type Status=ConnectionStatus;
 type Stage='car'|'result';
 type ModelContext={registerTool?:(tool:unknown,options:{signal:AbortSignal})=>unknown};
-type Progress={phase:ProgressPhase;startedAt:number;fromView:boolean;eightK:boolean;ids:string[]};
+type Progress={phase:ProgressPhase;startedAt:number;fromView:boolean;ids:string[]};
 async function responseJson(r:Response):Promise<any>{const d:any=await r.json().catch(()=>({error:'The connection was interrupted. Your draft is preserved.'}));if(!r.ok)throw new Error(d.error||'Request failed.');return d}
 // How the car view starts for a car: its explicit template setting (studio.car_settings).
 const startView=(c:Configurator):View=>c.template==='choose-view'?VIEWS[0]:{id:'empty',src:'',title:'Your chosen view',finish:'Colour and trim from the configurator'};
 function downloadJson(data:unknown,name:string){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 const when=(iso:string)=>{const d=new Date(iso);if(Number.isNaN(d.getTime()))return '';return d.toDateString()===new Date().toDateString()?d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})};
-const higgsDraft=(r:Visual)=>['draft','quoted'].includes(r.jobStatus||''),higgsUnknown=(r:Visual)=>['unknown','submitting'].includes(r.jobStatus||''),higgsRunning=(r:Visual)=>['queued','in_progress','archiving'].includes(r.jobStatus||'');
-const wait=(ms:number,signal:AbortSignal)=>new Promise<void>((resolve,reject)=>{const t=setTimeout(resolve,ms);signal.addEventListener('abort',()=>{clearTimeout(t);reject(new DOMException('Stopped.','AbortError'))},{once:true})});
 // A paste that belongs to a field (typing a link, a refinement) is the field's own.
 const editable=(t:EventTarget|null)=>t instanceof HTMLElement&&(t.isContentEditable||!!t.closest('input,textarea,select,[contenteditable="true"]'));
 
@@ -103,10 +97,9 @@ export default function Studio(){
  const [trashOpen,setTrashOpen]=useState(false),[deletedVisuals,setDeletedVisuals]=useState<Visual[]>([]),[trashLoading,setTrashLoading]=useState(false),[trashError,setTrashError]=useState(''),[managingVisual,setManagingVisual]=useState('');
  // The editor: what the canvas shows, the version in it, and the result's own dialogs.
  const [stage,setStage]=useState<Stage>('car');const [currentId,setCurrentId]=useState<string|null>(null);const [refineOpen,setRefineOpen]=useState(false);const [compareOpen,setCompareOpen]=useState<false|CompareWith>(false);
- const [creatingFilm,setCreatingFilm]=useState(false);const [shareOpen,setShareOpen]=useState(false);const [refinement,setRefinement]=useState('');const [refinementImages,setRefinementImages]=useState<RefinementReference[]>([]);const [readingReferences,setReadingReferences]=useState(false);const refinementOwner=useRef('');const imagePollIndex=useRef(0);const [upscaleOpen,setUpscaleOpen]=useState(false);const [areaOpen,setAreaOpen]=useState(false);const [areaBusy,setAreaBusy]=useState(false);
+ const [creatingFilm,setCreatingFilm]=useState(false);const [shareOpen,setShareOpen]=useState(false);const [refinement,setRefinement]=useState('');const [refinementImages,setRefinementImages]=useState<RefinementReference[]>([]);const [readingReferences,setReadingReferences]=useState(false);const refinementOwner=useRef('');const [areaOpen,setAreaOpen]=useState(false);const [areaBusy,setAreaBusy]=useState(false);
  // Generation progress: the real step, when it started, and the picture's load (the last step).
- const [progress,setProgress]=useState<Progress|null>(null);const [loadedSrc,setLoadedSrc]=useState('');const enlarging=useRef<AbortController|null>(null);
- useEffect(()=>()=>enlarging.current?.abort(),[]);
+ const [progress,setProgress]=useState<Progress|null>(null);const [loadedSrc,setLoadedSrc]=useState('');
  // Full screen: the reference or the result (components/ds/media.tsx Viewer: Escape closes, focus returns).
  const [viewing,setViewing]=useState<{items:MediaItem[];index:number;edit:boolean}|null>(null);
  const iframeRef=useRef<HTMLIFrameElement>(null);const assets=useRef(new Map<string,Asset>());const originals=useRef(new Map<string,string>());const pendingAssets=useRef(new Map<string,Promise<Asset>>());const working=useRef(false);
@@ -134,11 +127,9 @@ export default function Studio(){
  async function autoGenerate(){
   if(preparingRef.current||working.current||moodUpload||linking)return;
   if(!status?.generation){setConnectionOpen(true);return}if(!reference&&!link.trim()){setError('Add a reference first: a picture that shows the look you want.');return}
-  preparingRef.current=true;setPreparing(true);setError('');const version=captureVersion.current;const eightK=tier==='8k';
-  setProgress({phase:'view',startedAt:Date.now(),fromView:true,eightK,ids:[]});
+  preparingRef.current=true;setPreparing(true);setError('');const version=captureVersion.current;
+  setProgress({phase:'view',startedAt:Date.now(),fromView:true,ids:[]});
   try{
-   // 8K needs the enlargement step: check it can run before anything is spent.
-   if(eightK){const t=await studioFetch('/api/topaz/connection',{signal:AbortSignal.timeout(20_000)}).then(responseJson).catch(()=>null);if(!t?.available)throw new Error('8K isn’t available right now, so nothing was made. Choose 4K, or ask Nmesis.')}
    // A link typed but not added yet is added first.
    const ref=link.trim()?await addLink(link):reference;if(!ref)throw new Error(link.trim()?'The link couldn’t be added. Check it, or drop the picture instead.':'Add a reference first: a picture that shows the look you want.');
    let chosen=view;
@@ -150,7 +141,6 @@ export default function Studio(){
    if(version!==captureVersion.current)throw new Error('The vehicle changed. Choose its angle and generate again.');
    const made=await generate(undefined,{view:chosen,mood,pin:ref.provider==='pinterest'?pinOf.current.get(ref.key)||'':''});
    const first=made.find(v=>v.status==='ready');
-   if(first&&eightK){await enlarge(first)}
    setProgress(p=>p&&first?{...p,phase:'finish'}:null);
   }catch(e){setError((e as Error).message);setProgress(null)}
   finally{preparingRef.current=false;setPreparing(false)}
@@ -209,11 +199,11 @@ export default function Studio(){
  async function takeFrame(){const a=adapter.current;if(!a)throw new Error(NOT_CONNECTED);const version=captureVersion.current;const shot=await a.capture();if(version!==captureVersion.current)throw new Error('The vehicle changed. Choose its angle and generate again.');
   const chosen:View={id:shot.id,src:shot.url,title:shot.view||'Your chosen angle',finish:shot.finish||'Exact colour and trim from the configurator',...shot.frame?{frame:shot.frame}:{},...shot.stateKey?{stateKey:shot.stateKey}:{}};savedViews.current[configurator.id]=[chosen,...(savedViews.current[configurator.id]||[]).filter(v=>v.id!==chosen.id)].slice(0,6);return chosen}
  // Makes the image (or a refinement of `parent`) and returns what was saved.
- async function generate(parent?:Visual,prepared?:{view:View;mood:{src:string;name:string};pin?:string}):Promise<Visual[]>{const productView=prepared?.view||view;const moodReference=prepared?.mood;if(working.current)return [];if(!parent&&!productView.src){setError('Add a picture of the car before generating.');return []}if(!status?.generation){setError('Connect your AI key to generate.');return []}if(!parent&&!moodReference){setError('Add a reference first: a picture that shows the look you want.');return []}if(parent&&!refinement.trim()){say('Describe what you would like to change.','bad');return []}if(parent&&(readingReferences||refinementImages.length>refinementReferenceLimit(PROVIDER,MODEL))){say('Wait for your references to load.','bad');return []}
+ async function generate(parent?:Visual,prepared?:{view:View;mood:{src:string;name:string};pin?:string}):Promise<Visual[]>{const productView=prepared?.view||view;const moodReference=prepared?.mood;if(working.current)return [];if(!parent&&!productView.src){setError('Add a picture of the car before generating.');return []}if(!status?.generation){setError('Connect your AI key to generate.');return []}if(!parent&&!moodReference){setError('Add a reference first: a picture that shows the look you want.');return []}if(parent&&!refinement.trim()){say('Describe what you would like to change.','bad');return []}if(parent&&(readingReferences||refinementImages.length>MAX_REFINEMENT_REFERENCES)){say('Wait for your references to load.','bad');return []}
  working.current=true;setBusy(true);setError('');const originalRefinement=refinement;const originalReferences=parent?[...refinementImages]:[];const count=generationCount(visualCount,!!parent);const made:Visual[]=[];
- // A refinement keeps its version's size; a new image takes the chosen quality (8K is made at 4K first).
+ // A refinement keeps its version's size; a new image takes the chosen quality.
  const outputSize=parent?TIER_SIZE[tierOfSize(parent.upscale?undefined:parent.size)]:size;
- if(parent)setProgress({phase:'generate',startedAt:Date.now(),fromView:false,eightK:false,ids:[]});
+ if(parent)setProgress({phase:'generate',startedAt:Date.now(),fromView:false,ids:[]});
  try{
   // A configurator frame whose file has expired (regenerate, a variation, a saved angle) is taken again from its
   // reference first, through the frame route and the company's limits; it keeps its id.
@@ -225,50 +215,29 @@ export default function Studio(){
   const requests=Array.from({length:count},(_,i)=>({id:crypto.randomUUID(),title:parent?parent.title+' · refined':configurator.name+' · '+String(i+1).padStart(2,'0'),src:'',status:'pending' as const,createdAt:new Date().toISOString()}));
   // The new versions go to the front of the history; the first is shown while it is made.
   setResults(prev=>[...requests,...prev]);setCurrentId(requests[0].id);setStage('result');setAreaOpen(false);
-  setProgress(p=>({...(p||{startedAt:Date.now(),fromView:false,eightK:false}),phase:'generate',ids:requests.map(r=>r.id)}));
+  setProgress(p=>({...(p||{startedAt:Date.now(),fromView:false}),phase:'generate',ids:requests.map(r=>r.id)}));
   await Promise.all(requests.map(async(job,i)=>{try{const payload={...job,vehicle:parent?.vehicle||configurator.name,configurator:parent?.configurator||configurator.url,sourceId:product.id,moodId:inspiration.id,referenceMode:REFERENCE_MODE,brief:generationBrief,finish:parent?.finish||productView.finish,angle:parent?.angle||productView.title,scene:brief,variant:i,size:outputSize,provider:PROVIDER,generate:false,model:MODEL,pin:parent?.pin||safePinterest(prepared?.pin||'')||'',parentId:parent?.id,refinementReferenceIds:parent?refinementReferenceIds:undefined,refinement:parent?originalRefinement:undefined};const data=await submitSmartImage('/api/generate',payload);made.push(data.visual);setResults(prev=>prev.map(x=>x.id===job.id?data.visual:x))}catch(e){setResults(prev=>prev.map(x=>x.id===job.id?{...x,status:'failed',error:(e as Error).message}:x))}}));
   if(parent)setProgress(p=>p&&made.some(v=>v.status==='ready')?{...p,phase:'finish'}:null);
  }catch(e){setError((e as Error).message);setProgress(null)}finally{working.current=false;setBusy(false);refreshCredits()}
  return made}
- // 8K: the 4K image, enlarged by the Studio's upscale (app/api/topaz/jobs), checked every few seconds while
- // this page is open. The 4K image is saved either way; if the 8K step can't finish, it says so in words.
- async function enlarge(visual:Visual):Promise<Visual|null>{
-  enlarging.current?.abort();const controller=new AbortController();enlarging.current=controller;const signal=controller.signal;
-  setProgress(p=>p&&{...p,phase:'upscale',ids:[visual.id]});
-  try{
-   let job=(await responseJson(await studioFetch('/api/topaz/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:crypto.randomUUID(),parentId:visual.id,edge:TIER_EDGE['8k']}),signal:AbortSignal.any([signal,AbortSignal.timeout(65_000)])}))).job as TopazJob;
-   const until=Date.now()+ENLARGE_LIMIT_MS;
-   while(['submitting','queued','processing','archiving'].includes(job.status)){
-    if(Date.now()>until)throw new Error('It is taking longer than usual; it will appear under Upscale when it is ready.');
-    await wait(ENLARGE_CHECK_MS,signal);
-    job=(await responseJson(await studioFetch('/api/topaz/jobs/'+encodeURIComponent(job.id),{method:'POST',signal:AbortSignal.any([signal,AbortSignal.timeout(110_000)])}))).job as TopazJob;
-   }
-   if(job.status==='ready'&&job.visual){const big=job.visual;putImage(big);setCurrentId(c=>c===visual.id?big.id:c);return big}
-   throw new Error(job.error||'The enlargement could not finish.');
-  }catch(e){if((e as Error).name!=='AbortError')setError('Your 4K image is saved. The 8K version didn’t finish: '+plainProviderText((e as Error).message)+' You can try again with Upscale.');return null}
-  finally{if(enlarging.current===controller)enlarging.current=null;refreshCredits()}
- }
  function applyAsInspiration(visual:Visual){
   if(working.current||busy||areaBusy||preparing||readingReferences||managingVisual)return;
   const assetId=/^\/api\/assets\/([a-z0-9-]{8,80})/.exec(visual.src)?.[1];
   if(!assetId){say('This image can’t be used as a reference.','bad');return}
   addReference({key:'visual:'+visual.id,src:visual.src,name:visual.title||'Your visual',provider:'upload',assetId},{replace:true});
-  setAreaOpen(false);setUpscaleOpen(false);setRefineOpen(false);setStage('car');setError('');
+  setAreaOpen(false);setRefineOpen(false);setStage('car');setError('');
   say('This image is now your reference. Choose your car and generate when ready.','ok');
  }
  async function openDeleted(){setTrashOpen(true);setTrashLoading(true);setTrashError('');try{const d=await responseJson(await studioFetch('/api/visuals?deleted=1'));setDeletedVisuals(d.visuals);setTrashError(d.warning||'')}catch(e){setTrashError((e as Error).message)}finally{setTrashLoading(false)}}
  async function restoreDeleted(visual:Visual){if(working.current)return;working.current=true;setManagingVisual(visual.id);setTrashError('');try{await responseJson(await studioFetch('/api/visuals/'+visual.id,{method:'POST'}));setDeletedVisuals(prev=>prev.filter(v=>v.id!==visual.id));await refreshResults();say('Image restored.','ok')}catch(e){setTrashError((e as Error).message);say((e as Error).message,'bad')}finally{working.current=false;setManagingVisual('')}}
- async function removeVisual(visual:Visual){if(working.current||areaBusy||readingReferences||preparing||creatingFilm)return;working.current=true;setManagingVisual(visual.id);try{await responseJson(await studioFetch('/api/visuals/'+visual.id,{method:'DELETE'}));setResults(prev=>prev.filter(v=>v.id!==visual.id));if(currentId===visual.id){setCurrentId(null);setAreaOpen(false)}if(shown?.id===visual.id){setAreaOpen(false);setRefineOpen(false);setUpscaleOpen(false)}toaster.toast({message:'Moved to Deleted images.',kind:'ok',action:{label:'Undo',run:()=>void restoreDeleted(visual)}})}catch(e){say((e as Error).message,'bad')}finally{working.current=false;setManagingVisual('')}}
+ async function removeVisual(visual:Visual){if(working.current||areaBusy||readingReferences||preparing||creatingFilm)return;working.current=true;setManagingVisual(visual.id);try{await responseJson(await studioFetch('/api/visuals/'+visual.id,{method:'DELETE'}));setResults(prev=>prev.filter(v=>v.id!==visual.id));if(currentId===visual.id){setCurrentId(null);setAreaOpen(false)}if(shown?.id===visual.id){setAreaOpen(false);setRefineOpen(false)}toaster.toast({message:'Moved to Deleted images.',kind:'ok',action:{label:'Undo',run:()=>void restoreDeleted(visual)}})}catch(e){say((e as Error).message,'bad')}finally{working.current=false;setManagingVisual('')}}
  async function cleanEmpty(){if(working.current)return;working.current=true;setCleaningEmpty(true);try{const d=await responseJson(await studioFetch('/api/visuals/cleanup',{method:'POST'}));await refreshResults();say(d.removed?d.removed+' empty entries removed. Finished images are preserved.':'No empty drafts to remove.','ok')}catch(e){setHistoryError((e as Error).message)}finally{working.current=false;setCleaningEmpty(false)}}
  function exportBrief(){downloadJson({vehicle:configurator.name,configurator:configurator.url,view:{title:view.title,finish:view.finish},brief,direction:directions[direction],quality:tier.toUpperCase(),output:size,referenceStatus:reference?'Reference selected':'No reference',notes:'The car capture defines product identity. The reference defines camera, lens, composition, light and mood.'},'nmesis-creative-brief.json')}
 
  const putImage=(visual:Visual)=>setResults(prev=>[visual,...prev.filter(x=>x.id!==visual.id)]);
- // Only the person who started a job checks on it, and only while they may change work: a viewer, staff viewing a client or an ended plan would be refused (check:ui).
- const imageWaiting=(v:Visual)=>v.provider==='higgsfield'&&higgsRunning(v)&&v.mine!==false&&mayChange;
- useBackoffPoll(async()=>{if(working.current)return 'same';const pending=results.filter(imageWaiting);if(!pending.length)return 'idle';const visual=pending[imagePollIndex.current++%pending.length];working.current=true;try{const d=await responseJson(await studioFetch(`/api/image-jobs/${visual.id}/refresh`,{method:'POST'}));putImage(d.visual);return d.visual.jobStatus!==visual.jobStatus?'changed':'same'}catch(e){setHistoryError((e as Error).message);return 'same'}finally{working.current=false}},{base:8000,max:48000,enabled:results.some(imageWaiting)});
  // Read saved status even after the original request/tab disconnects. Never resubmit.
  useEffect(()=>{
-  const pending=results.filter(v=>v.status==='pending'&&v.provider!=='higgsfield');if(!pending.length)return;
+  const pending=results.filter(v=>v.status==='pending');if(!pending.length)return;
   let canceled=false,checking=false,index=0;const controller=new AbortController();
   const check=async()=>{if(document.hidden||checking)return;checking=true;const visual=pending[index++%pending.length];
    try{const r=await studioFetch('/api/visuals/'+encodeURIComponent(visual.id),{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])});if(!r.ok)return;const d=await r.json() as {visual?:Visual},updated=d.visual;if(!canceled&&updated?.id===visual.id&&['ready','failed'].includes(updated.status))setResults(prev=>prev.map(v=>v.id===visual.id&&v.status==='pending'?updated:v))}catch(e){if(!canceled&&(e as Error).name!=='AbortError')setHistoryError('Could not check this render yet. Refresh the gallery to check again.')} finally{checking=false}
@@ -297,47 +266,38 @@ export default function Studio(){
  function pickVersion(id:string){
   if(areaBusy)return;const r=results.find(v=>v.id===id);if(!r)return;
   if(r.lineup){router.push('/lineup?visual='+r.id);return}
-  setCurrentId(r.id);setStage('result');setUpscaleOpen(false);setAreaOpen(false);setCompareOpen(false);
+  setCurrentId(r.id);setStage('result');setAreaOpen(false);setCompareOpen(false);
   if(r.status==='ready')adoptVersion(r);
  }
  function openRefine(){if(!shown)return;if(refinementOwner.current!==shown.id)adoptVersion(shown);setAreaOpen(false);setRefineOpen(true)}
- const enlargingNow=progress?.phase==='upscale';
- const working8k=lock||enlargingNow;
- const tierCost=(t:Tier)=>{const image=priceOf(creditInfo,imageCostKey(PROVIDER,MODEL,TIER_SIZE[t]));if(t!=='8k'||image===null)return image;const up=priceOf(creditInfo,topazCost(TIER_EDGE['8k']));return up===null?null:image+up};
+ const tierCost=(t:Tier)=>priceOf(creditInfo,imageCostKey(PROVIDER,MODEL,TIER_SIZE[t]));
  const tierCosts=Object.fromEntries(TIERS.map(t=>[t,tierCost(t)])) as Record<Tier,number|null>;
  // A quality the plan doesn't include stays visible with a lock and why (rule 20).
- const maxEdge=account?.maxEdge??TIER_EDGE['8k'];
+ const maxEdge=account?.maxEdge??TIER_EDGE['4k'];
  const tierLocks:Partial<Record<Tier,string>>={};
  for(const t of TIERS)if(account&&TIER_EDGE[t]>Math.max(maxEdge,TIER_EDGE['2k']))tierLocks[t]='Not on your plan. Ask Nmesis for larger pictures.';
- if(account&&!can('studio.upscale'))tierLocks['8k']=upsellWords(account.upsell['studio.upscale']||'Enterprise');
  useEffect(()=>{if(tierLocks[tier])setTier('2k')/* eslint-disable-line react-hooks/exhaustive-deps -- a quality that is no longer on the plan falls back once */},[account]);
  const cost=tierCosts[tier];
  const billing=creditInfo?.billing[PROVIDER];
  const ready=shown?.status==='ready'&&!shown.example?shown:null;
  const areaCost=priceOf(creditInfo,googleImageCost(GEMINI_IMAGE_MODELS[0].id,'2048x1152'));// Mask edit always runs on Gemini's recommended model (lib/image-models.ts MASK_EDIT_MODEL).
- const upscaleCosts=upscalePrices(creditInfo,account?.maxEdge||7680);const upscaleFrom=upscaleCosts.find(c=>c.credits!==null)?.credits??null;
  const refineUnit=priceOf(creditInfo,imageCostKey(PROVIDER,MODEL,TIER_SIZE[tierOfSize(ready?.upscale?undefined:ready?.size)]));
  const resultBusy=busy||areaBusy||readingReferences||!!managingVisual||creatingFilm;
  const meta=(n:number|null,from?:boolean)=>n===null?null:<span className="ds-btn-meta">· {from?'from ':''}{creditWords(n)}</span>;
  const versions:Version[]=results.map((r,i)=>({id:r.id,n:results.length-i,src:r.status==='ready'?r.src:undefined,quality:visualQualityLabel(r)==='High detail'?'high':'standard',used:typeof r.credits==='number'?r.credits:null,provider:r.provider||'openai',at:when(r.createdAt),label:r.title,
   status:r.status==='ready'?'ready':r.status==='failed'?'failed':'working',
-  stage:r.provider==='higgsfield'&&higgsDraft(r)?'Not started':r.provider==='higgsfield'&&higgsUnknown(r)?'Check original request':r.mine===false?'Started by someone in your company':'Creating your visual'}));
- const generateVerb=moodUpload?'Saving your reference…':linking&&!preparing?'Adding your link…':enlargingNow?'Enlarging to 8K…':preparing&&!busy?'Taking your view…':busy?'Generating…':'Generate';
+  stage:r.mine===false?'Started by someone in your company':'Creating your visual'}));
+ const generateVerb=moodUpload?'Saving your reference…':linking&&!preparing?'Adding your link…':preparing&&!busy?'Taking your view…':busy?'Generating…':'Generate';
  // The result's line: the tool and a plain quality; never the engine (owner item 9).
  const resultLine=(r:Visual)=>r.upscale?<span className="ds-muted">Upscale · {visualQualityLabel(r)}{r.width?<> · {r.width} × {r.height}</>:null}</span>
   :<span className="ds-muted">{visualToolLabel(r)} · {visualQualityLabel(r)}{r.width?<> · {r.width} × {r.height}</>:null}</span>;
  // The last step ends when the picture has loaded.
  useEffect(()=>{if(progress?.phase==='finish'&&(!ready||loadedSrc===ready.src))setProgress(null)},[progress,ready,loadedSrc]);
- const placeholder=(r:Visual)=>r.provider==='higgsfield'
-  ?<State kind={r.status==='failed'?'error':'empty'} icon={<Sparkles aria-hidden="true"/>} title={higgsDraft(r)?'Not started':higgsUnknown(r)?'Check original request':r.status==='failed'?'Generation could not finish':'Creating your visual'}
-    actions={<>{higgsUnknown(r)&&<Button disabled={busy} onClick={()=>void imageAction(r,'recover')}>Recover original request</Button>}{higgsRunning(r)&&<Button disabled={busy} icon={<RefreshCw aria-hidden="true"/>} onClick={()=>void imageAction(r,'refresh')}>Refresh image</Button>}</>}>
-    {r.error?plainProviderText(r.error):higgsDraft(r)?'This draft has not generated an image.':'Your request is saved. Open the Studio within seven days so the finished image can be saved to your library.'}</State>
-  :r.status==='pending'?(r.mine===false
+ const placeholder=(r:Visual)=>r.status==='pending'?(r.mine===false
    ?<State kind="empty" icon={<RotateCw className="ds-spin-icon" aria-hidden="true"/>} title="Creating your visual"><span role="status">Someone in your company started this visual.<br/>It appears here when it is ready.</span></State>
-   :progress&&progress.ids.includes(r.id)?<GenerationProgress phase={progress.phase} startedAt={progress.startedAt} fromView={progress.fromView} eightK={progress.eightK} src={progress.fromView?view.src||undefined:undefined}/>
+   :progress&&progress.ids.includes(r.id)?<GenerationProgress phase={progress.phase} startedAt={progress.startedAt} fromView={progress.fromView} src={progress.fromView?view.src||undefined:undefined}/>
    :<GenerationProgress phase="generate" startedAt={Date.parse(r.createdAt)||Date.now()}/>)
   :<State kind="error" title={r.jobStatus==='interrupted'?'Generation interrupted':'Generation could not finish'}>{r.error?plainProviderText(r.error):'Try again after checking your connection.'}</State>;
- async function imageAction(visual:Visual,action:string){if(working.current)return;working.current=true;setBusy(true);setError('');try{const data=await responseJson(await studioFetch(`/api/image-jobs/${visual.id}/${action}`,{method:'POST'}));putImage(data.visual)}catch(e){setError((e as Error).message)}finally{working.current=false;setBusy(false)}}
  const openFull=(items:MediaItem[],edit:boolean)=>setViewing({items,index:0,edit});
  const resultItem=(r:Visual):MediaItem=>({id:r.id,name:r.title,src:r.src,full:r.src,width:r.width,height:r.height});
 
@@ -346,7 +306,7 @@ export default function Studio(){
    <ConfiguratorStage frame={0} frames={0} onFrame={()=>undefined}>
     <LiveFrame frameRef={iframeRef} url={configurator.url} name={configurator.name} visible={stage==='car'} badge={!preparing}/>
    </ConfiguratorStage>
-   {progress?.phase==='view'&&stage==='car'&&<GenerationProgress overlay phase="view" startedAt={progress.startedAt} eightK={progress.eightK}/>}
+   {progress?.phase==='view'&&stage==='car'&&<GenerationProgress overlay phase="view" startedAt={progress.startedAt}/>}
   </div>}
   {mode!=='live'&&stage==='car'&&(view.src
    ?<figure className="editor-result">{/* eslint-disable-next-line @next/next/no-img-element -- private media on signed URLs */}
@@ -355,9 +315,8 @@ export default function Studio(){
  </>;
 
  const resultActions=ready&&<>
-  {can('studio.area_edit')?<Button size="sm" kind="quiet" aria-pressed={areaOpen} icon={<Scissors aria-hidden="true"/>} disabled={areaBusy||readingReferences||busy||enlargingNow} onClick={()=>{setAreaOpen(!areaOpen);setUpscaleOpen(false)}}>Mask edit {meta(areaCost)}</Button>:<span className="ds-row">Mask edit <UpsellChip feature="studio.area_edit" account={account}/></span>}
-  {can('studio.upscale')?<Button size="sm" icon={<ZoomIn aria-hidden="true"/>} disabled={areaBusy||readingReferences||busy||enlargingNow} onClick={()=>{setUpscaleOpen(true);setAreaOpen(false)}}>Upscale {meta(upscaleFrom,true)}</Button>:<span className="ds-row">Upscale <UpsellChip feature="studio.upscale" account={account}/></span>}
-  <Button size="sm" icon={<Wand2 aria-hidden="true"/>} disabled={busy||areaBusy||enlargingNow||!mayChange} onClick={openRefine}>Refine {meta(refineUnit)}</Button>
+  {can('studio.area_edit')?<Button size="sm" kind="quiet" aria-pressed={areaOpen} icon={<Scissors aria-hidden="true"/>} disabled={areaBusy||readingReferences||busy} onClick={()=>{setAreaOpen(!areaOpen)}}>Mask edit {meta(areaCost)}</Button>:<span className="ds-row">Mask edit <UpsellChip feature="studio.area_edit" account={account}/></span>}
+  <Button size="sm" icon={<Wand2 aria-hidden="true"/>} disabled={busy||areaBusy||!mayChange} onClick={openRefine}>Refine {meta(refineUnit)}</Button>
   {/* Film is Coming soon (lib/tools.ts): its button shows again when the tool opens. */}
   {toolOpen('films')&&<Button size="sm" icon={<Film aria-hidden="true"/>} busy={creatingFilm} disabled={areaBusy||readingReferences||busy} onClick={()=>void createLaunchFilm()}>Launch film</Button>}
  </>;
@@ -374,7 +333,7 @@ export default function Studio(){
       <img crossOrigin="anonymous" src={shown.src} alt={shown.title} onLoad={()=>setLoadedSrc(shown.src)} onError={()=>setLoadedSrc(shown.src)}/>
       <span className="kv-ref-hint" aria-hidden="true"><Maximize2/>Full screen</span>
      </button>
-     {progress&&(progress.phase==='upscale'&&progress.ids.includes(shown.id)||progress.phase==='finish'&&loadedSrc!==shown.src)&&<GenerationProgress overlay phase={progress.phase} startedAt={progress.startedAt} fromView={progress.fromView} eightK={progress.eightK}/>}
+     {progress&&progress.phase==='finish'&&loadedSrc!==shown.src&&<GenerationProgress overlay phase={progress.phase} startedAt={progress.startedAt} fromView={progress.fromView}/>}
     </span>
     {ready&&<div className="kv-result-actions" role="group" aria-label="This version">
      {compareWith.map(o=><Button key={o.id} size="sm" icon={<Columns2 aria-hidden="true"/>} onClick={()=>setCompareOpen(o.id)}>{o.id==='inspiration'?'Compare with reference':o.id==='car'?'Compare with car':'Compare with before'}</Button>)}
@@ -397,7 +356,7 @@ export default function Studio(){
    <button type="button" aria-pressed={stage==='result'} disabled={areaBusy} onClick={()=>setStage('result')}>Result</button>
   </div>
   {configurators.length>1&&<label className="editor-visuals-car-pick"><span className="ds-sr-only">Car</span>
-   <Select value={configurator.name} disabled={working8k||areaBusy} onChange={e=>{const c=configurators.find(x=>x.name===e.target.value);if(c)chooseConfigurator(c)}}>{configurators.map(c=><option key={c.id} value={c.name}>{c.name}</option>)}</Select></label>}
+   <Select value={configurator.name} disabled={lock||areaBusy} onChange={e=>{const c=configurators.find(x=>x.name===e.target.value);if(c)chooseConfigurator(c)}}>{configurators.map(c=><option key={c.id} value={c.name}>{c.name}</option>)}</Select></label>}
   <SaveToProject folders={project.folders} folderId={ready?project.folderOf('visual',ready.id):null} disabled={!ready||!project.ready||!!ready.lineup} onSave={f=>{if(ready)void project.save('visual',ready.id,f)}}/>
   <span className="editor-bar-actions">
    {stage==='result'&&ready&&<Button size="sm" kind="primary" icon={<Share2 aria-hidden="true"/>} onClick={()=>setShareOpen(true)}>Share</Button>}
@@ -429,8 +388,8 @@ export default function Studio(){
   <KeyVisualReference item={reference} onFile={file=>void receiveMood(file)} onRemove={()=>{if(reference)removeReference(reference.key);setMoodUploadError('')}}
    onOpen={()=>{if(reference)openFull([{id:reference.key,name:reference.name,src:reference.thumb||reference.src,full:reference.src}],false)}}
    link={link} onLink={v=>{setLink(v);setLinkError('')}} onAddLink={v=>void addLink(v)} linking={linking}
-   busy={moodUpload} error={moodUploadError||undefined} linkError={linkError||undefined} disabled={working8k||!mayChange}/>
-  <OutputQuality value={tier} onChange={t=>{if(!working8k)setTier(t)}} costs={tierCosts} locked={tierLocks} disabled={working8k}/>
+   busy={moodUpload} error={moodUploadError||undefined} linkError={linkError||undefined} disabled={lock||!mayChange}/>
+  <OutputQuality value={tier} onChange={t=>{if(!lock)setTier(t)}} costs={tierCosts} locked={tierLocks} disabled={lock}/>
   {billing==='internal'&&<p className="ds-help">{costLabel(creditInfo,cost,PROVIDER)||'No credits are used.'}</p>}
  </>;
  // Why Generate can't run yet, in words (it stays focusable and says so, rule 19).
@@ -448,7 +407,7 @@ export default function Studio(){
    stage={<>{carStage}{resultStage}</>}
    history={<div className="kv-history" data-reserve={!historyLoaded||undefined}>{historyError&&<p className="ds-error" role="alert">{historyError}</p>}<VersionStrip versions={versions} current={stage==='result'?shown?.id||null:null} onPick={pickVersion}/></div>}
    settings={settings}
-   cost={cost} verb={generateVerb} busy={working8k||linking||areaBusy} onGenerate={startGenerate} blocked={blocked}
+   cost={cost} verb={generateVerb} busy={lock||linking||areaBusy} onGenerate={startGenerate} blocked={blocked}
    why={whyNot}/>
 
   <Viewer items={viewing?.items||[]} index={viewing?viewing.index:null} onIndex={i=>setViewing(v=>v&&{...v,index:i})} onClose={()=>setViewing(null)}
@@ -462,22 +421,16 @@ export default function Studio(){
   </Dialog>
   {ready&&<SharePanel open={shareOpen} onClose={()=>setShareOpen(false)} item={{kind:'visual',id:ready.id,title:ready.title,src:ready.src,mine:ready.mine!==false}}/>}
   <ConnectionSettings open={connectionOpen} onOpenChange={setConnectionOpen} status={status} onUpdate={refreshStatus}/>
-  <Dialog open={upscaleOpen&&!!ready} onClose={()=>setUpscaleOpen(false)} title="Upscale" wide>
-   {ready&&<div className="ds-stack">
-    <p className="ds-help">{upscaleCosts.map(c=>c.credits===null?null:`${c.label} · ${creditWords(c.credits)}`).filter(Boolean).join(' · ')||'The cost shows before the upscale starts.'}</p>
-    <UpscalePanel key={ready.id} visual={ready} onSaved={v=>{putImage(v);setCurrentId(v.id);setRefinementImages([]);setRefinement('');refinementOwner.current=v.id;setUpscaleOpen(false);setCompareOpen('original');say('Enlarged version saved. Your original is preserved.','ok')}}/>
-   </div>}
-  </Dialog>
 
   <Dialog open={!!compareOpen&&!!ready} onClose={()=>setCompareOpen(false)} title="Compare" wide className="kv-compare-dialog">
    {ready&&compareOpen&&<VisualComparison key={ready.id+compareOpen} visual={ready} start={compareOpen}/>}
   </Dialog>
 
   <Dialog open={refineOpen&&!!ready} onClose={()=>{if(!readingReferences)setRefineOpen(false)}} title="Refine this version" wide
-   footer={<Button kind="primary" icon={<Sparkles aria-hidden="true"/>} busy={busy} disabled={readingReferences||refinementImages.length>refinementReferenceLimit(PROVIDER,MODEL)||!status?.generation||!refinement.trim()} onClick={()=>{const parent=ready;if(!parent)return;setRefineOpen(false);void generate(parent)}}>Create refined version{meta(refineUnit)}</Button>}>
+   footer={<Button kind="primary" icon={<Sparkles aria-hidden="true"/>} busy={busy} disabled={readingReferences||refinementImages.length>MAX_REFINEMENT_REFERENCES||!status?.generation||!refinement.trim()} onClick={()=>{const parent=ready;if(!parent)return;setRefineOpen(false);void generate(parent)}}>Create refined version{meta(refineUnit)}</Button>}>
    {ready&&<div className="ds-stack">
-    {can('studio.area_edit')&&<div><Button size="sm" icon={<Scissors aria-hidden="true"/>} disabled={busy||readingReferences} onClick={()=>{setRefineOpen(false);setStage('result');setAreaOpen(true);setUpscaleOpen(false)}}>Mask edit {meta(areaCost)}</Button></div>}
-    <RefinementReferences value={refinementImages} onChange={setRefinementImages} disabled={busy} limit={refinementReferenceLimit(PROVIDER,MODEL)} onPreparingChange={setReadingReferences}/>
+    {can('studio.area_edit')&&<div><Button size="sm" icon={<Scissors aria-hidden="true"/>} disabled={busy||readingReferences} onClick={()=>{setRefineOpen(false);setStage('result');setAreaOpen(true)}}>Mask edit {meta(areaCost)}</Button></div>}
+    <RefinementReferences value={refinementImages} onChange={setRefinementImages} disabled={busy} limit={MAX_REFINEMENT_REFERENCES} onPreparingChange={setReadingReferences}/>
     <Field label="What would you like to change?" count={{value:refinement.length,max:1000}}><Textarea rows={4} placeholder={refinementImages.length?'Use Reference 1 for the wheel details and Reference 2 for the material finish. Keep everything else unchanged…':'Match the reference shadows more closely, correct wheel details…'} value={refinement} onChange={e=>setRefinement(e.target.value)} maxLength={1000}/></Field>
     <p className="ds-help">Edits the version displayed in the canvas, preserving previous changes. Saves a new version and keeps this one.</p>
    </div>}

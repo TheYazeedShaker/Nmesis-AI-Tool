@@ -132,7 +132,7 @@ test('a failing counter refuses (503, plain words); before migration 0016 nothin
 test('which uploads count: files people bring in; an original counts its bytes; editor saves and mask edits do not',()=>{
  assert.deepEqual(uploadCount('/api/assets'),{files:1});
  assert.deepEqual(uploadCount('/api/assets/0123456789abcdef/original'),{files:0});
- for(const t of ['/api/swap-source','/api/upscale-import','/api/brand-kit/logos','/api/brand-fonts','/api/storyboards/0123456789abcdef/video'])assert.deepEqual(uploadCount(t),{files:1},t);
+ for(const t of ['/api/swap-source','/api/brand-kit/logos','/api/brand-fonts','/api/storyboards/0123456789abcdef/video'])assert.deepEqual(uploadCount(t),{files:1},t);
  for(const t of ['/api/edits','/api/area-edits','/api/visuals'])assert.equal(uploadCount(t),null,t);
 });
 
@@ -170,7 +170,7 @@ test('generations, through the real credits: counted before the hold, refused wi
  const holds=()=>db.raw.prepare('SELECT status FROM credit_holds').all().length;
  const used=()=>db.raw.prepare("SELECT used FROM usage_counts WHERE kind='generation'").get()?.used;
  assert.equal(charge.isGeneration(text),false);assert.equal(charge.isGeneration({cost:'google.text'}),false);
- for(const cost of ['openai.image.1k','google.image.pro.2k','topaz.upscale.4k',{micros:1_000_000}])assert.equal(charge.isGeneration({cost}),true,JSON.stringify(cost));
+ for(const cost of ['openai.image.1k','google.image.pro.2k',{micros:1_000_000}])assert.equal(charge.isGeneration({cost}),true,JSON.stringify(cost));
  // Two pictures at 10 credits each: both held and counted.
  await charge.reserveCredits(ctx,image);await charge.reserveCredits(ctx,image);
  assert.equal(used(),2);assert.equal(holds(),2);

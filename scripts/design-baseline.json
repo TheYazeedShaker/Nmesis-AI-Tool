@@ -1,33 +1,18 @@
 {
   "note": "What is wrong today, so nothing can get worse tomorrow. npm run check:design -- --list shows each one. Lower these by fixing screens; never raise one to make the check pass.",
-  "measured": "2026-11-18",
+  "measured": "2026-12-12",
   "counts": {
-    "app/films/films.css": {
-      "raw-colour": 150,
-      "raw-size": 237
-    },
     "app/globals.css": {
-      "raw-colour": 242,
-      "raw-size": 434
+      "raw-colour": 225,
+      "raw-size": 417
     },
     "app/lineup/lineup.css": {
       "raw-colour": 59,
       "raw-size": 91
     },
-    "app/storyboard/storyboard.css": {
-      "raw-colour": 60,
-      "raw-size": 113
-    },
     "app/studio-workspace.css": {
       "raw-colour": 68,
       "raw-size": 157
-    },
-    "app/swap/page.tsx": {
-      "unstyled-control": 1
-    },
-    "app/swap/swap.css": {
-      "raw-colour": 71,
-      "raw-size": 101
     },
     "components/ui/bubble.tsx": {
       "raw-colour": 4
@@ -65,9 +50,6 @@
     },
     "components/ui/tooltip.tsx": {
       "raw-size": 1
-    },
-    "components/visual-comparison.tsx": {
-      "unstyled-control": 2
     }
   }
 }

@@ -1,6 +1,6 @@
 // Loaded into the Studio server the UI harness starts (NODE_OPTIONS=--import):
 // every outgoing connection to anything but this machine is refused and logged
-// as "[no-network] blocked <host>". So no OpenAI, Google, Higgsfield, Topaz or
+// as "[no-network] blocked <host>". So no OpenAI, Google or
 // any other real service can be reached from a harness run, whatever a screen
 // asks for. The harness reads these lines and reports them.
 import net from 'node:net';

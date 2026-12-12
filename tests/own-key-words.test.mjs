@@ -35,7 +35,7 @@ test('the shared pieces show credits on every key: Generate, the cost label, the
   assert.match(credit, /<Coins size=\{12\} aria-hidden="true"\/>Used \{creditsLabel\(credits\)\}/);
   assert.match(parts, /\{used\?`Used \$\{creditWords\(credits\)\}`:creditWords\(credits\)\}/);
   // Nowhere does a page or the server treat a client's own key as free.
-  const pages = ['components/credits.tsx', 'components/editor/parts.tsx', 'components/editor/visuals-engine.tsx', 'components/editor/lineup-parts.tsx', 'app/storyboard/page.tsx', 'app/key-visual/page.tsx', 'app/films/page.tsx', 'components/workspace/pages.tsx', 'components/workspace/home.tsx', 'components/shell/account-page.tsx', 'components/shell/side-nav.tsx', 'lib/ds/words.ts', 'lib/credits/usage.ts'];
+  const pages = ['components/credits.tsx', 'components/editor/parts.tsx', 'components/editor/visuals-engine.tsx', 'components/editor/lineup-parts.tsx', 'app/key-visual/page.tsx', 'components/workspace/pages.tsx', 'components/workspace/home.tsx', 'components/shell/account-page.tsx', 'components/shell/side-nav.tsx', 'lib/ds/words.ts', 'lib/credits/usage.ts'];
   for (const f of pages) assert.doesNotMatch(read(f), /==='own key'|OWN_KEY_(?:TAG|PRICE|USED)|OWN_KEYS_|usedOwnKey|ownKeysLine/, f);
-  for (const f of ['components/connection-settings.tsx', 'components/google-connection.tsx', 'components/company/own-keys.tsx', 'components/editor/films-parts.tsx', 'components/editor/swap-parts.tsx', 'lib/ds/words.ts']) assert.doesNotMatch(read(f), /\b0 credits\b|key[^'.]*no credits|no credits[^'.]*key/i, f);
+  for (const f of ['components/connection-settings.tsx', 'components/google-connection.tsx', 'components/company/own-keys.tsx', 'lib/ds/words.ts']) assert.doesNotMatch(read(f), /\b0 credits\b|key[^'.]*no credits|no credits[^'.]*key/i, f);
 });

@@ -20,8 +20,8 @@ test('no tab capture remains anywhere in the app: no getDisplayMedia, no live-ca
  for(const gone of ['lib/live-capture.ts','lib/capture.ts','public/integration/nmesis-capture.js','integration/configurator-capture.js'])assert.ok(!existsSync(new URL(gone,ROOT)),gone);
 });
 
-test('the configurator\'s screenshot paths and their words are gone from the four tools; normal uploads stay',()=>{
- const tools=['app/key-visual/page.tsx','components/editor/lineup-capture.tsx','app/swap/page.tsx','components/editor/swap-parts.tsx','components/editor/storyboard-car.tsx'];
+test('the configurator\'s screenshot paths and their words are gone from the tools; normal uploads stay',()=>{
+ const tools=['app/key-visual/page.tsx','components/editor/lineup-capture.tsx'];
  for(const f of tools){
   const s=read(f);
   assert.doesNotMatch(s,/screenshot|Capture a browser tab|Capture browser tab|Capture a tab|share this tab|More ways to add the car|Paste the image|imageFromUrl|Drop, paste or upload a picture of the car|Drop, paste or upload a screenshot|Frame the car|Review your car reference|Crop out/i,f);
@@ -34,17 +34,15 @@ test('the configurator\'s screenshot paths and their words are gone from the fou
 });
 
 test('every tool\'s Use this view stores the configurator\'s frame and uses the stored file',()=>{
- const kv=read('app/key-visual/page.tsx'),line=read('components/editor/lineup-capture.tsx'),story=read('components/editor/storyboard-car.tsx'),swap=read('app/swap/page.tsx');
+ const kv=read('app/key-visual/page.tsx'),line=read('components/editor/lineup-capture.tsx');
  // Key visual: Generate takes the frame itself (owner item 4, 2026-12-12: no Use this view); it becomes the chosen view (its stored address).
  assert.match(kv,/const shot=await a\.capture\(\)/);assert.match(kv,/src:shot\.url/);
  assert.doesNotMatch(kv,/<UseThisView |captureView/);// Live mode: the frame already taken while the configurator still shows it (sameState), else a new one (owner, 2026-12-06).
  assert.match(kv,/if\(mode==='live'\)\{const a=adapter\.current;if\(view\.frame&&view\.stateKey&&a\?\.sameState&&await a\.sameState\(view\.stateKey\)\)chosen=view;else\{chosen=await takeFrame\(\);setView\(chosen\)\}\}/);
- // Line-up, Story and Swap: the stored frame's id is the car view, uncropped.
+ // Line-up: the stored frame's id is the car view, uncropped.
  // Line-up also keeps the frame's reference with its view, so an expired file can be taken again before generating.
  assert.match(line,/onPatch\(\{views:\[\.\.\.views,\{id:shot\.id,label:shot\.view\|\|'Configurator view',\.\.\.shot\.frame\?\{frame:shot\.frame\}:\{\}\}\]\}\)/);
- assert.match(story,/onViews\(\[\.\.\.views,\{id:shot\.id,label:shot\.view\|\|'Configurator view'\}\],'Saving car views…'\)/);
- assert.match(swap,/setRefs\(prev=>\[\.\.\.prev,\{id:shot\.id,label:shot\.view\|\|'Configurator view'\}\]\)/);
- for(const s of [kv,line,story,swap])assert.match(s,/iframeConfigurator\(/);
+ for(const s of [kv,line])assert.match(s,/iframeConfigurator\(/);
  // The button says "Use this view".
  assert.match(read('components/editor/parts.tsx'),/>Use this view<\/Button>/);
 });

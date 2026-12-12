@@ -35,62 +35,23 @@ export function geminiSize(value:unknown){
 }
 export type GoogleConnectionStatus={connected:boolean;keySetup:boolean;sponsored?:boolean;models:string[];checkedAt?:string;nmesis?:boolean;ownKeys?:boolean;available?:boolean};
 
-export const HIGGSFIELD_IMAGE_MODEL='xai/grok-imagine-image-2.0';
-export const HIGGSFIELD_IMAGE_MODELS=[
- {id:'marketing-studio/image/sunburst',label:'Marketing Studio · Sunburst 2.5',max4k:true,variableCost:true,maxImages:16},
- {id:'marketing-studio/image/flare',label:'Marketing Studio · Flare 2.5',max4k:true,variableCost:true,maxImages:16},
- {id:HIGGSFIELD_IMAGE_MODEL,label:'Grok Imagine 2.0',max4k:false,variableCost:false,maxImages:3},
-] as const;
-export const EXTERNAL_IMAGE_MODELS=[
- {label:'Nano Banana Pro',url:'https://higgsfield.ai/ai/image?model=nano-banana-pro'},
- {label:'Seedream',url:'https://higgsfield.ai/ai/image?model=seedream'},
-] as const;
-export type ImageProvider='openai'|'higgsfield'|'google';
+export type ImageProvider='openai'|'google';
 export const OPENAI_IMAGE_SIZES=['1536x864','2048x1152','3840x2160'] as const;
-export function higgsImageModel(model:unknown=HIGGSFIELD_IMAGE_MODEL){
- const found=HIGGSFIELD_IMAGE_MODELS.find(m=>m.id===model);
- if(!found)throw new Error('This image model is not connected to the studio. Choose Sunburst, Flare or Grok.');
- return found;
-}
 export function imageSettings(provider:unknown,size:unknown,model?:unknown){
  if(provider==='google'){const info=geminiImageModel(model);geminiSize(size);return {provider:'google' as ImageProvider,size:size as string,model:info.id}}
- if(provider!==undefined&&provider!=='openai'&&provider!=='higgsfield')throw new Error('Choose OpenAI or Higgsfield.');
- const selected=provider==='higgsfield'?'higgsfield':'openai';
+ if(provider!==undefined&&provider!=='openai')throw new Error('Choose OpenAI or Google.');
  const value=typeof size==='string'?size:'2048x1152';
- const info=selected==='higgsfield'?higgsImageModel(model??HIGGSFIELD_IMAGE_MODEL):null;
- const allowed=info?['1024x576','2048x1152',...(info.max4k?['3840x2160']:[])]:OPENAI_IMAGE_SIZES;
- if(!allowed.includes(value as never))throw new Error(info?'Choose a supported output size. Grok supports 1K or 2K; Sunburst and Flare also support 4K.':'Choose Preview, 2K or 4K.');
- return {provider:selected as ImageProvider,size:value,model:info?.id??openaiImageModel(model).id};
-}
-export function higgsImageBody(prompt:string,size:string,imageUrls:string[],model:unknown=HIGGSFIELD_IMAGE_MODEL){
- imageSettings('higgsfield',size,model);const info=higgsImageModel(model);
- if(imageUrls.length<2||imageUrls.length>info.maxImages)throw new Error(`This model accepts 2–${info.maxImages} images in the studio, including the car, inspiration and previous visual.`);
- return{prompt,image_urls:imageUrls,resolution:size==='3840x2160'?'4k':size==='2048x1152'?'2k':'1k',aspect_ratio:'16:9',quality:info.max4k?'high':'medium',...(info.max4k?{enhance_prompt:false,moderation:'auto'}:{})};
-}
-
-// The video connection as the pages see it (lib/film-server.ts connectionState).
-export type HiggsBudget={connected:boolean;sponsored:boolean;ownKeys?:boolean;nmesis?:boolean;available?:boolean};
-
-// What a token-priced Higgsfield image records as its provider estimate (USD micros).
-// Its credits come from the cost table instead (lib/credits/pricing.ts).
-export const TOKEN_IMAGE_RESERVATION=2_000_000;
-export function tokenImagePricing(result:unknown){
- const d=result as {type?:unknown;pricing_description?:unknown};
- if(d?.type!=='description'||typeof d.pricing_description!=='string'||!d.pricing_description.trim()||d.pricing_description.length>4000)throw new Error('Higgsfield did not return readable usage pricing. No generation was started.');
- return d.pricing_description.trim();
+ if(!OPENAI_IMAGE_SIZES.includes(value as never))throw new Error('Choose Preview, 2K or 4K.');
+ return {provider:'openai' as ImageProvider,size:value,model:openaiImageModel(model).id};
 }
 
 // Studio attachment cap leaves room for the product, inspiration and base visual.
 export const MAX_REFINEMENT_REFERENCES=6;
-export function refinementReferenceLimit(provider:ImageProvider,model?:string){
- return provider==='higgsfield'?Math.min(MAX_REFINEMENT_REFERENCES,higgsImageModel(model).maxImages-3):MAX_REFINEMENT_REFERENCES;
-}
-export function refinementReferences(value:unknown,hasParent:boolean,provider:ImageProvider,model?:string):string[]{
+export function refinementReferences(value:unknown,hasParent:boolean):string[]{
  if(value===undefined)return [];
  if(!Array.isArray(value)||value.some(id=>typeof id!=='string'||!/^[a-z0-9-]{8,80}$/.test(id)))throw new Error('Choose valid refinement reference images.');
  if(value.length&&!hasParent)throw new Error('Open a saved visual before adding refinement references.');
- const limit=refinementReferenceLimit(provider,model);
- if(value.length>limit)throw new Error(limit?`Use up to ${limit} refinement references.`:'Choose ChatGPT, Sunburst or Flare to use extra refinement references.');
+ if(value.length>MAX_REFINEMENT_REFERENCES)throw new Error(`Use up to ${MAX_REFINEMENT_REFERENCES} refinement references.`);
  if(new Set(value).size!==value.length)throw new Error('Remove duplicate refinement references.');
  return value;
 }

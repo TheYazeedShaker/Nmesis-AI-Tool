@@ -24,7 +24,7 @@ const ACCOUNT={
  user:{email:'alex@example.test'},org:{id:'c1',name:'Demo Company'},role:'owner',
  orgs:[{id:'c1',name:'Demo Company'},{id:'c4',name:'Test Dealers'}],switcher:null,staff:false,viewingAs:false,supportUntil:null,internal:false,
  plan:{name:'Growth',legacy:false,none:false},
- features:{'studio.key_visuals':true,'studio.lineups':true,'studio.area_edit':true,'studio.object_select':true,'studio.pinterest':true,'studio.smart_reference':true,'studio.upscale':true,'studio.film':false,'studio.swap':false,'studio.storyboards':false,'studio.own_keys':false},
+ features:{'studio.key_visuals':true,'studio.lineups':true,'studio.area_edit':true,'studio.object_select':true,'studio.pinterest':true,'studio.smart_reference':true,'studio.film':false,'studio.swap':false,'studio.storyboards':false,'studio.own_keys':false},
  upsell:{'studio.film':'Enterprise','studio.swap':'Enterprise','studio.storyboards':'Enterprise','studio.own_keys':'Enterprise'},
  maxEdge:3840,workspace:{open:true,libraryOpen:true,libraryUntil:null},
 } as unknown as AccountSummary;

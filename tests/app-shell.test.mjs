@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const SCREENS = ['app/key-visual/page.tsx', 'app/films/page.tsx', 'app/lineup/page.tsx', 'app/storyboard/page.tsx', 'app/swap/page.tsx', 'app/usage/page.tsx', 'app/company/page.tsx', 'app/nano-lab/page.tsx', 'components/workspace/upgrade.tsx'];
+const SCREENS = ['app/key-visual/page.tsx', 'app/lineup/page.tsx', 'app/usage/page.tsx', 'app/company/page.tsx', 'app/nano-lab/page.tsx', 'components/workspace/upgrade.tsx'];
 
 test('every screen uses the one top bar, with one shared navigation (Phase 2b)', () => {
   for (const file of SCREENS) {
@@ -62,10 +62,7 @@ test('the shell is drawn from tokens; phone account controls are 44px', () => {
 });
 
 test('no browser dialogs: the design system asks before unsaved changes are lost', () => {
-  for (const file of ['app/films/page.tsx', 'app/swap/page.tsx', 'app/storyboard/page.tsx', 'app/key-visual/page.tsx']) assert.doesNotMatch(read(file), /window\.confirm|\balert\(|\bprompt\(/, file);
-  const films = read('app/films/page.tsx');
-  assert.match(films, /ask=useConfirm\(\),discardChanges=\(\)=>ask\(\{title:'Discard your changes\?'/);
-  assert.match(films, /if\(dirty&&!await discardChanges\(\)\)return;/);
+  for (const file of ['app/key-visual/page.tsx', 'app/lineup/page.tsx']) assert.doesNotMatch(read(file), /window\.confirm|\balert\(|\bprompt\(/, file);
   assert.match(read('components/studio-providers.tsx'), /<ConfirmProvider theme="dark"><ToastProvider theme="dark">/);
   assert.match(read('app/layout.tsx'), /<StudioProviders>\{children\}<\/StudioProviders>/);
 });
@@ -79,12 +76,11 @@ test('removing a provider key waits for Undo and is sent when the toast closes o
   const toast = read('components/ds/toast.tsx');
   assert.match(toast, /window\.setTimeout\(\(\) => \{ toast\.onExpire\?\.\(\); onDone\(\); \}/);
   assert.match(toast, /for \(const old of l\.slice\(0, -3\)\) old\.onExpire\?\.\(\);/);
-  for (const [file, url] of [['components/connection-settings.tsx', '/api/connection'], ['components/google-connection.tsx', '/api/google/connection'], ['components/topaz-upscale.tsx', '/api/topaz/connection'], ['app/films/page.tsx', '/api/video-connection']]) {
+  for (const [file, url] of [['components/connection-settings.tsx', '/api/connection'], ['components/google-connection.tsx', '/api/google/connection']]) {
     const s = read(file);
     assert.ok(s.includes(`url:'${url}'`), file);
     assert.match(s, /removeLater\(\{message:/, file);
   }
-  assert.doesNotMatch(read('app/films/page.tsx'), /api\('\/api\/video-connection','DELETE'\)/);
 });
 
 test('films, swaps and stories have Delete with Undo and a Deleted view, by button (touch and keyboard)', () => {
@@ -92,7 +88,6 @@ test('films, swaps and stories have Delete with Undo and a Deleted view, by butt
   assert.match(t, /undo\(`“\$\{title\}” moved to Deleted\.`/);
   assert.match(t, /\/api\/\$\{words\.path\}\?deleted=1/);
   assert.match(t, /\/api\/\$\{words\.path\}\/\$\{id\}\/restore/);
-  for (const [file, kind] of [['app/films/page.tsx', 'films'], ['app/swap/page.tsx', 'swaps'], ['app/storyboard/page.tsx', 'storyboards']]) assert.match(read(file), new RegExp(`<TrashControls kind="${kind}"`), file);
 });
 
 test('job polling backs off while nothing changes, and no screen polls on a fixed interval (F-061)', async () => {
@@ -105,9 +100,9 @@ test('job polling backs off while nothing changes, and no screen polls on a fixe
   const hook = read('lib/use-backoff-poll.ts');
   assert.match(hook, /if\(!live\|\|document\.hidden\)return;/);
   assert.match(hook, /document\.addEventListener\('visibilitychange',shown\)/);
-  for (const file of ['app/films/page.tsx', 'app/swap/page.tsx', 'app/storyboard/page.tsx', 'app/lineup/page.tsx', 'app/key-visual/page.tsx']) {
+  assert.match(read('app/key-visual/page.tsx'), /useBackoffPoll\(async\(\)=>/);
+  for (const file of ['app/lineup/page.tsx', 'app/key-visual/page.tsx']) {
     const s = read(file);
-    assert.match(s, /useBackoffPoll\(async\(\)=>/, file);
     assert.doesNotMatch(s, /setInterval\(\(\)=>\{if\((document\.hidden|working\.current|action\.current)/, file);
   }
 });

@@ -28,7 +28,6 @@ export const TOOLS: ToolTile[] = [
   { id: 'film', name: 'Film', line: 'A short film from your frames.', credits: 120, plan: 'Enterprise' },
   { id: 'swap', name: 'Car swap', line: 'Put your car into an existing shot.', credits: 40, plan: 'Enterprise' },
   { id: 'story', name: 'Storyboard', line: 'Plan a film frame by frame.', credits: 12, plan: 'Enterprise' },
-  { id: 'upscale', name: 'Upscale', line: 'Make a finished visual larger and sharper.', credits: 8, plan: 'Growth' },
   { id: 'smart', name: 'Smart reference', line: 'Match the look of a picture you like.', credits: 2, plan: 'Growth' },
 ];
 
@@ -56,7 +55,7 @@ export const FOLDERS = [
 export const JOBS: Job[] = [
   { title: 'Key visual · Demo SUV', state: 'queued', position: 2, etaSeconds: 40, credits: 4, cancellable: true },
   { title: 'Film · Launch teaser', state: 'running', stage: 'Rendering frames', progress: 0.62, etaSeconds: 150, credits: 120, cancellable: true },
-  { title: 'Upscale · Demo Saloon', state: 'running', stage: 'Sharpening', credits: 8, cancellable: false },
+  { title: 'Area edit · Demo Saloon', state: 'running', stage: 'Blending', credits: 3, cancellable: false },
   { title: 'Car swap · Coast road', state: 'done', charged: 40 },
   { title: 'Line-up · Four cars', state: 'failed', error: 'The provider could not read the reference picture. Try a JPEG or PNG under 20 MB.', charged: 0 },
   { title: 'Storyboard · Night drive', state: 'cancelled', charged: 0 },

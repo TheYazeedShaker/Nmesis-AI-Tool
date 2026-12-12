@@ -45,7 +45,7 @@ try{
  const row=await db.prepare('SELECT owner,org_id FROM films WHERE id=?').bind(f1.film.id).first(),owner=row.owner;
  for(const id of [f1.film.id,f2.film.id])await db.prepare("UPDATE films SET status='quoted',estimate=600000,credits=15 WHERE id=? AND owner=?").bind(id,owner).run();
  const store=credits.creditStore(db),balance=await store.balance(row.org_id);console.log('balance:',JSON.stringify(balance));
- const reserve=id=>store.reserve({id:'hold-'+id,org:row.org_id,actor:owner.split('/')[3],tool:'studio.film',action:'Film',provider:'higgsfield',billing:'credits',credits:15,costMicros:600000,expiresAt:Date.now()+60_000,job:{table:'films',id,owner,lockUntil:Date.now()+150000}});
+ const reserve=id=>store.reserve({id:'hold-'+id,org:row.org_id,actor:owner.split('/')[3],tool:'studio.film',action:'Film',provider:'openai',billing:'credits',credits:15,costMicros:600000,expiresAt:Date.now()+60_000,job:{table:'films',id,owner,lockUntil:Date.now()+150000}});
  const [r1,r2]=await Promise.all([reserve(f1.film.id),reserve(f2.film.id)]);
  console.log('two 15-credit reservations against',balance.total,'credits ->',r1,r2);
  const listed=await call(films,'GET','/api/films');console.log('films listed:',listed.films.map(f=>f.status).sort().join(','));

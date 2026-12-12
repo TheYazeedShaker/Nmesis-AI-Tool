@@ -1,9 +1,8 @@
 /* ── The inner tool panels, on the design system (Design Phase 3, item 7b) ──
-   Area edit (components/area-editor.tsx), Upscale (components/upscale-panel.tsx,
-   components/topaz-upscale.tsx) and the provider connection dialogs
+   Area edit (components/area-editor.tsx) and the provider connection dialogs
    (components/connection-settings.tsx, components/google-connection.tsx).
    Tokens only, so the panels follow the editor's light or dark wherever they sit:
-   inline on the Key visual canvas, or in a dialog (Line-up, Upscale). */
+   inline on the Key visual canvas, or in a dialog (Line-up). */
 
 .tool-panel {
   display: flex; flex-direction: column; gap: var(--ds-space-16); min-width: 0;
@@ -81,51 +80,6 @@
 }
 .tp-notice { border-left: var(--ds-space-4) solid var(--ds-success); background: var(--ds-success-soft); }
 .tp-warn { border-left: var(--ds-space-4) solid var(--ds-warn); background: var(--ds-warn-soft); }
-
-/* Upscale: the size and what it comes to. */
-.tp-output { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--ds-space-12) var(--ds-space-20); }
-.tp-output > .ds-field { flex: 0 1 calc(var(--ds-space-64) * 3); }
-.tp-figure { display: flex; flex-direction: column; gap: var(--ds-space-2); min-width: 0; font-size: var(--ds-text-md); line-height: var(--ds-leading-md); font-variant-numeric: var(--ds-numeric); }
-
-/* Upscale: the other upscalers, a choice of cards. */
-.tp-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--ds-space-64) * 3)), 1fr)); gap: var(--ds-space-8); }
-.tp-choice {
-  display: flex; flex-direction: column; align-items: flex-start; gap: var(--ds-space-8); min-width: 0;
-  padding: var(--ds-space-12) var(--ds-space-16); text-align: left; font: inherit; cursor: pointer;
-  border: var(--ds-border-width) solid var(--ds-border-strong); border-radius: var(--ds-radius); background: var(--ds-panel); color: var(--ds-text);
-  transition: background-color var(--ds-dur-fast) var(--ds-ease), border-color var(--ds-dur-fast) var(--ds-ease);
-}
-.tp-choice:hover { background: var(--ds-panel-hover); }
-.tp-choice[aria-pressed="true"] { border-color: var(--ds-text); background: var(--ds-panel-2); box-shadow: inset 0 0 0 var(--ds-border-width) var(--ds-text); }
-.tp-choice:focus-visible { outline: var(--ds-focus-width) solid var(--ds-ring); outline-offset: var(--ds-space-2); }
-.tp-choice:disabled { opacity: 0.5; cursor: not-allowed; }
-.tp-choice-name { display: flex; justify-content: space-between; gap: var(--ds-space-8); width: 100%; font-size: var(--ds-text-md); line-height: var(--ds-leading-md); font-weight: var(--ds-weight-semibold); }
-.tp-choice-name > svg { width: var(--ds-icon); height: var(--ds-icon); flex: none; }
-.tp-choice-family { margin-top: auto; color: var(--ds-muted); font-size: var(--ds-text-xs); line-height: var(--ds-leading-xs); }
-
-.tp-step { display: flex; flex-direction: column; gap: var(--ds-space-12); padding-top: var(--ds-space-16); border-top: var(--ds-border-width) solid var(--ds-border); }
-.tp-details > summary {
-  display: flex; align-items: center; min-height: var(--ds-control-h); cursor: pointer;
-  font-weight: var(--ds-weight-semibold); color: var(--ds-text);
-}
-.tp-details[open] > summary { margin-bottom: var(--ds-space-12); }
-.tp-alternatives { padding-top: var(--ds-space-16); border-top: var(--ds-border-width) solid var(--ds-border); }
-.tp-pre {
-  margin: 0; padding: var(--ds-space-12); white-space: pre-wrap; overflow-wrap: anywhere;
-  font-family: inherit; font-size: var(--ds-text-sm); line-height: var(--ds-leading-sm);
-  border: var(--ds-border-width) solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-panel-2);
-}
-.tp-preview { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ds-space-12); }
-.tp-preview > img { max-width: 100%; max-height: calc(var(--ds-space-64) * 5); object-fit: contain; border-radius: var(--ds-radius-sm); background: var(--ds-panel-2); }
-
-/* Upscale: this visual's upscales. */
-.tp-jobs { display: flex; flex-direction: column; gap: var(--ds-space-8); margin: 0; padding: 0; list-style: none; }
-.tp-job {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-12);
-  padding: var(--ds-space-12) var(--ds-space-16); border: var(--ds-border-width) solid var(--ds-border);
-  border-radius: var(--ds-radius); background: var(--ds-panel);
-}
-.tp-job-text { display: flex; flex-direction: column; gap: var(--ds-space-4); flex: 1 1 calc(var(--ds-space-64) * 3); min-width: 0; font-variant-numeric: var(--ds-numeric); }
 
 /* Provider connection dialogs (own-key companies). */
 .tp-dialog-title { display: inline-flex; align-items: center; gap: var(--ds-space-8); }

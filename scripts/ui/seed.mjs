@@ -58,13 +58,13 @@ const PLAN_FEATURES = {
   starter: { 'studio.enabled': true, 'studio.key_visuals': true, 'studio.credits_monthly': 500, 'studio.max_output': '2k' },
   growth: {
     'studio.enabled': true, 'studio.key_visuals': true, 'studio.lineups': true, 'studio.area_edit': true, 'studio.object_select': true,
-    'studio.pinterest': true, 'studio.smart_reference': true, 'studio.upscale': true, 'studio.credits_monthly': 2000, 'studio.max_output': '4k',
+    'studio.pinterest': true, 'studio.smart_reference': true, 'studio.credits_monthly': 2000, 'studio.max_output': '4k',
     // Brand fonts (editor Phase 4): as the owner adds the key in the admin's Plans page. Starter has none (the upsell).
     'studio.brand_fonts': true,
   },
   enterprise: {
     'studio.enabled': true, 'studio.key_visuals': true, 'studio.lineups': true, 'studio.area_edit': true, 'studio.object_select': true,
-    'studio.pinterest': true, 'studio.smart_reference': true, 'studio.upscale': true, 'studio.film': true, 'studio.swap': true,
+    'studio.pinterest': true, 'studio.smart_reference': true, 'studio.film': true, 'studio.swap': true,
     'studio.storyboards': true, 'studio.own_keys': true, 'studio.credits_monthly': 10000000, 'studio.max_output': null, 'studio.brand_fonts': true,
   },
 };
@@ -293,7 +293,7 @@ export async function seedStudio({ s3, adminUrl, request }) {
     await admin`update studio.films set status='failed', error='Higgsfield could not read the source frame. Nothing was charged.', updated_at=${Date.now()} where id=${films[2]}`;
     await admin`update studio.films set status='quoted', credits=120, estimate=600000 where id=${films[3]}`;
     await admin`update studio.swap_jobs set status='failed', error='The reference ad could not be read. Nothing was charged.' where id=${swap.swap.id}`;
-    // In-progress and failed image jobs (Higgsfield), as the library shows them.
+    // Image jobs left from the image engine that was removed: the library shows them as failed.
     for (const [n, status, error] of [[1, 'queued', null], [2, 'in_progress', null], [3, 'failed', 'Higgsfield stopped before it finished. Nothing was charged.']]) {
       const id = uuid(80_000 + n), owner = prefixOf('growth', 'owner');
       const data = { visual: { id, title: `Demo SUV · 0${n}`, src: '/api/assets/' + id, status: status === 'failed' ? 'failed' : 'pending', createdAt: new Date().toISOString(), provider: 'higgsfield', model: 'marketing-studio/image/sunburst', vehicle: 'Demo SUV' } };

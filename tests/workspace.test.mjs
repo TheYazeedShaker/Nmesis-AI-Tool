@@ -13,8 +13,6 @@ test('Phase 3 group 1: Home, Library, Projects and a folder are routes; the key-
   const bar = read('components/studio-topbar.tsx');
   assert.match(bar, /export const KEY_VISUAL_HREF='\/key-visual';/);
   for (const href of ["href:'/'", "href:'/library'", "href:'/projects'"]) assert.ok(bar.includes(href), href);
-  // Old "back to key visuals" links follow the move.
-  assert.doesNotMatch(read('app/films/page.tsx'), /href="\/"/);
   // Home's car and words reach the key-visual tool.
   assert.match(read('app/key-visual/page.tsx'), /asked\.get\('car'\)/);
   assert.match(read('app/key-visual/page.tsx'), /asked\.get\('brief'\)/);

@@ -152,8 +152,8 @@ test('Key visual settings: only the reference and the quality; Generate takes th
   // Generate says why it can't run instead of being disabled; its cost is the chosen quality's.
   assert.match(kv, /why=\{whyNot\}/);
   assert.match(kv, /const cost=tierCosts\[tier\];/);
-  // 8K costs the 4K image and the enlargement together, shown on the option before it starts.
-  assert.match(kv, /if\(t!=='8k'\|\|image===null\)return image;const up=priceOf\(creditInfo,topazCost\(TIER_EDGE\['8k'\]\)\);return up===null\?null:image\+up/);
+  // Each quality's cost is its image's, shown on the option before it starts.
+  assert.match(kv, /const tierCost=\(t:Tier\)=>priceOf\(creditInfo,imageCostKey\(PROVIDER,MODEL,TIER_SIZE\[t\]\)\);/);
   // One reference: the request's moodId is that picture.
   assert.match(kv, /moodId:inspiration\.id,referenceMode:REFERENCE_MODE/);
 });
@@ -236,7 +236,7 @@ test('accessibility of the shell (check:ui on PR 42): references point only at w
   assert.doesNotMatch(shell, /height: auto; min-height: 100dvh; overflow: visible/);
   // Key visual picks no photos itself (owner, 2026-12-12), and only someone who can make work now adds a reference.
   assert.doesNotMatch(read('app/key-visual/page.tsx'), /smartPick|\/api\/references\?q=/);
-  assert.match(read('app/key-visual/page.tsx'), /disabled=\{working8k\|\|!mayChange\}/);
+  assert.match(read('app/key-visual/page.tsx'), /disabled=\{lock\|\|!mayChange\}/);
 });
 
 test('design pass: what is shown uses the stage, the versions sit right under it, the panel’s body scrolls above Generate (fix/studio-editor-fixes)', () => {

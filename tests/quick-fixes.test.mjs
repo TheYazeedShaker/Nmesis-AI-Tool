@@ -77,7 +77,6 @@ test('a teammate\'s work in progress does not ask this person to keep the page o
   // A teammate's: a plain status. Your own: the progress, which asks to keep the page open (components/editor/kv-progress.tsx).
   assert.match(page, /r\.mine===false\n?\s*\?<State kind="empty" icon=\{<RotateCw className="ds-spin-icon" aria-hidden="true"\/>\} title="Creating your visual"><span role="status">Someone in your company started this visual\.<br\/>It appears here when it is ready\.<\/span><\/State>/);
   assert.match(read('components/editor/kv-progress.tsx'), /keep this page open/);
-  assert.match(page, /Open the Studio within seven days so the finished image can be saved to your library\./);
   assert.doesNotMatch(page, /archive the finished image/);
   assert.match(read('lib/visual-library.ts'), /mine:x\.owner===ctx\.prefix/);
 });
@@ -109,7 +108,7 @@ test('the configurator choice is a radio group, not tabs without panels (axe cri
 test('internal links no longer say they open elsewhere, and the client never reads an operator\'s sentence (F-005, F-066)', () => {
   const page = read('app/key-visual/page.tsx');
   assert.doesNotMatch(page, /Story studio ↗|Replace car in ad ↗/);
-  assert.doesNotMatch(page + read('app/swap/page.tsx'), /connected on this Studio yet/);
+  assert.doesNotMatch(page, /connected on this Studio yet/);
   // Generation that cannot run says so once, at the top of the settings, in plain words (design/editor-cleanup).
   assert.match(page, /title:'AI generation isn’t set up for your Studio yet',body:'Ask Nmesis to set it up\.'/);
 });

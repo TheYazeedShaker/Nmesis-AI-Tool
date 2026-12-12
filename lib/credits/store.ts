@@ -7,8 +7,8 @@ import type {StudioDatabase} from '../portable/database';
 // The statements stay within what Postgres and SQLite both accept, so the fast
 // tests run these same statements (tests/support/credits-ledger.mjs).
 export type Billing='credits'|'own key'|'internal';
-export type JobTable='films'|'swap_jobs'|'image_jobs'|'topaz_jobs';
-const JOB_TABLES:JobTable[]=['films','swap_jobs','image_jobs','topaz_jobs'];
+export type JobTable='films'|'swap_jobs'|'image_jobs';
+const JOB_TABLES:JobTable[]=['films','swap_jobs','image_jobs'];
 export type HoldInput={id:string;org:string;actor:string;tool:string;action:string;provider:string;billing:Billing;credits:number;costMicros:number;ref?:string|null;expiresAt:number;
  // A provider job reserved in the same transaction: quoted → submitting, pointing at the hold.
  job?:{table:JobTable;id:string;owner:string;lockUntil?:number}};

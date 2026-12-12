@@ -283,7 +283,7 @@ test('the account page: credits while loading, unlimited or unknown; plan names;
  assert.match(drawPage({credits:{unlimited:false,meter:{...METER,left:1,resetsOn:'2026-12-01'},usage:false}}),/<dd>1 this month<span class="ds-help account-sub">They reset on [^<]+\.<\/span><\/dd>/);
  // Work on a company's own AI key counts against its credits like any other (owner, 2026-12-12): every
  // client company sees its credits left, and no line says its own keys are free.
- const paying=drawPage({credits:{unlimited:false,meter:METER,usage:true,billing:{openai:'credits',google:'credits',higgsfield:'credits',topaz:'credits'}}});
+ const paying=drawPage({credits:{unlimited:false,meter:METER,usage:true,billing:{openai:'credits',google:'credits'}}});
  assert.doesNotMatch(paying,/AI keys|no credits/);
  assert.match(paying,/<dt>Credits left<\/dt>/);
  // Before the account is known: a status for screen readers and the cards’ shapes.

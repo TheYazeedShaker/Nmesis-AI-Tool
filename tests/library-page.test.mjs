@@ -167,9 +167,8 @@ test('the index keeps its row in step: changes, deleted marks, thumbnails kept',
 
 test('the hooks: every path that saves work keeps the index in step',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
- for(const f of ['app/api/generate/route.ts','app/api/google/generate/route.ts','app/api/area-edits/route.ts','app/api/upscale-import/route.ts','lib/topaz-server.ts'])assert.match(read(f),/indexQuietly\(ctx,fromVisual\(ctx\.prefix,(record|visual)\)\)/,f);
- assert.match(read('lib/image-server.ts'),/const row=await imageRow\(ctx,id\);await indexJob\(ctx,row\);return publicImage\(row\)/);
- for(const [f,k] of [['lib/film-server.ts','film'],['lib/swap-server.ts','swap'],['lib/storyboard-server.ts','story']])assert.match(read(f),new RegExp(`await syncWork\\(ctx,'${k}',id\\)`),f);
+ for(const f of ['app/api/generate/route.ts','app/api/google/generate/route.ts','app/api/area-edits/route.ts'])assert.match(read(f),/indexQuietly\(ctx,fromVisual\(ctx\.prefix,(record|visual)\)\)/,f);
+ for(const [f,k] of [['lib/film-server.ts','film'],['app/api/swaps/route.ts','swap'],['lib/storyboard-server.ts','story']])assert.match(read(f),new RegExp(`await syncWork\\(ctx,'${k}',id\\)`),f);
  assert.match(read('lib/trash.ts'),/await markDeleted\(ctx,INDEX_KIND\[kind\],id,now\)/);
  assert.match(read('lib/visual-library.ts'),/await markDeleted\(ctx,'visual',id,Date\.now\(\)\)/);
  assert.match(read('app/api/library/route.ts'),/libraryPage\(ctx,readQuery/);

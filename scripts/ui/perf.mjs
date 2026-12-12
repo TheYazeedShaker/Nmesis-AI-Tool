@@ -16,7 +16,7 @@ import { initScript, vitals, quietFor } from './checks.mjs';
 
 // "Fast 4G" as used here: 9 Mbit/s down, 1.5 Mbit/s up, 60 ms round trip.
 const NETWORK = { offline: false, latency: 60, downloadThroughput: (9 * 1024 * 1024) / 8, uploadThroughput: (1.5 * 1024 * 1024) / 8 };
-const ROUTES = [['anon', '/signin'], ['owner', '/'], ['owner', '/lineup'], ['owner', '/usage'], ['owner', '/company'], ['enterprise', '/films'], ['enterprise', '/swap'], ['enterprise', '/storyboard']];
+const ROUTES = [['anon', '/signin'], ['owner', '/'], ['owner', '/lineup'], ['owner', '/usage'], ['owner', '/company']];
 const APIS = [['owner', '/api/me'], ['owner', '/api/visuals'], ['owner', '/api/usage'], ['owner', '/api/configurators'], ['owner', '/api/credits'], ['owner', '/api/company/support'], ['enterprise', '/api/films'], ['enterprise', '/api/storyboards'], ['enterprise', '/api/swaps']];
 const pct = (xs, p) => { const s = [...xs].sort((a, b) => a - b); return s.length ? Math.round(s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))]) : null; };
 
@@ -158,7 +158,7 @@ export async function runPerf({ stack, contexts, browser }) {
   } finally { await admin.end({ timeout: 5 }); }
 
   // Polling: 30 seconds on pages with work in progress.
-  for (const [role, route] of [['owner', '/'], ['enterprise', '/films']]) {
+  for (const [role, route] of [['owner', '/']]) {
     const page = await contexts[role].desktop.newPage();
     const seen = [];
     page.on('request', (r) => { const u = new URL(r.url()); if (u.pathname.startsWith('/api/')) seen.push({ t: Date.now(), p: u.pathname.replace(/[0-9a-f-]{36}/g, ':id') }); });

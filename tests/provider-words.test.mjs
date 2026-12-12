@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {PROVIDER_PATTERN,ENGINE_LABEL,imageModelLabel,filmModelLabel,upscaleModelLabel,plainProviderText,namesProvider} from '../lib/provider-words.ts';
+import {PROVIDER_PATTERN,ENGINE_LABEL,imageModelLabel,filmModelLabel,plainProviderText,namesProvider} from '../lib/provider-words.ts';
 import {clientText,setClientTextRewrite} from '../lib/client-text.ts';
 
 // F-050: a client without its own keys never reads a provider or model name.
@@ -17,8 +17,6 @@ test('quality choices and engine names are plain',()=>{
  for(const label of Object.values(ENGINE_LABEL))assert.ok(!PROVIDER_PATTERN.test(label),label);
  for(const id of ['sunburst','flare','gemini-3-pro-image','nano-banana-2.1','grok-image','gpt-image-1','unknown'])assert.ok(!namesProvider(imageModelLabel(id)),id);
  for(const id of ['kling-v2','seedance-reference','seedance-image','pixverse-v5','higgsfield-turbo','dop-v3.0-pro','unknown'])assert.ok(!namesProvider(filmModelLabel(id)),id);
- assert.equal(upscaleModelLabel({id:'bytedance',label:'ByteDance upscaler'}),'Simple');
- assert.ok(!namesProvider(upscaleModelLabel({id:'standard',label:'Topaz Standard V2'})));
 });
 
 test('provider errors are rewritten in plain words',()=>{
@@ -51,15 +49,15 @@ test('job errors go through the per-request rewrite; outside a request they stay
  setClientTextRewrite(text=>text);
 });
 
-test('server errors, job errors and diagnostics pass through the client rewrite',()=>{
+test('server errors and job errors pass through the client rewrite',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
  // Entered before context()'s first await, so the route's catch and mappers share it.
  assert.match(read('lib/studio-server.ts'),/export async function context\(request:Request,write=false(,timing\?:Timing)?\)\{\n const scope=enterProviderScope\(\);\n const got=await/);
  assert.match(read('lib/studio-server.ts'),/scope\.names=providerNamesVisible\(got\.ctx\);/);
  assert.match(read('lib/studio-server.ts'),/error:forClient\(error\.message\)/);
- for(const file of ['lib/films.ts','lib/swaps.ts','lib/image-server.ts','lib/topaz-server.ts'])assert.match(read(file),/error:clientText\(/,file);
+ for(const file of ['lib/films.ts','lib/swaps.ts'])assert.match(read(file),/error:clientText\(/,file);
+ assert.match(read('lib/image-server.ts'),/clientText\(row\.error\)/);
  assert.match(read('lib/visual-library.ts'),/error:clientText\(v\.error\)/);
- assert.match(read('app/api/swaps/[id]/diagnostic/route.ts'),/reason:forClient\(/);
  // The original words stay in the server log.
  assert.match(read('lib/provider-scope.ts'),/console\.info\('Provider message shown in plain words'/);
 });

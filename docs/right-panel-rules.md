@@ -45,7 +45,7 @@ count) → Style presets → the tool's own section → Advanced (folded).
 
 | Tool | The tool's own section |
 |---|---|
-| Key visual | None. Its panel holds only the one reference (picture slot, image link, browse; Ctrl/Cmd+V anywhere on the screen) and Quality (1K / 2K / 4K / 8K, each with its credits; a tier not on the plan shows a lock and why). The engine (OpenAI), reference matching and the brief are fixed and never shown; Generate takes the configurator's view itself (owner, 2026-12-12). |
+| Key visual | None. Its panel holds only the one reference (picture slot, image link, browse; Ctrl/Cmd+V anywhere on the screen) and Quality (1K / 2K / 4K, each with its credits; 8K went with the upscale, 2026-12-12; a tier not on the plan shows a lock and why). The engine (OpenAI), reference matching and the brief are fixed and never shown; Generate takes the configurator's view itself (owner, 2026-12-12). |
 | Line-up | Car list (add, reorder, colour per car), arrangement preset |
 | Film | Duration (segmented, for example 5 s / 10 s), camera-move presets, start frame and an optional "Add end frame" slot |
 | Swap | Source image, target picker (car, colour or background), a "keeps the car's pixels" note |

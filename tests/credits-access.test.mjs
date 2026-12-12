@@ -22,11 +22,11 @@ const E1={id:id(0x531),email:'enterprise@example.test'},X1={id:id(0x541),email:'
 const T={id:id(0x71),email:'staff@example.test',aal:'aal2'};
 const ORIGIN='http://studio.test';
 // The three plans as the admin seeds them (Starter, Growth, Enterprise), with their allowances.
-const flags=on=>Object.fromEntries(['studio.key_visuals','studio.lineups','studio.area_edit','studio.object_select','studio.pinterest','studio.smart_reference','studio.upscale','studio.film','studio.swap','studio.storyboards','studio.own_keys'].map(k=>[k,on.includes(k)]));
+const flags=on=>Object.fromEntries(['studio.key_visuals','studio.lineups','studio.area_edit','studio.object_select','studio.pinterest','studio.smart_reference','studio.film','studio.swap','studio.storyboards','studio.own_keys'].map(k=>[k,on.includes(k)]));
 const plan=(planId,planName,maxOutput,on,monthly)=>({e:{legacy:false,status:'active',planId,planName,endsOn:null,features:{'studio.enabled':true,'studio.max_output':maxOutput,'studio.credits_monthly':monthly,...flags(on)}},monthly});
 const STARTER=plan('starter','Starter','2k',['studio.key_visuals'],300);
-const GROWTH=plan('growth','Growth','4k',['studio.key_visuals','studio.lineups','studio.area_edit','studio.object_select','studio.pinterest','studio.smart_reference','studio.upscale'],1500);
-const ENTERPRISE=plan('enterprise','Enterprise','8k',['studio.key_visuals','studio.lineups','studio.area_edit','studio.object_select','studio.pinterest','studio.smart_reference','studio.upscale','studio.film','studio.swap','studio.storyboards','studio.own_keys'],5000);
+const GROWTH=plan('growth','Growth','4k',['studio.key_visuals','studio.lineups','studio.area_edit','studio.object_select','studio.pinterest','studio.smart_reference'],1500);
+const ENTERPRISE=plan('enterprise','Enterprise','8k',['studio.key_visuals','studio.lineups','studio.area_edit','studio.object_select','studio.pinterest','studio.smart_reference','studio.film','studio.swap','studio.storyboards','studio.own_keys'],5000);
 const legacy={legacy:true,status:null,planId:null,planName:null,endsOn:null,features:{}};
 let s3,store,routes={},providerCalls=[];const realFetch=globalThis.fetch;
 const png=(()=>{const b=Buffer.alloc(64);b.set([137,80,78,71,13,10,26,10]);b.writeUInt32BE(13,8);b.write('IHDR',12);b.writeUInt32BE(1920,16);b.writeUInt32BE(1080,20);return b})();

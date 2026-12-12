@@ -21,8 +21,7 @@ function harness(overrides={}){
   adapter:{current:{capture:async()=>{calls.push('frame');return FRAME}}},captureVersion:{current:1},configurator:{id:'car',url:'https://car.test'},savedViews:{current:{}},pinOf:{current:new Map()},NOT_CONNECTED,
   generate:async(_,refs)=>{calls.push({generate:refs});return [{id:'made',status:'ready'}]},resolveReference:async item=>({src:'/api/assets/'+item.assetId,name:item.name}),
   addLink:async url=>{calls.push({link:url});scope.pinOf.current.set('link:pin','https://pinterest.com/pin/123');return {key:'link:pin',provider:'pinterest',assetId:'pin',name:'Pin'}},
-  enlarge:async v=>{calls.push({enlarge:v.id});return v},studioFetch:async()=>{calls.push('topaz-check');return {}},responseJson:async()=>({available:true}),
-  setPreparing:v=>calls.push(['preparing',v]),setError:v=>{if(v)calls.push({error:v})},setView:v=>calls.push({view:v}),AbortSignal,setConnectionOpen:()=>calls.push('connect'),setProgress:v=>calls.push({progress:typeof v==='function'?'next':v&&v.phase}),
+   setPreparing:v=>calls.push(['preparing',v]),setError:v=>{if(v)calls.push({error:v})},setView:v=>calls.push({view:v}),AbortSignal,setConnectionOpen:()=>calls.push('connect'),setProgress:v=>calls.push({progress:typeof v==='function'?'next':v&&v.phase}),
   ...overrides};
  const context=vm.createContext(scope);vm.runInContext(js,context);return {scope,calls,run:()=>context.autoGenerate()};
 }
@@ -33,8 +32,8 @@ test('Generate takes the configurator’s exact frame, then generates once with 
  assert.equal(paid[0].generate.view.title,FRAME.view);assert.equal(paid[0].generate.view.finish,FRAME.finish);
  assert.equal(h.scope.savedViews.current.car.map(v=>v.id).join(),'frame-id','kept as a saved angle');
  assert.deepEqual(h.calls.filter(v=>Array.isArray(v)&&v[0]==='preparing').map(v=>v[1]),[true,false]);
- // The progress starts at its first real step, taking the view, and moves on from there; no 8K step at 2K.
- assert.equal(h.calls.find(v=>v?.progress)?.progress,'view');assert(!h.calls.some(v=>v?.enlarge||v==='topaz-check'));
+ // The progress starts at its first real step, taking the view, and moves on from there.
+ assert.equal(h.calls.find(v=>v?.progress)?.progress,'view');
 });
 test('a configurator that isn’t connected says so, and nothing is paid or offered instead',async()=>{
  const h=harness({adapter:{current:{capture:async()=>{throw new Error(NOT_CONNECTED)}}}});await h.run();
@@ -60,13 +59,6 @@ test('a saved angle and a link typed but not added generate without asking the c
 test('no reference: Generate says so and nothing is taken or paid',async()=>{
  const h=harness({reference:null});await h.run();
  assert(!h.calls.includes('frame'));assert(!h.calls.some(v=>v?.generate));assert.match(h.calls.find(v=>v?.error).error,/Add a reference first/);
-});
-test('8K: the enlargement is checked before anything is spent, then runs on the 4K image',async()=>{
- const h=harness({tier:'8k'});await h.run();
- const order=h.calls.filter(v=>v==='topaz-check'||v==='frame'||v?.generate||v?.enlarge).map(v=>typeof v==='string'?v:Object.keys(v)[0]);
- assert.deepEqual(order,['topaz-check','frame','generate','enlarge']);
- const off=harness({tier:'8k',responseJson:async()=>({available:false})});await off.run();
- assert(!off.calls.some(v=>v?.generate),'nothing is paid when 8K can’t run');assert.match(off.calls.find(v=>v?.error).error,/8K isn’t available/);
 });
 // Distinct views, not requests (owner, 2026-12-06): Generate reuses the view already taken while the configurator still
 // shows it, and takes it again only when the state changed.

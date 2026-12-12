@@ -59,7 +59,7 @@ test('the live frame draws a state, never an iframe, for the placeholder', () =>
 });
 
 test('every tool reaches the configurator frame through LiveFrame, never a raw iframe', () => {
-  for (const file of ['app/key-visual/page.tsx', 'app/swap/page.tsx', 'components/editor/lineup-capture.tsx', 'components/editor/storyboard-car.tsx']) {
+  for (const file of ['app/key-visual/page.tsx', 'components/editor/lineup-capture.tsx']) {
     const src = read(file);
     assert.match(src, /<LiveFrame /, file);
     assert.doesNotMatch(src, /<iframe/, file);

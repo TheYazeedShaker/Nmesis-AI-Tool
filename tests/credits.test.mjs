@@ -36,7 +36,7 @@ test('pricing: ceil(provider cost ÷ 0.04), the cost table overridable from the 
  const book=pricing.readPriceBook([{key:'credit_basis',value:0.05},{key:'studio_cost.openai.image.2k',value:0.5},{key:'studio_cost.unknown',value:9},{key:'studio_cost.google.text',value:-1},{key:'credit_retail',value:0.12}]);
  assert.equal(book.basisMicros,50_000);assert.equal(pricing.creditsForKey('openai.image.2k',book),10);assert.equal(book.costs['google.text'],20_000,'a negative price is ignored');
  assert.equal(pricing.sizeTier('1536x864'),'1k');assert.equal(pricing.sizeTier('2048x1152'),'2k');assert.equal(pricing.sizeTier('3840x2160'),'4k');
- assert.equal(pricing.googleImageCost('gemini-3-pro-image','3840x2160'),'google.image.pro.4k');assert.equal(pricing.topazCost(7680),'topaz.upscale.8k');
+ assert.equal(pricing.googleImageCost('gemini-3-pro-image','3840x2160'),'google.image.pro.4k');
 });
 
 test('V1: 20 actions at once against a balance that fits 10: exactly 10 succeed, the ledger and holds add up',async()=>{
@@ -140,7 +140,7 @@ test('V5: the company\'s own key counts credits like Nmesis\'s (same quota, same
 
 test('V5: a job on the company\'s own key quoted before own-key work was counted settles as it was quoted (0 credits)',async()=>{
  const {db,ctx,ledger}=company({monthly:100});
- const jobSpend={own:true,provider:'higgsfield',tool:'studio.film',action:'Film'};
+ const jobSpend={own:true,provider:'openai',tool:'studio.key_visuals',action:'Key visual'};
  // Reserved at 0 credits (its quote said so), then settled with the provider's actual cost.
  const hold=await charge.reserveCredits(ctx,{...jobSpend,cost:{micros:400_000},credits:0,ttlMs:charge.JOB_TTL});
  const rebuilt=charge.jobHold(ctx,{hold_id:hold.id,credits:0,estimate:400_000},jobSpend);
@@ -151,7 +151,7 @@ test('V5: a job on the company\'s own key quoted before own-key work was counted
  const now=await charge.reserveCredits(ctx,{...jobSpend,cost:{micros:400_000},ttlMs:charge.JOB_TTL});assert.equal(now.credits,10);
  const job=charge.jobHold(ctx,{hold_id:now.id,credits:10,estimate:400_000},jobSpend);
  assert.equal(job.billing,'credits');assert.equal(await charge.settleCredits(ctx,job),10);
- assert.equal(ledger.rows(ORG).at(-1).provider,'higgsfield');assert.equal(ledger.rows(ORG).at(-1).provider_cost_usd,null);
+ assert.equal(ledger.rows(ORG).at(-1).provider,'openai');assert.equal(ledger.rows(ORG).at(-1).provider_cost_usd,null);
  assert.deepEqual(holds(db).map(h=>h.status),['settled','settled']);
 });
 

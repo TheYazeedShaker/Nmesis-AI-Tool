@@ -62,9 +62,6 @@ export const SCREENS = [
   { id: 'lineup', path: '/lineup', roles: ['owner', 'starter', 'viewer'], full: ['owner'] },
   // The canvas editor (feat/studio-editor): every viewport for the owner (phones get the larger-screen note), a viewer at 1440 and 390.
   { id: 'editor', path: `/editor?visual=${EDITOR_VISUAL_ID}`, roles: ['owner', 'viewer'], full: ['owner'] },
-  { id: 'films', path: '/films', roles: ['enterprise', 'owner'], full: ['enterprise'] },
-  { id: 'swap', path: '/swap', roles: ['enterprise', 'owner'], full: ['enterprise'] },
-  { id: 'storyboard', path: '/storyboard', roles: ['enterprise', 'owner'], full: ['enterprise'] },
   { id: 'nano-lab', path: '/nano-lab', roles: ['owner'] },
   { id: 'usage', path: '/usage', roles: ['owner', 'starter', 'enterprise', 'creator', 'staffViewing'], full: ['owner'] },
   { id: 'company', path: '/company', roles: ['owner', 'creator', 'staffViewing'], full: ['owner'] },
@@ -95,12 +92,11 @@ export const RULE_STATE_SIZES = [[1440, 900], [1191, 786], [1024, 768]];
 export const TOAST_SIZES = [[1440, 900], [1280, 800], [1024, 768]];
 // The same on every tool page (journey tool-toasts): the tools' safe corner is the stage's top right (EditorScreen's
 // ToastSlot). The phone too: there the window's corner lay over Generate. Each page, size and state is a rule state
-// under the tool's own screen. Film, Swap and Story are Coming soon (lib/tools.ts) and send a person Home: until one
-// opens, its page is measured as it is (Home), and once it opens, as the tool, with no change here.
+// under the tool's own screen. Film, Swap and Story are Coming soon (lib/tools.ts) and have no pages since their video
+// engine was removed; a tool that opens again adds its page here.
 export const TOOL_TOAST_SIZES = [[1440, 900], [1280, 800], [1024, 768], [390, 844]];
 export const TOOL_TOAST_PAGES = [
   { screen: 'workspace', path: '/key-visual' }, { screen: 'lineup', path: '/lineup' },
-  { screen: 'films', path: '/films' }, { screen: 'swap', path: '/swap' }, { screen: 'storyboard', path: '/storyboard' },
 ];
 // The tool pages' right panel (feat/right-panel-tools, journeys tool-panel-states and tool-panel-proposals): docked
 // at 1440 and 1024, a bottom sheet at 390, opened by Settings and measured open. Each page and size is a rule state
@@ -172,7 +168,6 @@ export const STATES = [
   { id: 'company-creator', screen: 'company', role: 'creator', path: '/company', sizes: FINISH_SIZES },
   { id: 'usage', screen: 'usage', role: 'owner', path: '/usage', sizes: FINISH_SIZES },
   { id: 'upgrade', screen: 'lineup', role: 'starter', path: '/lineup', sizes: FINISH_SIZES },
-  { id: 'story', screen: 'storyboard', role: 'enterprise', path: '/storyboard', sizes: [[1440, 900], [1024, 768], [390, 844]] },
   { id: 'lineup-references', screen: 'lineup', role: 'owner', path: '/lineup', sizes: FINISH_SIZES, steps: ['button:Car 1'] },
 ];
 

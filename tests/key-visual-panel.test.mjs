@@ -64,17 +64,18 @@ test('the link is a plan feature: without it, the field is off and says which pl
   } finally { account = { features: { 'studio.pinterest': true }, upsell: { 'studio.pinterest': 'Growth' } }; }
 });
 
-test('quality: 1K, 2K, 4K and 8K with their credits; one not on the plan shows a lock and why; 8K is made at 4K', () => {
-  assert.deepEqual(TIER_SIZE, { '1k': '1536x864', '2k': '2048x1152', '4k': '3840x2160', '8k': '3840x2160' });
-  assert.equal(TIER_EDGE['8k'], 7680);
+test('quality: 1K, 2K and 4K with their credits; one not on the plan shows a lock and why; no 8K', () => {
+  assert.deepEqual(TIER_SIZE, { '1k': '1536x864', '2k': '2048x1152', '4k': '3840x2160' });
+  assert.equal(TIER_EDGE['4k'], 3840);
   assert.equal(tierOfSize('3840x2160'), '4k');
   assert.equal(tierOfSize('1536x864'), '1k');
   assert.equal(tierOfSize(undefined), '2k');
-  const html = draw(OutputQuality, { value: '2k', onChange: noop, costs: { '1k': 2, '2k': 4, '4k': 8, '8k': 20 }, locked: { '8k': 'Available on Enterprise' } });
+  const html = draw(OutputQuality, { value: '2k', onChange: noop, costs: { '1k': 2, '2k': 4, '4k': 20 }, locked: { '4k': 'Available on Enterprise' } });
   assert.match(html, /data-editor-section="format"/);
-  for (const t of ['1K', '2K', '4K', '8K']) assert.match(html, new RegExp(`<span class="kv-tier-name">(<svg[^>]*>.*?</svg>)?${t}</span>`), t);
+  for (const t of ['1K', '2K', '4K']) assert.match(html, new RegExp(`<span class="kv-tier-name">(<svg[^>]*>.*?</svg>)?${t}</span>`), t);
   assert.match(html, /2 credits/);
-  assert.match(html, /8 credits/);
+  assert.match(html, /4 credits/);
+  assert.doesNotMatch(html, /8K/);
   assert.doesNotMatch(html, /20 credits/, 'a locked option shows why, not a price');
   assert.match(html, /Available on Enterprise/);
   assert.equal((html.match(/disabled=""/g) || []).length, 1);
@@ -89,10 +90,10 @@ test('progress: the real steps in words, the time so far, role=status; no percen
   assert.match(html, /<li data-state="done">.*Taking your view<span class="ds-sr-only"> \(done\)<\/span><\/li><li data-state="current" aria-current="step">.*Generating<\/li><li data-state="next">.*Finishing<\/li>/);
   assert.match(html, /0:00/);
   assert.doesNotMatch(html, /%|progressbar/);
-  const eightK = draw(GenerationProgress, { phase: 'upscale', startedAt: Date.now(), eightK: true, overlay: true });
-  assert.match(eightK, /data-overlay="true"/);
-  assert.match(eightK, /Enlarging to 8K/);
-  assert.match(eightK, /Your 4K image is saved/);
+  const finishing = draw(GenerationProgress, { phase: 'finish', startedAt: Date.now(), overlay: true });
+  assert.match(finishing, /data-overlay="true"/);
+  assert.match(finishing, /<b role="status">Finishing<\/b>/);
+  assert.doesNotMatch(read('components/editor/kv-progress.tsx'), /8K|upscale/i, 'no enlargement step: the upscale was removed');
   assert.doesNotMatch(draw(GenerationProgress, { phase: 'generate', startedAt: Date.now(), fromView: false }), /Taking your view/, 'a refinement takes no view');
   // Movement stops when the system asks for less.
   assert.match(read('app/key-visual/editor-visuals.css'), /@media \(prefers-reduced-motion: reduce\) \{ \.kv-progress-shimmer \{ animation: none;/);
@@ -151,8 +152,6 @@ test('the page: no engine or reference mode shown, Generate takes the view, past
   assert.match(read('app/key-visual/editor-visuals.css'), /\.kv-result-actions \.ds-btn\.quiet \{ background: var\(--ds-btn-bg\); border-color: var\(--ds-btn-edge\); color: var\(--ds-btn-text\); \}/);
   // Item 2: the versions strip, shown only from two versions.
   assert.match(kv, /<VersionStrip versions=\{versions\}/);
-  // 8K: the existing upscale, checked every few seconds and for a bounded time, stopped when the page closes.
-  assert.match(kv, /const ENLARGE_CHECK_MS=6000,ENLARGE_LIMIT_MS=15\*60_000;/);
-  assert.match(kv, /useEffect\(\(\)=>\(\)=>enlarging\.current\?\.abort\(\),\[\]\);/);
-  assert.match(kv, /'\/api\/topaz\/jobs',\{method:'POST'/);
+  // No 8K and no Upscale: both went with the Topaz upscale (2026-12-12).
+  assert.doesNotMatch(kv, /topaz|enlarg|UpscalePanel|8k/i);
 });

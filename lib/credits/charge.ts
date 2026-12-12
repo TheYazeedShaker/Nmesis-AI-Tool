@@ -117,7 +117,7 @@ export async function warnIfNeeded(ctx:Ctx,store:CreditStore=storeOf(ctx)){
  return meter.level;
 }
 
-// Provider jobs (Higgsfield films, swaps and images; Topaz upscales) are quoted,
+// Provider jobs (asynchronous films, swaps and images) are quoted,
 // reserved, submitted and later refreshed across several requests. The job row
 // keeps the hold's id (hold_id) and its credits; these rebuild the hold from it.
 export const JOB_TTL=7*86_400_000;
@@ -143,7 +143,7 @@ export async function tableCredits(ctx:Ctx,key:CostKey):Promise<number>{
 }
 export const tableMicros=async(ctx:Ctx,key:CostKey)=>(await storeOf(ctx).priceBook()).costs[key];
 // Quick text help is covered by its credits alone; everything else that reserves
-// credits makes a picture, a film or an upscale and is one generation.
+// credits makes a picture or a film and is one generation.
 const TEXT_COSTS=new Set<string>(['openai.text','google.text']);
 export const isGeneration=(spend:Pick<Spend,'cost'>)=>!(typeof spend.cost==='string'&&TEXT_COSTS.has(spend.cost));
 async function countGeneration(ctx:Ctx,spend:Spend,now:number):Promise<UsageCounted|null>{

@@ -99,7 +99,7 @@ test('every scroll area in the design system is known, and none sits in a dialog
     for (const name of s.split(',').map((x) => x.trim().slice(1))) assert.ok(!capture.includes(`"${name}"`) && !capture.includes(`${name} `), `${name} in the line-up references dialog`);
   }
   // No dialog body sets its own overflow inline.
-  for (const f of ['components/editor/lineup-capture.tsx', 'components/editor/lineup-parts.tsx', 'components/editor/swap-parts.tsx', 'components/editor/storyboard-board.tsx', 'components/editor/storyboard-car.tsx', 'components/editor/films-parts.tsx', 'components/workspace/library.tsx', 'components/workspace/projects.tsx']) {
+  for (const f of ['components/editor/lineup-capture.tsx', 'components/editor/lineup-parts.tsx', 'components/workspace/library.tsx', 'components/workspace/projects.tsx']) {
     assert.doesNotMatch(read(f), /overflow(Y|X)?:\s*['"](auto|scroll)/, f);
   }
 });

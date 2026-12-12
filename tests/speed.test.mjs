@@ -67,12 +67,12 @@ test('saved keys that are late or unreadable read as none for this answer; a fai
  const late=company({role:'owner',files:[key('openai')],slow:200});
  const warn=console.warn;const warned=[];console.warn=(...a)=>warned.push(a.join(' '));
  try{
-  assert.deepEqual(await keyPresence(late.ctx,20),{openai:false,google:false,higgsfield:false,topaz:false});
+  assert.deepEqual(await keyPresence(late.ctx,20),{openai:false,google:false});
   assert.ok(warned.some(w=>/took too long/.test(w)));
-  const denied={org:ORG,BUCKET:bucket([key('topaz')],{listFails:true})};
-  assert.deepEqual(await keyPresence(denied),{openai:false,google:false,higgsfield:false,topaz:true});
-  assert.deepEqual(denied.BUCKET.calls,{list:1,head:4});
-  assert.deepEqual(await keyPresence({org:ORG}),{openai:false,google:false,higgsfield:false,topaz:false},'no storage: none');
+  const denied={org:ORG,BUCKET:bucket([key('google')],{listFails:true})};
+  assert.deepEqual(await keyPresence(denied),{openai:false,google:true});
+  assert.deepEqual(denied.BUCKET.calls,{list:1,head:2});
+  assert.deepEqual(await keyPresence({org:ORG}),{openai:false,google:false},'no storage: none');
  }finally{console.warn=warn}
 });
 

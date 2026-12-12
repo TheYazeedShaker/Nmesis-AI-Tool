@@ -148,7 +148,7 @@ test('the Pinterest link: without the plan feature the link and its button are d
 // ── Where pictures are added ───────────────────────────────────────────────
 test('every tool adds pictures through the drop zone (the car itself comes from the configurator: tests/real-frames.test.mjs); the old paste box is gone', () => {
   assert.ok(!existsSync(new URL('components/clipboard-image-input.tsx', ROOT)));
-  for (const f of ['components/editor/swap-parts.tsx', 'components/editor/storyboard-settings.tsx', 'app/films/page.tsx', 'components/refinement-references.tsx', 'components/editor/reference-list.tsx']) {
+  for (const f of ['components/refinement-references.tsx', 'components/editor/reference-list.tsx']) {
     const s = read(f);
     assert.match(s, /<DropZone /, f);
     assert.doesNotMatch(s, /clipboard-image-input|ClipboardImageInput/, f);
@@ -165,7 +165,7 @@ test('the settings say what happens in plain words; no tool asks to share a tab'
   // Generate takes the configurator's view itself, and says so while it does (owner item 4).
   assert.doesNotMatch(kv, /UseThisView|Use this view/);
   assert.match(read('components/editor/kv-progress.tsx'), /view:\{title:'Taking your view'/);
-  for (const f of ['app/key-visual/page.tsx', 'app/lineup/page.tsx', 'app/swap/page.tsx', 'app/films/page.tsx', 'app/storyboard/page.tsx', 'components/editor/lineup-capture.tsx', 'components/editor/storyboard-car.tsx', 'components/editor/swap-parts.tsx']) {
+  for (const f of ['app/key-visual/page.tsx', 'app/lineup/page.tsx', 'components/editor/lineup-capture.tsx']) {
     assert.doesNotMatch(read(f), /isolated capture|share this tab|choose this tab|getDisplayMedia|screenshot/i, f);
   }
 });
