@@ -259,17 +259,17 @@ export default function Studio(){
  }
  function openRefine(){if(!shown)return;if(refinementOwner.current!==shown.id)adoptVersion(shown);setAreaOpen(false);setRefineOpen(true)}
  const lock=busy||preparing;
- const unit=priceOf(creditInfo,imageCostKey(provider,imageModel,size),provider);
+ const unit=priceOf(creditInfo,imageCostKey(provider,imageModel,size));
  const cost=unit===null?null:unit*visualCount;
  const billing=creditInfo?.billing[provider];
- const costNote=provider==='higgsfield'&&unit===null?w('Higgsfield prices it in credits as it starts'):billing==='own key'||billing==='internal'?costLabel(creditInfo,cost,provider):'';
+ const costNote=provider==='higgsfield'&&unit===null?w('Higgsfield prices it in credits as it starts'):billing==='internal'?costLabel(creditInfo,cost,provider):'';
  const qualityCosts:Record<Quality,number|null>={standard:null,high:null};
- for(const q of ['standard','high'] as Quality[]){const n=priceOf(creditInfo,imageCostKey(provider,imageModel,QUALITY_SIZE[q]),provider);qualityCosts[q]=n===null?null:n*visualCount}
+ for(const q of ['standard','high'] as Quality[]){const n=priceOf(creditInfo,imageCostKey(provider,imageModel,QUALITY_SIZE[q]));qualityCosts[q]=n===null?null:n*visualCount}
  const highAllowed=supportsHigh(provider,imageModel);
  const chooseQuality=(q:Quality)=>{if(!lock)setSize(QUALITY_SIZE[q])};
  const ready=shown?.status==='ready'&&!shown.example?shown:null;
  const areaProvider=ready?.provider==='google'?'google':'openai';
- const areaCost=priceOf(creditInfo,areaProvider==='google'?googleImageCost(ready?.model&&GEMINI_IMAGE_MODELS.some(m=>m.id===ready.model)?ready.model:GEMINI_IMAGE_MODELS[0].id,'2048x1152'):openaiImageCost('2048x1152'),areaProvider);
+ const areaCost=priceOf(creditInfo,areaProvider==='google'?googleImageCost(ready?.model&&GEMINI_IMAGE_MODELS.some(m=>m.id===ready.model)?ready.model:GEMINI_IMAGE_MODELS[0].id,'2048x1152'):openaiImageCost('2048x1152'));
  const upscaleCosts=upscalePrices(creditInfo,account?.maxEdge||7680);const upscaleFrom=upscaleCosts.find(c=>c.credits!==null)?.credits??null;
  const refineUnit=unit;
  const resultBusy=busy||areaBusy||readingReferences||!!managingVisual||creatingFilm;
@@ -369,7 +369,7 @@ export default function Studio(){
  const quality=highAllowed&&!lock
   ?<QualitySettings value={qualityOfSize(size)} onChange={chooseQuality} costs={qualityCosts}/>
   :<VisualsQuality value={qualityOfSize(size)} onChange={chooseQuality} costs={qualityCosts} highAllowed={highAllowed} disabled={lock}/>;
- const costLine=billing==='own key'?OWN_KEY+'.':billing==='internal'?(costLabel(creditInfo,cost,provider)||'No credits are used.')
+ const costLine=billing==='internal'?(costLabel(creditInfo,cost,provider)||'No credits are used.')
   :cost===null?(costNote||'The credits show here once the price is known.')
   :<>This will use <b>{creditWords(cost)}</b>{visualCount>1&&unit!==null?<> ({visualCount} × {creditWords(unit)})</>:null}.</>;
  const yourIdea=brief===DEFAULT_BRIEF?'':brief;
@@ -446,7 +446,7 @@ export default function Studio(){
    stage={<>{carStage}{resultStage}</>}
    history={<>{historyError&&<p className="ds-error" role="alert">{historyError}</p>}<VersionHistory versions={versions} current={stage==='result'?shown?.id||null:null} onPick={pickVersion}/></>}
    settings={settings}
-   cost={cost} verb={generateVerb} busy={lock} onGenerate={startGenerate} blocked={blocked} payer={provider}
+   cost={cost} verb={generateVerb} busy={lock} onGenerate={startGenerate} blocked={blocked}
    why={whyNot}
    note={<>{costLine} {mode==='live'?'Takes the configurator’s exact frame of this view, adds your references and generates.':'Uses your saved angle and your references.'}</>}/>
 
