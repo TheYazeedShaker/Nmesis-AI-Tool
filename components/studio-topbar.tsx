@@ -61,7 +61,8 @@ function useShellData(preview?:ShellPreview){
 
 async function switchTo(place:Place){
  const r=await fetch('/api/auth/org',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({orgId:place.orgId,brandId:place.brandId})});
- if(r.ok){location.reload();return ''}
+ // On a brand's own address (/brands/<market>/<brand>) a reload would open that brand again: go Home instead.
+ if(r.ok){if(location.pathname.startsWith('/brands/'))location.assign('/');else location.reload();return ''}
  const d=await r.json().catch(()=>({}));return (d as {error?:string}).error||'That could not be opened.';
 }
 export function useSwitch(){
