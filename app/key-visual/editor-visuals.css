@@ -72,8 +72,10 @@
   .ds-canvas-stage > .editor-stage > .editor-stage-history.editor-stage-history:has(> .kv-history:not([data-reserve])) { min-height: 0; }
 }
 @media (max-width: 768px) {
-  .kv-result-actions-end { margin-left: 0; }
-  .kv-result-actions .ds-btn { min-height: var(--ds-tap-phone); }
+  /* Phone: one full-width row per action, Edit and Download side by side, so the stack reads as a list. */
+  .kv-result-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .kv-result-actions-end { margin-left: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kv-result-actions .ds-btn { min-height: var(--ds-tap-phone); width: 100%; }
 }
 
 /* Generation progress (components/editor/kv-progress.tsx): the real steps, in
