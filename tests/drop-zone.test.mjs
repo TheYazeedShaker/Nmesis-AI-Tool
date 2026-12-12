@@ -122,7 +122,7 @@ function pinLink(account, props = {}) {
 
 test('the Pinterest link: the field with its own button, the mood as its help, its error in its place', () => {
   const m = pinLink({ features: { 'studio.pinterest': true }, upsell: {}, workspace: { open: true } });
-  assert.match(m, /^<div class="ds-field"><label class="ds-label" for="([^"]+)">Paste a Pinterest link<\/label><div class="editor-pin-link"><input class="ds-input" id="\1" type="url" inputMode="url" placeholder="[^"]+" aria-describedby="\1-help" value=""\/>/);
+  assert.match(m, /^<div class="ds-field"><label class="ds-label" for="([^"]+)">Image link<\/label><div class="editor-pin-link"><input class="ds-input" id="\1" type="url" inputMode="url" placeholder="[^"]+" aria-describedby="\1-help" value=""\/>/);
   assert.match(m, /Add link<\/button>/);
   assert.match(m, /<p class="ds-help" id="[^"]+-help">What’s the mood\?<\/p>/);
   const failed = pinLink({ features: { 'studio.pinterest': true }, upsell: {}, workspace: { open: true } }, { value: 'https://www.pinterest.com/pin/1', error: 'That pin could not be read.' });
