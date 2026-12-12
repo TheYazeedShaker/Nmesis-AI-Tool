@@ -191,5 +191,35 @@ export function finish({ report, out, baselineFile, update = false, full, compar
   if (!compareWith) return 0;
   const result = compare(baseline, run);
   for (const l of result.lines) log(l);
+  const why = worseLines(report, result.worse);
+  if (why.length) log(['What got worse:', ...why].join('\n'));
   return result.ok ? 0 : 1;
+}
+
+/** The findings behind each "screen: count" that went up, so the log says what to fix (the artifact may not be at hand). */
+export function worseLines(report, worse = []) {
+  const lines = [];
+  const findings = {
+    axeCritical: (r) => (r.axe || []).filter((v) => v.impact === 'critical'),
+    axeSerious: (r) => (r.axe || []).filter((v) => v.impact === 'serious'),
+    ellipsisWithoutFullText: (r) => r.ellipsisNoTitle || [],
+    clippedWithoutEllipsis: (r) => r.clippedNoEllipsis || [],
+    overlapped: (r) => r.overlapped || [],
+    providerNamesShown: (r) => r.providerNames || [],
+  };
+  for (const w of worse) {
+    const [screen, key] = w.split(': ');
+    const pick = findings[key];
+    if (!pick || !screen) continue;
+    const seen = new Set();
+    for (const r of report.results.filter((x) => screen.split('+').includes(x.screen))) {
+      for (const f of pick(r)) {
+        const text = JSON.stringify(f).slice(0, 300);
+        if (seen.has(text)) continue;
+        seen.add(text);
+        if (seen.size <= 12) lines.push(`  ${r.screen} (${r.role}) at ${r.w} x ${r.h}${r.theme ? `, ${r.theme}` : ''} · ${key}: ${text}`);
+      }
+    }
+  }
+  return lines;
 }

@@ -153,6 +153,7 @@ fixes it for everything inside. The colour tokens are declared on `:root`,
 | `--ds-accent` (+ `-hover`, `-ink`, `-text`, `-edge`, `-soft`) | the brand | the orange `#ff713e`, `#ff713b`, `#ff8956`, `#ff865b` → **lime** |
 | `--ds-danger`, `--ds-warn`, `--ds-success`, `--ds-info` (+ `-soft`) | states | `#f17474`; the auth error and note tints |
 | `--ds-scrim`, `--ds-media-shade`, `--ds-viewer-bg` | behind dialogs; over pictures | `#0008`, `#0007`, `#000a` |
+| `--ds-folder-back`, `-front`, `-shine`, `-shade`, `-paper` | a folder drawn as one on Projects: its back and tab, its front and lit edge, the front's shadow, the paper round each picture | new (cool greys, never the accent) |
 | `--ds-ring` | the focus ring | `#ff713e` outlines |
 
 Three rules, the same as the admin's:
@@ -239,6 +240,7 @@ All in [`components/ds/`](../components/ds); each has a section in the gallery.
 | `useToast()` / `ToastProvider` / `ToastSlot` | `toast.tsx` | one stack, polite, six seconds, held while pointed at or focused; `undo(message, run)`. **The rule, on every screen: a toast never covers a panel, a primary action (Generate, Save, Download) or the page strip.** Each layout declares its safe corner once with `<ToastSlot corner=…/>`: the canvas editor's canvas column (bottom right), the tools' stage in `EditorScreen` (top right). The stack stays in the part of the slot on screen, never wider or taller (older ones fold, the newest's words scroll), and stops short of a primary button or download link (`KEEP_CLEAR`). A screen without a slot, or whose slot is under a phone's sheet, keeps the window's bottom right. Never restyled per page: `check:ui` counts a toast over any of them (`editorToastOverPanels`) |
 | `JobCard` | `job-card.tsx` | every long-running AI job (section 5) |
 | `MediaTile`, `MediaGrid`, `BulkBar` | `media.tsx` | the library and every list of results |
+| `FolderArt` | `components/workspace/projects.tsx` | a folder on Projects drawn as a folder: back and tab, up to three of its newest pictures standing in it on paper (newest in front, lazy-loaded, from the thumbnails the library already has), its front; a plain sheet for work with no picture yet; the folder alone when empty. Its name and count under it, its "…" beside them |
 | `Viewer` | `media.tsx` | one item full screen: ← →, Escape, Download, Make a variation, Move to…, Move to trash |
 | `Menu`, `MenuItem`, `MenuSeparator` | `menu.tsx` | the "…" menu and Move to…; delete last, below a line |
 | `State` | `feedback.tsx` | `empty` (offer the first one) · `no-results` (Clear filters) · `error` (what broke, Try again). Never one message for all three |

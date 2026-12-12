@@ -83,3 +83,46 @@ test('touch sizes never squeeze words: no fixed width from a size token on a con
   assert.match(read('app/editor.css'), /\.ds-canvas-stage > \.editor-stage \{ flex: 1 0 auto; height: auto; min-height: 0; \}/);
   assert.match(read('scripts/ui/checks.mjs'), /out\.editorBand\.push/);
 });
+
+// Owner item 3: a folder on Projects looks like a folder, not just its name.
+test('a folder on Projects is drawn as a folder: back and tab, its newest pictures in it, its front, its name and count under it', () => {
+  const shared = read('components/workspace/folder-art.tsx'), projects = read('components/workspace/projects.tsx');
+  const src = shared + projects;
+  const art = shared.slice(shared.indexOf('export function FolderArt'), shared.indexOf('const countWords'));
+  // Decorative (the link's words name the folder), at most three pictures, lazy, newest drawn last (in front).
+  assert.match(art, /className="workspace-folder-art" data-papers=\{papers\.length\} aria-hidden="true"/);
+  assert.match(art, /covers\.length\?covers\.slice\(0,3\):count>0\?\[null\]:\[\]/, 'three at most; a plain sheet for work with no picture; the folder alone when empty');
+  assert.match(art, /\.reverse\(\)/);
+  assert.ok(art.indexOf('workspace-folder-back') < art.indexOf('FolderPaper') && art.indexOf('FolderPaper') < art.indexOf('workspace-folder-front'), 'back, pictures, front');
+  assert.match(src, /<img src=\{src\} alt="" loading="lazy" decoding="async" onError=\{\(\)=>setFailed\(true\)\}\/>/);
+  // The card keeps its link, its words, its menu (Rename, Delete folder) and its place in the list.
+  const card = projects.slice(projects.indexOf('function FolderCard'), projects.indexOf('// The page\'s header'));
+  const link = shared.slice(shared.indexOf('const countWords'));
+  assert.match(card, /role="listitem"/);
+  assert.match(card, /<FolderLink folder=\{folder\} subs=\{subs\}\/>/);
+  assert.match(link, /<Link className="workspace-folder-link" href=\{`\/projects\/\$\{folder\.id\}`\}>\s*<FolderArt covers=\{folder\.covers\} count=\{folder\.count\}\/>/);
+  assert.match(link, /title=\{folder\.name\}/);
+  assert.match(link, /\{folder\.count===1\?'item':'items'\}/);
+  assert.match(card, /<MenuItem icon=\{<Pencil\/>\} onSelect=\{onRename\}>Rename<\/MenuItem>/);
+  assert.match(card, /onSelect=\{onDelete\}>Delete folder<\/MenuItem>/);
+  // Drawn from tokens in both themes; the drawing keeps its 4:3 box; two across on a phone.
+  const css = read('app/workspace.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /\.workspace-folder-art \{[^}]*aspect-ratio: 4 \/ 3;/);
+  assert.match(css, /\.workspace-folder-back \{ fill: var\(--ds-folder-back\); \}/);
+  assert.match(css, /\.workspace-folder-front \{ fill: var\(--ds-folder-front\);/);
+  assert.match(css, /@media \(max-width: 480px\) \{ \.workspace-folders \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+  const tokens = read('app/tokens.css');
+  for (const t of ['back', 'front', 'shine', 'shade', 'paper']) assert.match(tokens, new RegExp(`--ds-folder-${t}: light-dark\\(`), `--ds-folder-${t} has a light and a dark value`);
+});
+
+// Owner, 2026-12-12: "can't see folders". Folders are drawn as folders where the work is too: at the top of
+// the library's Everything, and as a folder's sub-folders, not only as names in the side list.
+test('the library and a folder page show folders drawn as folders', () => {
+  const lib = read('components/workspace/library.tsx'), projects = read('components/workspace/projects.tsx');
+  assert.match(lib, /import \{FolderTiles\} from '\.\/folder-art';/);
+  assert.match(lib, /const shownFolders=filtered\?\[\]:place==='all'\?folders\.filter\(f=>!f\.parentId\):folder\?folders\.filter\(f=>f\.parentId===folder\.id\):\[\];/);
+  assert.match(lib, /shownFolders\.length>0&&<section className="workspace-library-folders" aria-labelledby="library-folders-title">/);
+  assert.match(lib, /<FolderTiles folders=\{shownFolders\} all=\{folders\}/);
+  assert.doesNotMatch(projects, /className="ds-chip" href=\{`\/projects/, 'sub-folders are no longer chips');
+  assert.doesNotMatch(read('components/workspace/folder-art.tsx'), /from '\.\/(library|projects)'/, 'no import cycle');
+});

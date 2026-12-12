@@ -201,8 +201,10 @@ grant execute on function accounts.credits_balance(uuid) to studio_app;
 -- Settles one Studio action into the append-only ledger. Called by the Studio's
 -- server only (studio.record_usage in migration 0003), inside the transaction
 -- that also marks the action's hold as settled.
---   p_credits   whole credits to spend (0 for the company's own key and for
---               Nmesis's own workspace);
+--   p_credits   whole credits to spend (0 for Nmesis's own workspace; work on
+--               the company's own key is charged its credits on the real
+--               provider with no provider cost; 'own key' with 0 is kept for
+--               actions settled before that);
 --   p_provider  'openai' | 'google' | 'higgsfield' | 'topaz' | 'own key';
 --   p_ref       the hold's id: a second call with the same ref records nothing
 --               and answers what the first one charged.
