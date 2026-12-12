@@ -510,7 +510,7 @@ _Carried_
 
 1. Owner: review PR `design/finish-pass`.
 2. Owner (finish pass):
-   - set the Vercel Functions region to the Supabase project's region, and redeploy (the largest remaining speed factor);
+   - ~~set the Vercel Functions region to the Supabase project's region~~ done: the project setting already matched, and `vercel.json` now pins the same region in code (2026-12-12);
    - optionally switch Supabase Auth's JWT signing keys to asymmetric, so the page gate checks tokens locally;
    - for brand logos, per environment: give the Studio's IAM user read on the configurator asset bucket's icons, then set `CONFIGURATOR_ASSET_BUCKET` and `CONFIGURATOR_ASSET_REGION` (optionally `CONFIGURATOR_ASSET_HOSTS`). See `docs/s3-setup.md` section 6;
    - run section 7 of `docs/supabase-setup.sql` (team functions) and apply migration 0008 (`npm run db:migrate`);
