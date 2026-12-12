@@ -29,15 +29,36 @@ function NameDialog({open,title,verb,initial,onClose,onSave}:{open:boolean;title
  </Dialog>;
 }
 
+/** One picture standing in a folder, on its paper; a picture that doesn't load leaves the plain paper. */
+function FolderPaper({src,slot}:{src:string|null;slot:number}){
+ const [failed,setFailed]=React.useState(false);
+ return <span className="workspace-folder-paper" data-slot={slot}>
+  {/* eslint-disable-next-line @next/next/no-img-element -- private media on signed URLs */}
+  {src&&!failed&&<img src={src} alt="" loading="lazy" decoding="async" onError={()=>setFailed(true)}/>}
+ </span>;
+}
+
+/**
+ * A folder drawn as one (owner item 3): its back with the tab, up to three of its newest pictures
+ * standing in it (the newest in front), and its front. Work with no picture yet (a film, a story)
+ * shows a plain sheet; an empty folder is the folder alone. Decorative: the link's words name it.
+ */
+export function FolderArt({covers,count}:{covers:string[];count:number}){
+ const papers:(string|null)[]=covers.length?covers.slice(0,3):count>0?[null]:[];
+ return <span className="workspace-folder-art" data-papers={papers.length} aria-hidden="true">
+  <svg className="workspace-folder-back" viewBox="0 0 160 120" preserveAspectRatio="none" focusable="false"><path d="M0 12Q0 4 8 4H50Q55 4 58 8L61 12Q64 16 69 16H152Q160 16 160 24V112Q160 120 152 120H8Q0 120 0 112Z"/></svg>
+  {/* Back to front: the newest is drawn last, in front of the others. */}
+  {papers.map((src,slot)=>({src,slot})).reverse().map(p=><FolderPaper key={`${p.slot}:${p.src??''}`} src={p.src} slot={p.slot}/>)}
+  <svg className="workspace-folder-front" viewBox="0 0 160 120" preserveAspectRatio="none" focusable="false"><path d="M0 60Q0 52 8 52H152Q160 52 160 60V112Q160 120 152 120H8Q0 120 0 112Z"/><path className="workspace-folder-shine" d="M8 52.5H152"/></svg>
+ </span>;
+}
+
 function FolderCard({folder,subs,canEdit,onRename,onDelete}:{folder:Folder;subs:number;canEdit:boolean;onRename:()=>void;onDelete:()=>void}){
- return <div className="workspace-folder" role="listitem">
+ return <div className="workspace-folder" role="listitem" data-menu={canEdit||undefined}>
   <Link className="workspace-folder-link" href={`/projects/${folder.id}`}>
-   <span className="workspace-folder-covers" aria-hidden="true">
-    {/* eslint-disable-next-line @next/next/no-img-element -- private media on signed URLs */}
-    {folder.covers.length?folder.covers.slice(0,3).map((c,i)=><img key={i} src={c} alt=""/>):<FolderIcon/>}
-   </span>
+   <FolderArt covers={folder.covers} count={folder.count}/>
    <span className="workspace-folder-meta"><span className="ds-tile-name ds-truncate" title={folder.name}>{folder.name}</span>
-    <span className="ds-tile-sub">{folder.count.toLocaleString('en-US')} {folder.count===1?'item':'items'}{subs?` · ${subs} ${subs===1?'folder':'folders'}`:''}</span></span>
+    <span className="ds-tile-sub ds-truncate">{folder.count.toLocaleString('en-US')} {folder.count===1?'item':'items'}{subs?` · ${subs} ${subs===1?'folder':'folders'}`:''}</span></span>
   </Link>
   {canEdit&&<div className="workspace-folder-menu"><Menu label={`More for ${folder.name}`} trigger={<MoreHorizontal aria-hidden="true"/>} size="sm">
    <MenuItem icon={<Pencil/>} onSelect={onRename}>Rename</MenuItem><MenuSeparator/>
