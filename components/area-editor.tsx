@@ -106,7 +106,7 @@ export function AreaEditor({visual,onSaved,onBusy,titled=true}:{visual:Visual;on
  const head=<div className="tp-head">{titled&&<h3 className="tp-title">Mask edit</h3>}<p className="ds-help">Select the area to change, describe the change, then generate. Everything outside the orange selection stays as it is.</p></div>;
  if(engine!=='ready')return <section className="tool-panel tp-framed" aria-label="Mask edit">
   {head}
-  {engine==='checking'&&<p className="tp-status ds-help" role="status"><LoaderCircle className="ds-spin-icon" aria-hidden="true"/>Opening Mask edit…</p>}
+  {engine==='checking'&&<p className="tp-status" role="status"><LoaderCircle className="ds-spin-icon" aria-hidden="true"/>Opening Mask edit…</p>}
   {engine==='unavailable'&&<p className="ds-help" role="status">{MASK_EDIT_UNAVAILABLE}</p>}
   {engine==='unknown'&&<div className="ds-error tp-error" role="alert"><AlertCircle aria-hidden="true"/><span>Mask edit couldn’t open. Check your connection and try again. <Button size="sm" kind="quiet" onClick={()=>void checkEngine()}>Try again</Button></span></div>}
  </section>;
