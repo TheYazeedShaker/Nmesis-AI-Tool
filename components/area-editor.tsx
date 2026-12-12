@@ -1,32 +1,32 @@
 "use client";
-import {providerNames,useAccount} from '@/components/studio-account';
-import {ENGINE_LABEL,imageModelLabel,plainProviderText} from '@/lib/provider-words';
 import {studioFetch} from '@/lib/studio-fetch';
 import {uploadReference} from '@/lib/reference-upload';
 import {useEffect,useRef,useState} from 'react';
-import {Brush,Eraser,Undo2,Trash2,Upload,LoaderCircle,X,MousePointer2,Scan,RefreshCw,KeyRound,AlertCircle} from 'lucide-react';
+import {Brush,Eraser,Undo2,Trash2,Upload,LoaderCircle,X,MousePointer2,Scan,RefreshCw,AlertCircle} from 'lucide-react';
 import {Button,IconButton} from '@/components/ds/button';
 import {Field,Select,Slider,Textarea,Checkbox} from '@/components/ds/field';
 import {AreaEditRejected,areaEditRequest,checkAreaEdit} from '@/lib/area-request';
 import {encode} from 'fast-png';
 import {areaSize,EDGE_BLENDING,featherSelection,contentAwareMatte,resolveAreaIntent,type AreaIntent} from '@/lib/area-edit';
 import {combineSelection,selectionBox,type SelectionMode,type SelectionBox} from '@/lib/selection';
-import {GoogleConnection} from '@/components/google-connection';
-import {OPENAI_IMAGE_MODELS,OPENAI_IMAGE_MODEL,supportsDrawnRegion,GEMINI_IMAGE_MODELS,type GoogleConnectionStatus} from '@/lib/image-models';
+import {MASK_EDIT_MODEL,MASK_EDIT_UNAVAILABLE,type GoogleConnectionStatus} from '@/lib/image-models';
 import type {Visual} from '@/lib/studio';
 import {CreditCost,refreshCredits} from '@/components/credits';
-import {googleImageCost,openaiImageCost} from '@/lib/credits/words';
+import {googleImageCost} from '@/lib/credits/words';
 type Point={x:number;y:number};
 type Stroke={points:Point[];width:number;erase:boolean};
 type Detection={masks:Uint8Array[];rect:SelectionBox;sourceWidth:number;sourceHeight:number;base:Uint8Array;mode:SelectionMode};
 const blobOf=(canvas:HTMLCanvasElement)=>new Promise<Blob>((resolve,reject)=>{const timeout=setTimeout(()=>reject(new Error('Preparing the image took too long. Please reopen the visual and try again.')),30_000);canvas.toBlob(b=>{clearTimeout(timeout);b?resolve(b):reject(new Error('The selection could not be prepared.'))},'image/png')});
-export function AreaEditor({visual,connected,onSaved,onBusy}:{visual:Visual;connected:boolean;onSaved:(visual:Visual)=>void;onBusy:(busy:boolean)=>void}){
- const showNames=providerNames(useAccount());const w=(text:string)=>showNames?text:plainProviderText(text);
- const [provider,setProvider]=useState<'openai'|'google'>(visual.provider==='google'?'google':'openai'),[model,setModel]=useState(GEMINI_IMAGE_MODELS.some(m=>m.id===visual.model)?visual.model!:GEMINI_IMAGE_MODELS[0].id),[google,setGoogle]=useState<GoogleConnectionStatus|null>(null),[googleOpen,setGoogleOpen]=useState(false),[connectionError,setConnectionError]=useState('');
- async function refreshGoogle(){try{const r=await studioFetch('/api/google/connection',{cache:'no-store'});if(!r.ok)throw new Error(w('Could not check Google connection.'));setGoogle(await r.json());setConnectionError('')}catch{setConnectionError(w('Could not check Google connection. Try again.'))}}
- useEffect(()=>{void refreshGoogle()},[]);
- const [openaiModel,setOpenaiModel]=useState<string>(OPENAI_IMAGE_MODELS.find(m=>m.id===visual.model)?.id||OPENAI_IMAGE_MODEL),[guidance,setGuidance]=useState<'mask'|'markup'>('markup');
- const ready=provider==='google'?!!(google?.connected||google?.available)&&(!google?.connected||google.models.includes(model)):connected;
+// Mask edit (owner, 2026-12-12): select an area of a saved visual, describe the
+// change, and save the result as a new version. It always runs on the Studio's
+// one mask engine, chosen on the server (app/api/area-edits/route.ts); it shows
+// no provider or model, and offers no choice of either.
+// In a dialog, the dialog's title names the tool: `titled={false}` leaves out its own.
+export function AreaEditor({visual,onSaved,onBusy,titled=true}:{visual:Visual;onSaved:(visual:Visual)=>void;onBusy:(busy:boolean)=>void;titled?:boolean}){
+ const [engine,setEngine]=useState<'checking'|'ready'|'unavailable'|'unknown'>('checking');
+ async function checkEngine(){setEngine('checking');try{const r=await studioFetch('/api/google/connection',{cache:'no-store',signal:AbortSignal.timeout(15_000)});if(!r.ok)throw new Error('unavailable');const s=await r.json() as GoogleConnectionStatus;setEngine(s.connected||s.available?'ready':'unavailable')}catch{setEngine('unknown')}}
+ useEffect(()=>{void checkEngine()},[]);
+ const ready=engine==='ready';
  const rawCanvas=useRef<HTMLCanvasElement|null>(null);
  const worker=useRef<Worker|null>(null),detectionId=useRef(0),detectingRef=useRef(false),timer=useRef<ReturnType<typeof setTimeout>|null>(null),boxStart=useRef<Point|null>(null),boxEnd=useRef<Point|null>(null),pendingBase=useRef<Uint8Array|null>(null),detection=useRef<Detection|null>(null);
  const [tool,setTool]=useState<'paint'|'object'|'box'>('object'),[operation,setOperation]=useState<SelectionMode>('replace'),[detecting,setDetecting]=useState(false),[status,setStatus]=useState(''),[box,setBox]=useState<SelectionBox|null>(null),[outline,setOutline]=useState(-1),[undoCount,setUndoCount]=useState(0);
@@ -81,14 +81,14 @@ export function AreaEditor({visual,connected,onSaved,onBusy}:{visual:Visual;conn
  }
  const locked=busy||detecting||recovery||checking;
  async function recover(){const id=requestId.current;if(!id||checking)return;setChecking(true);setError('');try{const data=await checkAreaEdit(id);if(data.status==='ready'&&data.visual){setRecovery(false);onSaved(data.visual)}else if(data.status==='failed'){setRecovery(false);requestId.current=null;setError(data.error||'This edit failed. Your selection is preserved; you can try again.')}else setError(data.status==='pending'?'This edit is still pending. Check again in a moment; no new paid edit has been started.':'No saved result is available yet. Check again before starting a new edit.')}catch(e){setError((e as Error).message)}finally{setChecking(false)}}
- async function submit(){if(submitting.current||detectingRef.current||recovery)return;if(!loaded){setError('Wait for the image to load before generating.');return}if(!ready){setError(provider==='google'?w('Connect Google and choose a model available to your key.'):w('Connect OpenAI in the studio to generate an area edit.'));return}const c=canvas.current,img=image.current;if(!c||!img)return;
+ async function submit(){if(submitting.current||detectingRef.current||recovery)return;if(!loaded){setError('Wait for the image to load before generating.');return}if(!ready){setError(MASK_EDIT_UNAVAILABLE);return}const c=canvas.current,img=image.current;if(!c||!img)return;
   setError('');if(prompt.trim().length<3){setError('Describe the change for this area.');return}
   const rgba=rawCanvas.current!.getContext('2d')!.getImageData(0,0,c.width,c.height).data,selection=new Uint8Array(c.width*c.height);for(let i=0;i<selection.length;i++)selection[i]=rgba[i*4+3];if(!selection.some(v=>v>0)){setError('Select an object or paint an area on the image first.');return}
   submitting.current=true;setBusy(true);setPhase('Preparing your selection…');onBusy(true);let sent=false;
   try{
    await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
    const work=areaSize(c.width,c.height),working=document.createElement('canvas');working.width=work.width;working.height=work.height;working.getContext('2d')!.drawImage(img,0,0,work.width,work.height);
-   const form=new FormData();requestId.current??=crypto.randomUUID();form.set('id',requestId.current);form.set('parentId',visual.id);form.set('provider',provider);form.set('model',provider==='google'?model:openaiModel);form.set('guidance',provider==='openai'&&supportsDrawnRegion(openaiModel)?guidance:'mask');form.set('instruction',prompt.trim());form.set('edgeBlending',String(blending));form.set('contentAware',String(effectiveAware));form.set('intent',effectiveIntent);form.set('working',await blobOf(working),'visual.png');form.set('selection',new Blob([encode({width:c.width,height:c.height,data:selection,channels:1,depth:8}) as BlobPart],{type:'image/png'}),'selection.png');
+   const form=new FormData();requestId.current??=crypto.randomUUID();form.set('id',requestId.current);form.set('parentId',visual.id);form.set('instruction',prompt.trim());form.set('edgeBlending',String(blending));form.set('contentAware',String(effectiveAware));form.set('intent',effectiveIntent);form.set('working',await blobOf(working),'visual.png');form.set('selection',new Blob([encode({width:c.width,height:c.height,data:selection,channels:1,depth:8}) as BlobPart],{type:'image/png'}),'selection.png');
    // The server uses the stored original PNG when possible. A normalized copy
    // supports JPEG/WebP sources without a native image library in the Worker.
    const normalized=document.createElement('canvas');normalized.width=c.width;normalized.height=c.height;normalized.getContext('2d')!.drawImage(img,0,0);form.set('normalized',await blobOf(normalized),'normalized.png');normalized.width=1;normalized.height=1;
@@ -103,24 +103,15 @@ export function AreaEditor({visual,connected,onSaved,onBusy}:{visual:Visual;conn
  const tools:{id:'object'|'box'|'paint'|'erase';label:string;icon:React.ReactNode}[]=[{id:'object',label:'Click object',icon:<MousePointer2 aria-hidden="true"/>},{id:'box',label:'Box object',icon:<Scan aria-hidden="true"/>},{id:'paint',label:'Paint',icon:<Brush aria-hidden="true"/>},{id:'erase',label:'Erase',icon:<Eraser aria-hidden="true"/>}];
  const pressed=(id:string)=>id==='paint'?tool==='paint'&&!erase:id==='erase'?tool==='paint'&&erase:tool===id;
  function pickTool(id:'object'|'box'|'paint'|'erase'){if(id==='paint'||id==='erase'){setTool('paint');setErase(id==='erase')}else setTool(id)}
- return <section className="tool-panel tp-framed" aria-label="Edit a selected area">
-  <div className="tp-head"><h3 className="tp-title">Edit a selected area</h3><p className="ds-help">Click an object to follow its outline, draw a box around a small detail, or paint your own selection. Review the orange mask before generating.</p></div>
-  <div className="tp-group">
-   <div className="tp-grid">
-    <Field label="Area image generator"><Select value={provider} disabled={locked} onChange={e=>{setProvider(e.target.value as 'openai'|'google');invalidate()}}><option value="openai">{showNames?'ChatGPT / OpenAI':ENGINE_LABEL.openai}</option><option value="google">{showNames?'Google · Nano Banana':ENGINE_LABEL.google}</option></Select></Field>
-    {provider==='google'&&<Field label="Area image model"><Select value={model} disabled={locked} onChange={e=>{setModel(e.target.value);invalidate()}}>{GEMINI_IMAGE_MODELS.map(m=><option key={m.id} value={m.id}>{showNames?m.label:imageModelLabel(m.id)}{google?.connected&&!google.models.includes(m.id)?' · unavailable':''}</option>)}</Select></Field>}
-    {provider==='openai'&&<Field label="Area image model"><Select value={openaiModel} disabled={locked} onChange={e=>{setOpenaiModel(e.target.value);invalidate()}}>{OPENAI_IMAGE_MODELS.map(m=><option key={m.id} value={m.id}>{showNames?m.label:imageModelLabel(m.id)}</option>)}</Select></Field>}
-    {provider==='openai'&&supportsDrawnRegion(openaiModel)&&effectiveIntent!=='add'&&<Field label="Region guidance"><Select value={guidance} disabled={locked} onChange={e=>{setGuidance(e.target.value as 'mask'|'markup');invalidate()}}><option value="markup">Drawn region · 2.6</option><option value="mask">Selection mask</option></Select></Field>}
-   </div>
-   {provider==='openai'&&<p className="ds-help">{supportsDrawnRegion(openaiModel)?'Use Click object, Box object or Paint below. Drawn region sends your outline separately to the model; Selection mask uses the existing masking method. The studio preserves pixels outside the cleanup boundary.':w('Your original OpenAI masking workflow. Choose a 2.6 model to try drawn-region guidance.')}</p>}
-   {provider==='google'&&<>
-    {/* Connection dialogs are for companies with their own keys only. */}
-    {google?.ownKeys&&<div><Button size="sm" icon={<KeyRound aria-hidden="true"/>} disabled={locked} onClick={()=>setGoogleOpen(true)}>{google?.connected?w('Manage Google connection'):w('Connect your Google key')}</Button></div>}
-    {connectionError&&<div className="ds-error tp-error" role="alert"><AlertCircle aria-hidden="true"/><span>{connectionError} <Button size="sm" kind="quiet" onClick={()=>void refreshGoogle()}>Check connection</Button></span></div>}
-    <p className="ds-help">{w('Nano Banana uses your selection as an image guide. The studio blends the result into the orange area and keeps pixels outside its boundary unchanged. Google edits rebuild the selected area, including when adding an object.')}</p>
-   </>}
-  </div>
-  <GoogleConnection open={googleOpen} onOpenChange={setGoogleOpen} status={google} onUpdate={refreshGoogle}/>
+ const head=<div className="tp-head">{titled&&<h3 className="tp-title">Mask edit</h3>}<p className="ds-help">Select the area to change, describe the change, then generate. Everything outside the orange selection stays as it is.</p></div>;
+ if(engine!=='ready')return <section className="tool-panel tp-framed" aria-label="Mask edit">
+  {head}
+  {engine==='checking'&&<p className="tp-status ds-help" role="status"><LoaderCircle className="ds-spin-icon" aria-hidden="true"/>Opening Mask edit…</p>}
+  {engine==='unavailable'&&<p className="ds-help" role="status">{MASK_EDIT_UNAVAILABLE}</p>}
+  {engine==='unknown'&&<div className="ds-error tp-error" role="alert"><AlertCircle aria-hidden="true"/><span>Mask edit couldn’t open. Check your connection and try again. <Button size="sm" kind="quiet" onClick={()=>void checkEngine()}>Try again</Button></span></div>}
+ </section>;
+ return <section className="tool-panel tp-framed" aria-label="Mask edit">
+  {head}
   <div className="tp-tools ds-row" role="group" aria-label="Selection tools">
    {tools.map(t=><Button key={t.id} size="sm" aria-pressed={pressed(t.id)} disabled={locked} icon={t.icon} onClick={()=>pickTool(t.id)}>{t.label}</Button>)}
    <span className="tp-tools-sep" aria-hidden="true"/>
@@ -134,9 +125,9 @@ export function AreaEditor({visual,connected,onSaved,onBusy}:{visual:Visual;conn
    <Field label="Selection zoom"><Select value={zoom} onChange={e=>setZoom(Number(e.target.value))} disabled={locked}><option value={1}>Fit</option><option value={2}>2×</option><option value={3}>3×</option></Select></Field>
   </div>
   <div className="tp-group">
-   <Field label="Edit type"><Select value={intent} disabled={locked} onChange={e=>{const value=e.target.value as AreaIntent;setIntent(value);if(value==='add')setContentAware(true);if(!prompt.trim()||['Remove the selected object and reconstruct the background.','Rebuild this smudged area with continuous structure and matching texture.'].includes(prompt))setPrompt(value==='remove'?'Remove the selected object and reconstruct the background.':value==='repair'?'Rebuild this smudged area with continuous structure and matching texture.':'');invalidate()}}><option value="edit">Automatic — follow my prompt</option><option value="remove">Remove object</option><option value="add">{provider==='google'?'Add object':'Add object — preserve background'}</option><option value="insert">Replace object</option><option value="repair">Repair smudging</option></Select></Field>
+   <Field label="Edit type"><Select value={intent} disabled={locked} onChange={e=>{const value=e.target.value as AreaIntent;setIntent(value);if(value==='add')setContentAware(true);if(!prompt.trim()||['Remove the selected object and reconstruct the background.','Rebuild this smudged area with continuous structure and matching texture.'].includes(prompt))setPrompt(value==='remove'?'Remove the selected object and reconstruct the background.':value==='repair'?'Rebuild this smudged area with continuous structure and matching texture.':'');invalidate()}}><option value="edit">Automatic — follow my prompt</option><option value="remove">Remove object</option><option value="add">Add object</option><option value="insert">Replace object</option><option value="repair">Repair smudging</option></Select></Field>
    <Checkbox label="Content-aware repair" checked={effectiveAware} disabled={locked||effectiveIntent==='add'} onChange={e=>{setContentAware(e.target.checked);invalidate()}}
-    help={effectiveIntent==='add'&&provider==='openai'?'Adds the new object over your original image. The existing background remains unchanged wherever the object or its shadow does not cover it.':effectiveAware?'Uses the full scene to rebuild missing detail and finds a natural join within the orange cleanup margin. Everything outside that boundary stays unchanged.':'Uses the exact selected area. Tight masks may leave remnants at object edges.'}/>
+    help={effectiveAware?'Uses the full scene to rebuild missing detail and finds a natural join within the orange cleanup margin. Everything outside that boundary stays unchanged.':'Uses the exact selected area. Tight masks may leave remnants at object edges.'}/>
   </div>
   <div className="tp-viewport"><div className="tp-stage" style={{width:zoom*100+'%'}}>{/* eslint-disable-next-line @next/next/no-img-element -- private media on a signed URL, read back into the canvas */}
    <img crossOrigin="anonymous" ref={image} src={visual.src} alt={visual.title+' — paint an area to edit'} draggable={false} onError={()=>setError('The original image could not be loaded.')} onLoad={e=>initializeImage(e.currentTarget)}/>
@@ -145,7 +136,7 @@ export function AreaEditor({visual,connected,onSaved,onBusy}:{visual:Visual;conn
   </div></div>
   {tool!=='paint'&&<p className="ds-help">{tool==='box'?'Drag a box around one object with its center inside the object and a little space around its edges.':'Click inside the object you want. If it selects too much, try Box object for a closer view.'} Detection runs on your device, without a paid generation. The first use downloads the selection model.</p>}
   <div className="tp-status" role="status" aria-live="polite">{detecting&&<LoaderCircle className="ds-spin-icon" aria-hidden="true"/>}{status}{detecting&&<Button size="sm" onClick={cancelDetection}>Cancel selection</Button>}{outline>=0&&!detecting&&<Button size="sm" disabled={busy} icon={<RefreshCw aria-hidden="true"/>} onClick={()=>applyOutline((outline+1)%detection.current!.masks.length)}>Try another outline ({outline+1}/{detection.current?.masks.length})</Button>}</div>
-  <p className="ds-help">Paint and Erase correct missed edges. Select the whole object, including any shadow or reflection you want removed. For additions, select enough space for the new object and its shadow. Review the fading orange boundary before generating.</p>
+  <p className="ds-help">Use Paint and Erase to fix the edges. Include any shadow you want removed; to add an object, leave room for it and its shadow.</p>
   <Field id={'area-prompt-'+visual.id} label="Change only this area" count={{value:prompt.length,max:1500}}><Textarea placeholder="Replace this wheel with the attached reference. Keep its position, perspective and lighting." value={prompt} onChange={e=>{setPrompt(e.target.value);invalidate()}} maxLength={1500} disabled={locked}/></Field>
   <input hidden ref={input} type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(!f)return;if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>40_000_000){setError('Choose a PNG, JPEG or WebP reference up to 40 MB.');return}setReference(f);invalidate()}}/>
   <div><Button disabled={locked} icon={<Upload aria-hidden="true"/>} onClick={()=>input.current?.click()}>{reference?'Replace area reference':'Add reference for this area (optional)'}</Button></div>
@@ -154,8 +145,8 @@ export function AreaEditor({visual,connected,onSaved,onBusy}:{visual:Visual;conn
   {busy&&<div className="tp-progress" role="status" aria-live="polite"><LoaderCircle className="ds-spin-icon" aria-hidden="true"/><div><strong>{phase}</strong><p className="ds-help ds-num">{Math.floor(elapsed/60)}:{String(elapsed%60).padStart(2,'0')} elapsed · Keep this tab open. Detailed edits can take several minutes.</p></div></div>}
   {error&&<p className="ds-error" role="alert"><AlertCircle aria-hidden="true"/>{error}</p>}
   {recovery&&<div><Button disabled={checking} busy={checking} icon={<RefreshCw aria-hidden="true"/>} onClick={()=>void recover()}>{checking?'Checking saved edit…':'Check edit status'}</Button></div>}
-  {!busy&&!recovery&&<p className="ds-help" role="status">{!loaded?'Loading the original image…':!ready?(provider==='google'?w('Connect Google and choose an available Nano Banana model.'):w('Connect OpenAI before generating an area edit.')):!count?'Select an object or paint an orange area first.':prompt.trim().length<3?'Describe your change, or choose Remove object / Repair smudging.':'Selection ready. Generate will create one edited version.'}</p>}
-  <div className="ds-row"><Button kind="primary" busy={busy} disabled={locked} icon={<Brush aria-hidden="true"/>} onClick={()=>void submit()}>{busy?'Editing your selected area…':'Generate area edit'}</Button><CreditCost cost={provider==='google'?googleImageCost(model,'2048x1152'):openaiImageCost('2048x1152')} provider={provider}/></div>
-  <p className="ds-help">Uses your {provider==='google'?w('Google'):w('OpenAI')} connection and starts one paid edit. The original is kept. {provider==='openai'?'Choose Add object to keep the existing background. ':''} Remove, Replace and Repair reconstruct the selected area using the full scene. Edits render at up to 2K and merge into the original image at its original resolution (up to 4K).{visual.referenceMode==='match-inspiration'?' Your area prompt takes priority inside the selection; the rest of the inspiration match stays intact.':''}</p>
+  {!busy&&!recovery&&<p className="ds-help" role="status">{!loaded?'Loading the original image…':!count?'Select an object or paint an orange area first.':prompt.trim().length<3?'Describe your change, or choose Remove object / Repair smudging.':'Ready. Generate makes one new version.'}</p>}
+  <div className="ds-row"><Button kind="primary" busy={busy} disabled={locked} icon={<Brush aria-hidden="true"/>} onClick={()=>void submit()}>{busy?'Editing your selection…':'Generate edit'}</Button><CreditCost cost={googleImageCost(MASK_EDIT_MODEL,'2048x1152')} provider="google"/></div>
+  <p className="ds-help">Each edit is saved as a new version; the original is kept. Edits render at up to 2K and merge into the original at its full resolution (up to 4K).{visual.referenceMode==='match-inspiration'?' Inside the selection your description comes first; the rest of the inspiration match stays as it is.':''}</p>
  </section>
 }

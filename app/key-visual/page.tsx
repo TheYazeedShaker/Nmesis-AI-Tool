@@ -32,7 +32,7 @@ import {UpscalePanel} from '@/components/upscale-panel';
 import {upscaleModel} from '@/lib/upscale-models';
 import {OPENAI_IMAGE_MODEL,OPENAI_IMAGE_MODELS,higgsImageModel,HIGGSFIELD_IMAGE_MODELS,HIGGSFIELD_IMAGE_MODEL,imageSettings,refinementReferenceLimit,type ImageProvider,type HiggsBudget} from '@/lib/image-models';
 import {costLabel,refreshCredits,useCredits} from '@/components/credits';
-import {googleImageCost,openaiImageCost} from '@/lib/credits/words';
+import {googleImageCost} from '@/lib/credits/words';
 import {credits as creditWords,OWN_KEY} from '@/lib/ds/words';
 import {useConfiguratorPresets,isDemoConfigurator,mergePresets} from '@/lib/configurator-presets';
 import {NOT_CONNECTED} from '@/lib/frame-words';
@@ -268,8 +268,7 @@ export default function Studio(){
  const highAllowed=supportsHigh(provider,imageModel);
  const chooseQuality=(q:Quality)=>{if(!lock)setSize(QUALITY_SIZE[q])};
  const ready=shown?.status==='ready'&&!shown.example?shown:null;
- const areaProvider=ready?.provider==='google'?'google':'openai';
- const areaCost=priceOf(creditInfo,areaProvider==='google'?googleImageCost(ready?.model&&GEMINI_IMAGE_MODELS.some(m=>m.id===ready.model)?ready.model:GEMINI_IMAGE_MODELS[0].id,'2048x1152'):openaiImageCost('2048x1152'),areaProvider);
+ const areaCost=priceOf(creditInfo,googleImageCost(GEMINI_IMAGE_MODELS[0].id,'2048x1152'),'google');// Mask edit always runs on Gemini's recommended model (lib/image-models.ts MASK_EDIT_MODEL).
  const upscaleCosts=upscalePrices(creditInfo,account?.maxEdge||7680);const upscaleFrom=upscaleCosts.find(c=>c.credits!==null)?.credits??null;
  const refineUnit=unit;
  const resultBusy=busy||areaBusy||readingReferences||!!managingVisual||creatingFilm;
@@ -305,7 +304,7 @@ export default function Studio(){
  </>;
  const resultStage=stage==='result'&&<div className="editor-visuals-result">
   {!shown?<State kind="empty" icon={<ImagePlus aria-hidden="true"/>} title={historyLoading?'Loading your versions…':'No versions yet'}>Choose your car and inspiration, then Generate.</State>
-   :areaOpen&&ready?<AreaEditor key={ready.id} visual={ready} connected={!!status?.generation} onBusy={v=>{setAreaBusy(v);working.current=v}} onSaved={v=>{putImage(v);setCurrentId(v.id);setProvider(v.provider||'openai');setImageModel(v.model||OPENAI_IMAGE_MODEL);setRefinementImages([]);setRefinement('');refinementOwner.current=v.id;setAreaOpen(false);setCompareOpen(false);say('Area edit saved. Everything outside the selection is preserved.','ok')}}/>
+   :areaOpen&&ready?<AreaEditor key={ready.id} visual={ready} onBusy={v=>{setAreaBusy(v);working.current=v}} onSaved={v=>{putImage(v);setCurrentId(v.id);setRefinementImages([]);setRefinement('');refinementOwner.current=v.id;setAreaOpen(false);setCompareOpen(false);say('Mask edit saved. Everything outside the selection is preserved.','ok')}}/>
    :shown.status==='ready'?<figure className="editor-result">{/* eslint-disable-next-line @next/next/no-img-element -- private media on signed URLs */}
     <OpenInEditor visualId={shown.id} title={shown.title}><img crossOrigin="anonymous" src={shown.src} alt={shown.title}/></OpenInEditor>
     <figcaption><span className="ds-truncate" title={shown.title}><b>{shown.title}</b></span>{resultLine(shown)}<CostBadge credits={typeof shown.credits==='number'?shown.credits:null} used provider={shown.provider||'openai'}/></figcaption>
@@ -315,7 +314,7 @@ export default function Studio(){
  </div>;
 
  const resultActions=ready&&<>
-  {can('studio.area_edit')?<Button size="sm" kind="quiet" aria-pressed={areaOpen} icon={<Scissors aria-hidden="true"/>} disabled={areaBusy||readingReferences||busy} onClick={()=>{setAreaOpen(!areaOpen);setUpscaleOpen(false)}}>Area edit {meta(areaCost)}</Button>:<span className="ds-row">Area edit <UpsellChip feature="studio.area_edit" account={account}/></span>}
+  {can('studio.area_edit')?<Button size="sm" kind="quiet" aria-pressed={areaOpen} icon={<Scissors aria-hidden="true"/>} disabled={areaBusy||readingReferences||busy} onClick={()=>{setAreaOpen(!areaOpen);setUpscaleOpen(false)}}>Mask edit {meta(areaCost)}</Button>:<span className="ds-row">Mask edit <UpsellChip feature="studio.area_edit" account={account}/></span>}
   {can('studio.upscale')?<Button size="sm" kind="quiet" icon={<ZoomIn aria-hidden="true"/>} disabled={areaBusy||readingReferences||busy} onClick={()=>{setUpscaleOpen(true);setAreaOpen(false)}}>Upscale {meta(upscaleFrom,true)}</Button>:<span className="ds-row">Upscale <UpsellChip feature="studio.upscale" account={account}/></span>}
   <Button size="sm" kind="quiet" icon={<Wand2 aria-hidden="true"/>} disabled={busy||areaBusy} onClick={openRefine}>Refine {meta(refineUnit)}</Button>
   {/* Film is Coming soon (lib/tools.ts): its button shows again when the tool opens. */}
@@ -475,7 +474,7 @@ export default function Studio(){
    footer={<Button kind="primary" icon={<Sparkles aria-hidden="true"/>} busy={busy} disabled={readingReferences||refinementImages.length>refinementReferenceLimit(provider,imageModel)||!generationReady||!refinement.trim()} onClick={()=>{const parent=ready;if(!parent)return;setRefineOpen(false);void generate(parent)}}>Create refined version{meta(refineUnit)}</Button>}>
    {ready&&<div className="ds-stack">
     <InspirationMatch refining nanoBanana={provider==='google'} value={referenceMode} onChange={setReferenceMode} disabled={busy}/>
-    {can('studio.area_edit')&&<div><Button size="sm" icon={<Scissors aria-hidden="true"/>} disabled={busy||readingReferences} onClick={()=>{setRefineOpen(false);setStage('result');setAreaOpen(true);setUpscaleOpen(false)}}>Paint an area to refine {meta(areaCost)}</Button></div>}
+    {can('studio.area_edit')&&<div><Button size="sm" icon={<Scissors aria-hidden="true"/>} disabled={busy||readingReferences} onClick={()=>{setRefineOpen(false);setStage('result');setAreaOpen(true);setUpscaleOpen(false)}}>Mask edit {meta(areaCost)}</Button></div>}
     <RefinementReferences value={refinementImages} onChange={setRefinementImages} disabled={busy} limit={refinementReferenceLimit(provider,imageModel)} onPreparingChange={setReadingReferences}/>
     <Field label="What would you like to change?" count={{value:refinement.length,max:1000}}><Textarea rows={4} placeholder={refinementImages.length?'Use Reference 1 for the wheel details and Reference 2 for the material finish. Keep everything else unchanged…':referenceMode==='match-inspiration'?'Match the reference shadows more closely, correct wheel details…':'Warmer sunlight, simpler scenery, softer reflections…'} value={refinement} onChange={e=>setRefinement(e.target.value)} maxLength={1000}/></Field>
     <Advanced level={3}><VisualsEngine provider={provider} model={imageModel} size={size} onProvider={chooseImageProvider} onModel={chooseImageModel} onSize={chooseSize} disabled={busy}/>{sizeNote&&<p className="ds-help" role="status">{sizeNote}</p>}</Advanced>

@@ -35,7 +35,7 @@ export function ConnectionSettings({open,onOpenChange,status,onUpdate}:{open:boo
  const title=(words:string)=><span className="tp-dialog-title"><KeyRound aria-hidden="true"/>{words}</span>;
  // Without studio.own_keys there are no key fields: Nmesis provides the AI.
  if(status&&!status.ownKeys)return <div ref={host} className="ds-contents" {...ownCancel}><Dialog open={open} onClose={()=>changeOpen(false)} title={title('AI connection')} describedBy={describe} className="tp-dialog">
-  <div className="ds-stack"><p id={describe} className="ds-help">Key visuals, area edits and smart references use the AI Nmesis provides. Each action shows its cost in credits before it starts.</p><NmesisProvides provider="openai"/></div>
+  <div className="ds-stack"><p id={describe} className="ds-help">Key visuals, mask edits and smart references use the AI Nmesis provides. Each action shows its cost in credits before it starts.</p><NmesisProvides provider="openai"/></div>
  </Dialog></div>;
  return <div ref={host} className="ds-contents" {...ownCancel}><Dialog open={open} onClose={()=>changeOpen(false)} title={title(w('OpenAI connection'))} describedBy={describe} className="tp-dialog">
  <div className="ds-stack">

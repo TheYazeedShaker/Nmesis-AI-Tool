@@ -50,7 +50,7 @@ test('Google key is encrypted, account-bound and never exposed by status',async(
   await assert.rejects(()=>h.server.googleKey({...h.ctx,org:'other-co'}),/not connected on this Studio/);
   // S3: without a key of its own, a company's calls use Nmesis's key (and spend credits).
   assert.deepEqual({...await h.server.googleCredential({...h.ctx,org:'third-co',GOOGLE_AI_API_KEY:'nmesis-provided-key'})},{key:'nmesis-provided-key',own:false});
-  assert.deepEqual({...await h.server.googleCredential({...h.ctx,GOOGLE_AI_API_KEY:'nmesis-provided-key'})},{key:h.key,own:true},'a saved company key wins while the plan has own keys');
+  assert.deepEqual({...await h.server.googleCredential({...h.ctx,GOOGLE_AI_API_KEY:'nmesis-provided-key'})},{key:h.key,own:true,models:['gemini-3-pro-image','gemini-nano-banana-2.1']},'a saved company key wins while the plan has own keys, with the models it was checked for');
   assert.deepEqual({...await h.server.googleCredential({...h.ctx,GOOGLE_AI_API_KEY:'nmesis-provided-key',entitlements:{legacy:false,status:'active',planId:'growth',planName:'Growth',endsOn:null,features:{'studio.enabled':true}}})},{key:'nmesis-provided-key',own:false},'a stored key is ignored once the plan drops own keys');
   assert.ok(h.objects.has('orgs/nmesis/keys/credentials/google.json'),'and it is not deleted');
   h.objects.set('orgs/other-co/keys/credentials/google.json',h.objects.get('orgs/nmesis/keys/credentials/google.json'));

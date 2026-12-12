@@ -210,7 +210,7 @@ export function LineupRefineDialog({visual,strict,onStrict,carId,onCar,text,onTe
    <RadioGroup legend="Car to change" className="editor-quality">
     {cars.map((c,i)=><Radio key={c.id} name="lineup-refine-car" checked={carId===c.id} onChange={()=>onCar(c.id)} label={<span className="editor-lineup-car"><span className="editor-lineup-thumb" aria-hidden="true">{c.views[0]&&<LineupImg src={asset(c.views[0].id)} alt=""/>}</span><span>Car {i+1} · {c.name}</span></span>}/>)}
    </RadioGroup>
-   <Field label="What should change?" count={{value:text.length,max:1000}} help="Edits the displayed lineup and keeps previous changes. For a change in one precise region, use Area edit. Every version is saved separately.">
+   <Field label="What should change?" count={{value:text.length,max:1000}} help="Edits the displayed lineup and keeps previous changes. For a change in one precise region, use Mask edit. Every version is saved separately.">
     <Textarea value={text} onChange={e=>onText(e.target.value.slice(0,1000))} rows={4} placeholder="Correct this car’s wheels to match its reference. Keep the other cars and scenery unchanged."/>
    </Field>
    {note&&<p className="ds-help">{note}</p>}

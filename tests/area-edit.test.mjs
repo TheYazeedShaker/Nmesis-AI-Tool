@@ -5,7 +5,8 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import * as plan from '../lib/accounts/plan.ts';
 import jpeg from 'jpeg-js';
-import {geminiImageModel,openaiImageModel,supportsDrawnRegion} from '../lib/image-models.ts';
+import {maskEditModel,MASK_EDIT_MODEL,MASK_EDIT_UNAVAILABLE,GEMINI_IMAGE_MODELS} from '../lib/image-models.ts';
+import {namesProvider} from '../lib/provider-words.ts';
 import {encode,decode} from 'fast-png';
 import {freeCredits} from './support/free-credits.mjs';
 import * as creditWords from '../lib/credits/words.ts';
@@ -30,7 +31,7 @@ test('mask polarity, fine selections, size validation and empty masks are correc
  const selection=mask(),api=decode(area.providerMask(selection,32,16,{width:16,height:16}));assert.equal(api.data[(3*16+2)*4+3],0);assert.equal(api.data[3],255);
  assert.throws(()=>area.selectionMask(png(32,16,[0]),32,16),/Paint/);assert.throws(()=>area.selectionMask(png(16,16,[255]),32,16),/match/);assert.deepEqual({...area.areaSize(3840,2160)},{width:2048,height:1152});assert.throws(()=>area.areaSize(7680,4320),/4K/);
 });
-async function harness({googleFailure=false,googleConnected=true}={}){
+async function harness({googleFailure=false,googleConnected=true,googleModels}={}){
  const objects=new Map(),calls=[];const store={get:async k=>objects.has(k)?{arrayBuffer:async()=>new Uint8Array(objects.get(k)).buffer,json:async()=>JSON.parse(new TextDecoder().decode(objects.get(k)))}:null,put:async(k,value,options={})=>{if(options.onlyIf&&objects.has(k))return null;objects.set(k,typeof value==='string'?new TextEncoder().encode(value):new Uint8Array(value));return{}}};
  const parent={id:'parent-1234',title:'Test car',src:'/api/assets/parent-1234',status:'ready',width:32,height:16,sourceId:'car-1234',smartReview:{status:'ready',summary:'Old image review'},smartPlanId:'old-plan',smartTest:true,provider:'higgsfield',referenceMode:'match-inspiration'};objects.set('owner/visuals/parent-1234.json',new TextEncoder().encode(JSON.stringify(parent)));objects.set('owner/images/parent-1234',original);
  class StudioError extends Error{constructor(message,status=400){super(message);this.status=status}}
@@ -40,15 +41,20 @@ async function harness({googleFailure=false,googleConnected=true}={}){
  '@/lib/credits/charge':charge.api,'@/lib/credits/words':{...creditWords},'@/lib/library-index':{fromVisual:()=>null,indexQuietly:async()=>{}},
  '@/lib/portable/uploads':{readStudioForm:r=>r.formData()},
  '@/lib/accounts/plan':plan,'@/lib/studio-server':{context:async()=>({prefix:'owner/',BUCKET:store,org:'nmesis',role:'owner',entitlements:{legacy:true,status:null,planId:null,planName:null,endsOn:null,features:{}}}),bucket:x=>x,fail:e=>Response.json({error:e.message},{status:e.status||500}),imageKey:(p,id)=>p+'images/'+id,StudioError,validId:x=>typeof x==='string'&&/^[a-z0-9-]{8,80}$/.test(x),str:(x,max)=>typeof x==='string'?x.trim().slice(0,max):'',providerError:()=>new StudioError('Provider rejected',502)},
- '@/lib/gemini-server':{googleKey:async()=>{if(!googleConnected)throw new StudioError('Connect Google',503);return 'synthetic-google'},googleCredential:async()=>{if(!googleConnected)throw new StudioError('Connect Google',503);return {key:'synthetic-google',own:true}},renderGoogleImage:async(key,model,size,prompt,images,aspectRatio)=>{calls.push(['google',{key,model,size,prompt,images,aspectRatio}]);if(googleFailure)throw new StudioError('Google timed out; check saved edits',504);const d=decode(images[0].bytes),data=new Uint8Array(d.width*d.height*4);for(let i=0;i<data.length;i+=4)data.set([220,80,40,255],i);return {bytes:jpeg.encode({width:d.width,height:d.height,data},95).data}}},'@/lib/image-models':{geminiImageModel,openaiImageModel,supportsDrawnRegion},'@/lib/google-area-edit':Object.fromEntries(Object.entries(googleArea)),
- '@/lib/credentials':{apiKey:async()=> 'synthetic-test-key',openaiKey:async()=>({key:'synthetic-test-key',own:true})},'@/lib/film-server':{database:()=>({prepare:()=>({bind:()=>({first:async()=>null})})})},'@/lib/image-server':{publicImage:x=>x},'@/lib/image-dimensions':{imageDimensions},'@/lib/area-edit':Object.fromEntries(Object.entries(area)),'@/lib/object-layer':Object.fromEntries(Object.entries(layers)),'@/lib/texture-fill':Object.fromEntries(Object.entries(textureModule.namespace)),'fast-png':{encode}
+ '@/lib/gemini-server':{googleKey:async()=>{if(!googleConnected)throw new StudioError('Connect Google',503);return 'synthetic-google'},googleCredential:async()=>{if(!googleConnected)throw new StudioError('Nano Banana is not connected on this Studio yet.',503);return {key:'synthetic-google',own:true,models:googleModels}},renderGoogleImage:async(key,model,size,prompt,images,aspectRatio)=>{calls.push(['google',{key,model,size,prompt,images,aspectRatio}]);if(googleFailure)throw new StudioError('Google timed out; check saved edits',googleFailure===true?504:googleFailure);const d=decode(images[0].bytes),data=new Uint8Array(d.width*d.height*4);for(let i=0;i<data.length;i+=4)data.set([220,80,40,255],i);return {bytes:jpeg.encode({width:d.width,height:d.height,data},95).data}}},'@/lib/image-models':{maskEditModel,MASK_EDIT_UNAVAILABLE},'@/lib/google-area-edit':Object.fromEntries(Object.entries(googleArea)),
+'@/lib/film-server':{database:()=>({prepare:()=>({bind:()=>({first:async()=>null})})})},'@/lib/image-server':{publicImage:x=>x},'@/lib/image-dimensions':{imageDimensions},'@/lib/area-edit':Object.fromEntries(Object.entries(area)),'@/lib/texture-fill':Object.fromEntries(Object.entries(textureModule.namespace)),'fast-png':{encode}
  };
  const route=new vm.SourceTextModule(source('../app/api/area-edits/route.ts'),{context:ctx});await route.link(s=>stub(stubs[s],ctx));await route.evaluate();
  async function submit({id='edit-123456',parentId=parent.id,origin='https://studio.test',selection=mask(),reference=true,edgeBlending,contentAware,intent,provider,model,guidance}={}){const form=new FormData();if(guidance)form.set('guidance',guidance);if(provider)form.set('provider',provider);if(model)form.set('model',model);form.set('id',id);if(edgeBlending!==undefined)form.set('edgeBlending',String(edgeBlending));if(contentAware!==undefined)form.set('contentAware',String(contentAware));if(intent!==undefined)form.set('intent',intent);form.set('parentId',parentId);form.set('instruction','Change this wheel to the reference');form.set('working',new Blob([original]),'working.png');form.set('selection',new Blob([encode({width:32,height:16,data:selection,channels:1})]),'selection.png');if(reference)form.set('reference',new Blob([candidate]),'reference.png');return route.namespace.POST(new Request('https://studio.test/api/area-edits',{method:'POST',headers:{origin},body:form}))}
  return{submit,calls,objects,parent};
 }
-test('area-edit route submits the base first, sends the mask and area-only reference, saves a separate composited result',async()=>{
- const h=await harness(),response=await h.submit();assert.equal(response.status,200,await response.clone().text());const {visual}=await response.json();assert.equal(visual.status,'ready');assert.equal(visual.areaEdit.parentId,h.parent.id);assert.equal(visual.smartReview,undefined);assert.equal(visual.smartPlanId,undefined);assert.equal(visual.smartTest,undefined);assert.equal(visual.provider,'openai');assert.equal(visual.areaEdit.edgeBlending,16);assert.equal(visual.referenceMode,'match-inspiration');assert.equal(h.calls.length,1);const payload=h.calls[0][1].body;assert.equal(payload.getAll('image[]').length,2);assert.equal(payload.getAll('image[]')[0].name,'visual.png');assert.equal(payload.get('mask').type,'image/png');assert.match(payload.get('prompt'),/ONLY the selected area/);assert.equal(h.objects.get('owner/images/parent-1234'),original);const result=decode(h.objects.get('owner/images/'+visual.id));assert.equal(result.data[0],25);assert.equal(result.data[400],220);assert.equal((await h.submit()).status,409);assert.equal(h.calls.length,1);assert.equal(JSON.parse(new TextDecoder().decode(h.objects.get('owner/visuals/'+visual.id+'.json'))).status,'ready');
+test('mask edit sends the picture, its selection guide and the area-only reference to Gemini, and saves a separate composited version',async()=>{
+ const h=await harness(),response=await h.submit();assert.equal(response.status,200,await response.clone().text());const {visual}=await response.json();
+ assert.equal(visual.status,'ready');assert.equal(visual.title,'Test car · mask edit');assert.equal(visual.areaEdit.parentId,h.parent.id);assert.equal(visual.smartReview,undefined);assert.equal(visual.smartPlanId,undefined);assert.equal(visual.smartTest,undefined);
+ assert.equal(visual.provider,'google');assert.equal(visual.model,MASK_EDIT_MODEL);assert.equal(visual.areaEdit.guidance,undefined);assert.equal(visual.areaEdit.edgeBlending,16);assert.equal(visual.referenceMode,'match-inspiration');
+ assert.equal(h.calls.length,1);const [url,payload]=h.calls[0];assert.equal(url,'google');assert.equal(payload.model,MASK_EDIT_MODEL);assert.equal(payload.images.length,3);assert.match(payload.prompt,/Image 2 is a black-and-white selection guide/);
+ assert.equal(h.objects.get('owner/images/parent-1234'),original);const result=decode(h.objects.get('owner/images/'+visual.id));assert.equal(result.data[0],25);assert.ok(Math.abs(result.data[400]-220)<4);
+ assert.equal((await h.submit()).status,409);assert.equal(h.calls.length,1);assert.equal(JSON.parse(new TextDecoder().decode(h.objects.get('owner/visuals/'+visual.id+'.json'))).status,'ready');
 });
 test('empty selection, foreign owner and foreign origin fail before any paid call',async()=>{const h=await harness();for(const opts of [{selection:new Uint8Array(512)},{parentId:'foreign-1234'},{origin:'https://evil.test'}])assert.ok((await h.submit(opts)).status>=400);assert.equal(h.calls.length,0);assert.equal(h.objects.size,2)});
 
@@ -94,7 +100,7 @@ test('repair modes request background structure and reject unknown operations',(
  assert.match(area.areaPrompt('Remove sign',false,'remove',true),/REMOVE AND FILL/);assert.match(area.areaPrompt('Remove sign',false,'remove',true),/masonry joints/);assert.match(area.areaPrompt('Add sign',true,'insert',true),/contact shadows/);assert.match(area.areaPrompt('Fix wall',false,'repair',true),/REPAIR:/);assert.throws(()=>area.areaIntent('invalid'),/supported/);
 });
 
-test('content-aware route sends the expanded mask and explicit removal instructions in one paid edit',async()=>{const h=await harness(),r=await h.submit({contentAware:true,intent:'remove'});assert.equal(r.status,200,await r.clone().text());const {visual}=await r.json();assert.equal(visual.areaEdit.contentAware,true);assert.equal(visual.areaEdit.intent,'remove');assert.ok(visual.areaEdit.region);assert.equal(h.calls.length,1);assert.match(h.calls[0][1].body.get('prompt'),/CONTENT-AWARE RECONSTRUCTION/);assert.match(h.calls[0][1].body.get('prompt'),/REMOVE AND FILL/);const result=decode(h.objects.get('owner/images/'+visual.id));assert.equal(result.width,32);assert.equal(result.height,16);});
+test('content-aware route sends the expanded mask and explicit removal instructions in one paid edit',async()=>{const h=await harness(),r=await h.submit({contentAware:true,intent:'remove'});assert.equal(r.status,200,await r.clone().text());const {visual}=await r.json();assert.equal(visual.areaEdit.contentAware,true);assert.equal(visual.areaEdit.intent,'remove');assert.ok(visual.areaEdit.region);assert.equal(h.calls.length,1);assert.match(h.calls[0][1].prompt,/CONTENT-AWARE RECONSTRUCTION/);assert.match(h.calls[0][1].prompt,/REMOVE AND FILL/);const result=decode(h.objects.get('owner/images/'+visual.id));assert.equal(result.width,32);assert.equal(result.height,16);});
 test('invalid reconstruction controls fail before any paid request',async()=>{for(const options of [{contentAware:'maybe'},{intent:'unknown'}]){const h=await harness();assert.equal((await h.submit(options)).status,400);assert.equal(h.calls.length,0)}});
 
 test('small content-aware crops meet the provider minimum and scaled masks stay solid',()=>{
@@ -143,10 +149,9 @@ test('premultiplied resampling keeps transparent RGB from creating a dark fringe
  const w=8,h=8,data=new Uint8Array(w*h*4);for(let y=2;y<6;y++)for(let x=2;x<6;x++)data.set([255,255,255,255],(y*w+x)*4);
  const result=decode(layers.compositeObjectLayer(png(16,16,[255,255,255,255]),encode({width:w,height:h,data,channels:4}),new Uint8Array(256).fill(255),{width:w,height:h},{x:0,y:0,width:16,height:16}));assert.ok(result.data.every(v=>v===255));
 });
-test('add route requests transparency without a preservation mask, and keeps the source',async()=>{
+test('add edits build the object in place, never as a separate layer, and keep the source',async()=>{
  const h=await harness(),selection=new Uint8Array(512);for(let y=4;y<12;y++)for(let x=8;x<24;x++)selection[y*32+x]=255;
- const response=await h.submit({intent:'add',selection});assert.equal(response.status,200,await response.clone().text());const {visual}=await response.json();assert.equal(visual.areaEdit.method,'object-layer');const body=h.calls[0][1].body;assert.equal(body.get('background'),'transparent');assert.equal(body.get('mask'),null);assert.match(body.get('prompt'),/TRANSPARENT RGBA OVERLAY/);assert.equal(h.objects.get('owner/images/parent-1234'),original);
- const result=decode(h.objects.get('owner/images/'+visual.id)),base=decode(original);assert.equal(result.data[(5*32+9)*4],base.data[(5*32+9)*4],'background inside painted area is unchanged');
+ const response=await h.submit({intent:'add',selection});assert.equal(response.status,200,await response.clone().text());const {visual}=await response.json();assert.equal(visual.areaEdit.method,'scene-fill');assert.equal(visual.areaEdit.contentAware,true);assert.match(h.calls[0][1].prompt,/ADD IN PLACE/);assert.equal(h.objects.get('owner/images/parent-1234'),original);
 });
 test('adaptive seam follows matching texture within its envelope while fully replacing the core',()=>{
  const width=96,height=96,data=new Uint8Array(width*height*3).fill(100),generated=new Uint8Array(data.length),core=new Uint8Array(width*height),allowed=new Uint8Array(width*height);
@@ -179,22 +184,32 @@ test('fine texture boundary matching converges to original pixels at the inner e
  const r=decode(area.compositeArea(encode({width,height,data:original,channels:3}),encode({width,height,data:render,channels:3}),matte,{width,height},undefined,true));for(let y=140;y<240;y++)for(const x of[200,299])assert.ok(Math.abs(r.data[(y*width+x)*3]-original[(y*width+x)*3])<=1);
 });
 
-test('Nano Banana area edits route both models through Google and preserve protected pixels',async()=>{
- for(const model of ['gemini-3-pro-image','gemini-nano-banana-2.1'])for(const intent of ['edit','add','remove']){
-  const h=await harness(),r=await h.submit({provider:'google',model,intent,edgeBlending:0,contentAware:false});assert.equal(r.status,200,await r.clone().text());
-  const {visual}=await r.json();assert.equal(visual.provider,'google');assert.equal(visual.model,model);assert.notEqual(visual.areaEdit.method,'object-layer');assert.equal(h.calls.length,1);
+test('mask edits always run on Gemini, on the model the server picks, and preserve protected pixels',async()=>{
+ for(const intent of ['edit','add','remove']){
+  const h=await harness(),r=await h.submit({model:'gpt-image-2.6-flare',guidance:'markup',intent,edgeBlending:0,contentAware:false});assert.equal(r.status,200,await r.clone().text());
+  const {visual}=await r.json();assert.equal(visual.provider,'google');assert.equal(visual.model,MASK_EDIT_MODEL);assert.notEqual(visual.areaEdit.method,'object-layer');assert.equal(h.calls.length,1);
   const [url,payload]=h.calls[0];assert.equal(url,'google');assert.equal(payload.images.length,3);assert.match(payload.prompt,/Image 2 is a black-and-white selection guide/);assert.match(payload.prompt,/Image 3 is a reference for ONLY/);assert.doesNotMatch(payload.prompt,/transparent part/);assert.equal(payload.size,'2048x1152');
   const guide=decode(payload.images[1].bytes);assert.equal(guide.channels,1);assert.equal(guide.data[0],0);assert(guide.data.some(v=>v===255));
   const result=decode(h.objects.get('owner/images/'+visual.id)),src=decode(original),allowed=intent==='add'?area.contentAwareMatte(mask(),32,16,0):mask();
   assert.equal(result.width,32);assert.equal(result.height,16);for(let i=0;i<allowed.length;i++)if(!allowed[i])for(let c=0;c<4;c++)assert.equal(result.data[i*4+c],src.data[i*4+c]);
-  assert.equal((await h.submit({provider:'google',model})).status,409);assert.equal(h.calls.length,1);
+  assert.equal((await h.submit()).status,409);assert.equal(h.calls.length,1);
  }
+ // A company's own key that was checked for only the faster model uses that one.
+ const own=await harness({googleModels:['gemini-nano-banana-2.1']}),r=await own.submit();assert.equal(r.status,200,await r.clone().text());assert.equal((await r.json()).visual.model,'gemini-nano-banana-2.1');assert.equal(own.calls[0][1].model,'gemini-nano-banana-2.1');
 });
-test('Google area errors are recoverable without fallback billing and invalid choices never submit',async()=>{
- const model='gemini-3-pro-image';
- const h=await harness({googleFailure:true}),r=await h.submit({provider:'google',model});assert.equal(r.status,504);assert.equal(h.calls.length,1);assert.equal(JSON.parse(new TextDecoder().decode(h.objects.get('owner/visuals/edit-123456.json'))).status,'failed');assert(!h.objects.has('owner/images/edit-123456'));
- for(const opts of [{provider:'unknown'},{provider:'google',model:'unknown'}]){const h=await harness();assert.equal((await h.submit(opts)).status,400);assert.equal(h.calls.length,0)}
- const disconnected=await harness({googleConnected:false});assert.equal((await disconnected.submit({provider:'google',model})).status,503);assert.equal(disconnected.calls.length,0);
+test('the mask edit model is Gemini, chosen without the person',()=>{
+ assert.equal(MASK_EDIT_MODEL,GEMINI_IMAGE_MODELS[0].id);assert.equal(maskEditModel(),MASK_EDIT_MODEL);assert.equal(maskEditModel([]),MASK_EDIT_MODEL);
+ assert.equal(maskEditModel(['gemini-nano-banana-2.1']),'gemini-nano-banana-2.1');assert.equal(maskEditModel(['gemini-nano-banana-2.1',MASK_EDIT_MODEL]),MASK_EDIT_MODEL);assert.equal(maskEditModel(['retired-model']),MASK_EDIT_MODEL);
+});
+test('mask edit failures are recoverable, charge nothing, and never name a provider or model',async()=>{
+ for(const [status,words] of [[504,/took too long/],[429,/busy/],[403,/unavailable/],[400,/couldn’t be made/]]){
+  const h=await harness({googleFailure:status}),r=await h.submit();assert.equal(r.status,status);const {error}=await r.json();assert.match(error,words);assert.match(error,/Nothing was charged/);assert.ok(!namesProvider(error),error);assert.equal(h.calls.length,1);
+  const saved=JSON.parse(new TextDecoder().decode(h.objects.get('owner/visuals/edit-123456.json')));assert.equal(saved.status,'failed');assert.ok(!namesProvider(saved.error),saved.error);assert(!h.objects.has('owner/images/edit-123456'));
+ }
+ for(const opts of [{provider:'openai'},{provider:'unknown'}]){const h=await harness(),r=await h.submit(opts);assert.equal(r.status,400);assert.ok(!namesProvider((await r.json()).error));assert.equal(h.calls.length,0)}
+ assert.equal((await (await harness()).submit({provider:'google'})).status,200);
+ const disconnected=await harness({googleConnected:false}),r=await disconnected.submit();assert.equal(r.status,503);const {error}=await r.json();assert.equal(error,MASK_EDIT_UNAVAILABLE+' Nothing was charged.');assert.equal(disconnected.calls.length,0);
+ for(const status of [400,401,403,404,408,429,500,502,503,504])assert.ok(!namesProvider(googleArea.maskEditFailure(status)),String(status));
 });
 test('Google framing pads without distortion and strips padding from JPEG outputs',()=>{
  const work={width:32,height:16},inputs=googleArea.googleAreaInputs(original,mask(),32,16,work);assert.equal(inputs.frame.width,32);assert.equal(inputs.frame.height,18);assert.equal(inputs.region.y,1);
@@ -203,15 +218,10 @@ test('Google framing pads without distortion and strips padding from JPEG output
  assert.throws(()=>googleArea.normalizeGoogleArea(png(32,32,[0,0,0,255]),inputs.frame,inputs.region,work),/framing/);
 });
 
-for(const model of ['gpt-image-2.6-sunburst','gpt-image-2.6-flare'])for(const guidance of ['mask','markup'])test(model+' area editing with '+guidance+' routes correctly and protects the original',async()=>{
- const h=await harness(),response=await h.submit({provider:'openai',model,guidance,edgeBlending:0});assert.equal(response.status,200,await response.clone().text());
- const {visual}=await response.json(),payload=h.calls[0][1].body;assert.equal(visual.model,model);assert.equal(visual.areaEdit.guidance,guidance);assert.equal(payload.get('model'),model);assert.equal(payload.get('complexity'),'low');assert.equal(h.calls.length,1);
- assert.ok(payload.get(guidance) instanceof File);assert.equal(payload.get(guidance==='mask'?'markup':'mask'),null);assert.equal(payload.get('prompt_rewriter'),null);
- const annotation=decode(new Uint8Array(await payload.get(guidance).arrayBuffer()));const input=decode(new Uint8Array(await payload.getAll('image[]')[0].arrayBuffer()));assert.equal(annotation.width,input.width);assert.equal(annotation.height,input.height);assert.equal(annotation.channels,4);
- if(guidance==='markup'){assert.equal(annotation.data[3],0);assert.ok(annotation.data.some((v,i)=>i%4===3&&v===255));assert.match(payload.get('prompt'),/omit it entirely/);assert.doesNotMatch(payload.get('prompt'),/transparent part of the supplied mask/)}
- const out=decode(h.objects.get('owner/images/'+visual.id)),src=decode(original),selection=mask();for(let i=0;i<selection.length;i++)if(!selection[i])for(let c=0;c<4;c++)assert.equal(out.data[i*4+c],src.data[i*4+c]);
- assert.deepEqual(h.objects.get('owner/images/'+h.parent.id),original);
-});
-test('unsupported region models and modes fail before charging',async()=>{
- const h=await harness();for(const options of [{model:'unknown'},{model:'gpt-image-2.5-sunburst',guidance:'markup'},{provider:'google',model:'gemini-3-pro-image',guidance:'markup'},{model:'gpt-image-2.6-flare',guidance:'bad'}])assert.equal((await h.submit(options)).status,400);assert.equal(h.calls.length,0);
+test('Mask edit names no provider or model and offers no choice of either (owner, 2026-12-12)',()=>{
+ // Every word the tool can show: its string literals and JSX text, without imports, comments, addresses and bare identifiers ("google" for the credit price).
+ const src=readFileSync(new URL('../components/area-editor.tsx',import.meta.url),'utf8').split('\n').filter(l=>!/^\s*(import|\/\/)/.test(l)).join('\n').replace(/\{\/\*[\s\S]*?\*\/\}/g,'');
+ const words=[...src.matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`|>([^<>{}]+)</g)].map(m=>m[1]??m[2]??m[3]??m[4]).filter(t=>t&&!/^[/@]/.test(t)&&!/^[a-z][a-z0-9_.-]*$/.test(t));
+ assert.ok(words.length>40);for(const text of words)assert.ok(!namesProvider(text),text);
+ assert.doesNotMatch(src,/form\.set\('(provider|model|guidance)'/);assert.match(src,/>Mask edit</);assert.ok(!namesProvider(MASK_EDIT_UNAVAILABLE));
 });
