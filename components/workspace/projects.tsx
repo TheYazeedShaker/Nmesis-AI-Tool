@@ -54,11 +54,12 @@ export function FolderArt({covers,count}:{covers:string[];count:number}){
 }
 
 function FolderCard({folder,subs,canEdit,onRename,onDelete}:{folder:Folder;subs:number;canEdit:boolean;onRename:()=>void;onDelete:()=>void}){
+ const countWords=`${folder.count.toLocaleString('en-US')} ${folder.count===1?'item':'items'}${subs?` · ${subs} ${subs===1?'folder':'folders'}`:''}`;
  return <div className="workspace-folder" role="listitem" data-menu={canEdit||undefined}>
   <Link className="workspace-folder-link" href={`/projects/${folder.id}`}>
    <FolderArt covers={folder.covers} count={folder.count}/>
    <span className="workspace-folder-meta"><span className="ds-tile-name ds-truncate" title={folder.name}>{folder.name}</span>
-    <span className="ds-tile-sub ds-truncate">{folder.count.toLocaleString('en-US')} {folder.count===1?'item':'items'}{subs?` · ${subs} ${subs===1?'folder':'folders'}`:''}</span></span>
+    <span className="ds-tile-sub ds-truncate" title={countWords}>{countWords}</span></span>
   </Link>
   {canEdit&&<div className="workspace-folder-menu"><Menu label={`More for ${folder.name}`} trigger={<MoreHorizontal aria-hidden="true"/>} size="sm">
    <MenuItem icon={<Pencil/>} onSelect={onRename}>Rename</MenuItem><MenuSeparator/>
