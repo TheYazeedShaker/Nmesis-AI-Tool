@@ -107,6 +107,28 @@ test('filters, search, sort and places are the server’s',async()=>{
  }finally{h.close()}
 });
 
+test('each folder’s cover is its own newest thumbnails (sub-folders’ too), however much newer work other folders hold',async()=>{
+ const h=await harness(1000);
+ try{
+  // 500 newer pieces of work in a busy folder: the old single list (newest 400 across every folder) left Launch with no cover.
+  h.sql.prepare("INSERT INTO folders(id,org_id,parent_id,name,created_by,created_at,updated_at) VALUES('folder-busy',?,NULL,'Busy',?,1,1)").run(ORG,h.ctx.prefix);
+  for(let i=100;i<600;i++)h.sql.prepare('INSERT INTO folder_items(org_id,item_kind,item_id,folder_id,updated_at) VALUES(?,?,?,?,1)').run(ORG,i%10===7?'film':i%10===8?'swap':i%10===9?'story':'visual',`item-${String(i).padStart(5,'0')}`,'folder-busy');
+  const page=await h.page.libraryPage(h.ctx,h.q({limit:1}));
+  const covers=id=>page.folders.find(f=>f.id===id).covers.map(c=>c.match(/asset-(\d+)\.webp/)[1]);
+  assert.equal(h.page.FOLDER_COVERS,3);
+  assert.deepEqual(covers('folder-busy'),['598','596','594'],'the newest with a thumbnail, newest first');
+  assert.deepEqual(covers('folder-sub'),['24','22','20']);
+  assert.deepEqual(covers('folder-top'),['24','22','20'],'a folder’s cover takes its sub-folder’s newer work first');
+  h.sql.prepare("INSERT INTO folders(id,org_id,parent_id,name,created_by,created_at,updated_at) VALUES('folder-empty',?,NULL,'Empty',?,1,1)").run(ORG,h.ctx.prefix);
+  const again=await h.page.libraryPage(h.ctx,h.q({limit:1}));
+  assert.deepEqual(again.folders.find(f=>f.id==='folder-empty').covers,[],'an empty folder has no cover');
+  assert.equal(again.folders.find(f=>f.id==='folder-empty').count,0);
+  assert.ok(again.folders.every(f=>f.covers.length<=3));
+  assert.deepEqual(h.reads,[],'no storage read');
+  assert.equal((await h.page.libraryPage({...h.ctx,org:'other-company'},h.q())).folders.length,0,'another company sees none of it');
+ }finally{h.close()}
+});
+
 test('the query is checked: places, tools and page sizes',()=>{
  return harness(1).then(h=>{try{
   const read=s=>h.page.readQuery(new URL('https://studio.test/api/library?'+s));

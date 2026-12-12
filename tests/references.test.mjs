@@ -373,7 +373,9 @@ test('the panel opens with an empty search and the hint, loading the tool\'s sug
  assert.match(html,/<input class="ds-input" type="search" maxLength="100"[^>]*placeholder="Search car photos, e.g. coastal road at dusk" value=""\/>/);
  assert.match(html,/role="status" aria-busy="true"><span class="ds-sr-only">Loading photos<\/span>/);
  assert.equal((html.match(/ds-skel-tile/g)||[]).length,8);
- assert.match(html,/0 of 6 references chosen/);
+ // Key visual takes one reference (a new photo replaces it), Car lineup one inspiration.
+ assert.match(html,/Click a photo to use it as your reference\./);
+ assert.match(draw(ReferencesPanel,{tool:'storyboard'}),/0 of 6 references chosen/);
  // In Car lineup one photo is the inspiration.
  assert.match(draw(ReferencesPanel,{tool:'lineup'}),/Click a photo to use it as your inspiration\./);
  const src=String(load('components/references/references-panel.tsx').ReferencesPanel);

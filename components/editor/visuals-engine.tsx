@@ -7,7 +7,7 @@ import {credits as creditWords} from '@/lib/ds/words';
 import {GEMINI_IMAGE_MODELS,OPENAI_IMAGE_MODELS,geminiImageModel,openaiImageModel,type ImageProvider} from '@/lib/image-models';
 import {ENGINE_LABEL,imageModelLabel} from '@/lib/provider-words';
 import {googleImageCost,openaiImageCost} from '@/lib/credits/words';
-import type {CostKey,CreditProvider} from '@/lib/credits/pricing';
+import type {CostKey} from '@/lib/credits/pricing';
 import type {CreditOverview} from '@/lib/credits/usage';
 
 // The key-visual editor's engine settings and prices (Phase 3 group 2). The
@@ -24,10 +24,9 @@ export function imageCostKey(provider:ImageProvider,model:string,size:string):Co
  if(provider==='openai')return openaiImageCost(size);
  return googleImageCost(model,size);
 }
-/** Credits for one action before it starts: 0 with the company's own key, null when unknown. */
-export function priceOf(o:CreditOverview|null,key:CostKey|null,provider:CreditProvider):number|null{
+/** Credits for one action before it starts (the same on Nmesis's key or the company's own), null when unknown. */
+export function priceOf(o:CreditOverview|null,key:CostKey|null):number|null{
  if(!o||!key)return null;
- if(o.billing[provider]==='own key')return 0;
  const n=o.prices[key];
  return typeof n==='number'?n:null;
 }

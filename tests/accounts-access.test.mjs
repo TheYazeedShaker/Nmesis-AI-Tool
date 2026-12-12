@@ -373,8 +373,8 @@ test('V9: Use this view keeps the configurator\'s exact frame for one\'s own car
   await expect('POST','/api/frames/current',file,post({state:state({brand:'../x'})}),r=>{assert.equal(r.status,400)},'400, not a car id');
   await expect('POST','/api/frames/current',file,post({}),r=>{assert.equal(r.status,400)},'400, no state');
   assert.equal(asked.length,0,'nothing asked for a refused car');
-  // The interior: not guessed; said plainly while the switch is off.
-  await expect('POST','/api/frames/current',file,post({state:state({view:'interior',yaw:10,pitch:0,hfov:90})}),r=>{assert.equal(r.status,422);assert.match(r.body.error,/interior view can’t be taken/)},'422, interior not yet');
+  // The interior without its look angle (scene, size): not guessed, said plainly, nothing asked or counted.
+  await expect('POST','/api/frames/current',file,post({state:state({view:'interior',yaw:10,pitch:0,hfov:90})}),r=>{assert.equal(r.status,422);assert.match(r.body.error,/interior view isn’t connected/)},'422, interior not yet');
   assert.equal(asked.length,0);
   // A web frame (AVIF): kept as a lossless PNG at exactly its own size, in the person's own storage.
   const web=await expect('POST','/api/frames/current',file,post({state:{...state(),extra:'dropped'}}),r=>{assert.equal(r.status,200,r.text);assert.equal(r.body.width,1920);assert.equal(r.body.height,1080);assert.equal(r.body.url,'/api/assets/'+r.body.id);assert.equal(r.body.view,'Exterior · frame 12 of 81');assert.equal(r.body.source,'web')},'200, web frame kept');
@@ -392,6 +392,15 @@ test('V9: Use this view keeps the configurator\'s exact frame for one\'s own car
   answer=png;type='image/png';source='master';
   const master=await expect('POST','/api/frames/current',file,post({state:state()}),r=>{assert.equal(r.status,200,r.text);assert.equal(r.body.width,3840);assert.equal(r.body.height,2160);assert.equal(r.body.source,'master')},'200, master frame kept');
   assert.ok(Buffer.from(await (await store.get('frames/'+pA1+'originals/'+master.body.id)).arrayBuffer()).equals(png),'the master is kept untouched');
+  // The interior with its look angle: the scene's panorama is asked for, and the visible view is drawn from it and kept.
+  answer=await sharp({create:{width:4096,height:2048,channels:3,background:'#556677'}}).jpeg().toBuffer();type='image/jpeg';source='web';
+  const look={view:'interior',frameIndex:undefined,frameCount:undefined,scene:'front_seat',yaw:-30,pitch:5,hfov:90,viewWidth:1600,viewHeight:900};
+  const inside=await expect('POST','/api/frames/current',file,post({state:state(look)}),r=>{assert.equal(r.status,200,r.text);assert.deepEqual([r.body.width,r.body.height],[1920,1080]);assert.equal(r.body.view,'Interior · front seat');assert.deepEqual([r.body.reference.scene,r.body.reference.yaw,r.body.reference.pitch,r.body.reference.hfov],['front_seat',-30,5,90])},'200, interior view drawn from the panorama');
+  assert.deepEqual(asked.at(-1).body.state,{brand:'alpha',model:'one',trim:'base',colour:'Demo_Grey',lighting:'Outdoor',view:'interior',frameIndex:1,scene:'front_seat'},'the scene goes, the look angle stays in the Studio');
+  {const m=await sharp(Buffer.from(await (await store.get('frames/'+pA1+'originals/'+inside.body.id)).arrayBuffer())).metadata();assert.deepEqual([m.width,m.height,m.format],[1920,1080,'png'],'the visible view is kept, not the panorama')}
+  // A configurator that still refuses the interior (422): the same plain sentence.
+  providerAnswer=async()=>new Response('{}',{status:422});
+  await expect('POST','/api/frames/current',file,post({state:state({...look,yaw:-31})}),r=>{assert.equal(r.status,422);assert.match(r.body.error,/interior view isn’t connected/)},'422, the configurator has no panorama yet');
   // The configurator refusing: plain words, never its own sentence, never the secret.
   providerAnswer=async()=>new Response(JSON.stringify({error:'There is no alpha/one on this server. '+SECRET}),{status:404,headers:{'content-type':'application/json'}});
   await expect('POST','/api/frames/current',file,post({state:state()}),r=>{assert.equal(r.status,422);assert.match(r.body.error,/no frame for this view/)},'422, no such frame');

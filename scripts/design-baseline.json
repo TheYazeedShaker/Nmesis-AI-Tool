@@ -3,8 +3,8 @@
   "measured": "2026-12-12",
   "counts": {
     "app/globals.css": {
-      "raw-colour": 242,
-      "raw-size": 433
+      "raw-colour": 225,
+      "raw-size": 417
     },
     "app/lineup/lineup.css": {
       "raw-colour": 59,
@@ -50,9 +50,6 @@
     },
     "components/ui/tooltip.tsx": {
       "raw-size": 1
-    },
-    "components/visual-comparison.tsx": {
-      "unstyled-control": 2
     }
   }
 }

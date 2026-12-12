@@ -1298,7 +1298,7 @@ function editorSteps() { return {
       { kind: 'ok', text: 'Saved to Spring campaign.' },
       { kind: 'ok', text: 'Download requested. If no file appears, open the original and save it.', action: 'Open original' },
       { kind: 'bad', text: 'That didn’t work. Try again.' },
-      { kind: 'ok', text: 'Area edit saved. Everything outside the selection is preserved.', action: 'Undo' },
+      { kind: 'ok', text: 'Mask edit saved. Everything outside the selection is preserved.', action: 'Undo' },
     ];
     for (const { screen, path: to } of TOOL_TOAST_PAGES) {
       for (const [w, h] of TOOL_TOAST_SIZES) {

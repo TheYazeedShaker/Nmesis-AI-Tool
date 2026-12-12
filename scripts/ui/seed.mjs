@@ -147,7 +147,7 @@ export async function seedAccounts(adminUrl, auth) {
         const credits = Math.min(step, left);
         await admin`insert into accounts.usage_ledger(org_id,product_key,feature_key,actor,quantity,unit,credits,provider,provider_cost_usd,ref,details,at)
           values (${org}, 'studio', ${tools[i % tools.length]}, ${people[i % people.length]}, 1, 'action', ${-credits}, 'openai', 0, ${`seed-${org}-${i}`},
-                  ${admin.json({ action: ['Key visual', 'Line-up', 'Area edit', 'Upscale'][i % 4] })}, now() - ${`${i * 7} minutes`}::interval)`;
+                  ${admin.json({ action: ['Key visual', 'Line-up', 'Mask edit', 'Upscale'][i % 4] })}, now() - ${`${i * 7} minutes`}::interval)`;
       }
     };
     await used(ORGS.growth.id, [PEOPLE.owner.id, PEOPLE.creator.id], 1700, 50);

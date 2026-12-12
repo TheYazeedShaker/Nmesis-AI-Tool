@@ -40,7 +40,7 @@ export type FrameView=typeof VIEWS[number];
 export type FrameState={
  brand:string;model:string;view:FrameView;frameIndex:number;frameCount?:number;
  trim?:string;colour?:string;lighting?:string;interaction?:string;variant?:'day'|'night';
- /** Interior only, and only once the configurator sends them (follow-up for the configurator): see INTERIOR_FIELDS. */
+ /** Interior only: the scene and where the person looks in it (docs/configurator-interior-bridge.md); see INTERIOR_FIELDS. */
  scene?:string;yaw?:number;pitch?:number;hfov?:number;viewWidth?:number;viewHeight?:number;
 };
 
@@ -78,60 +78,96 @@ export function parseFrameState(input:unknown):FrameState{
  if(!(VIEWS as readonly string[]).includes(view))throw bad('The configurator sent a view the Studio can’t read.');
  const variant=word(raw,'variant')?.toLowerCase();
  if(variant!==undefined&&variant!=='day'&&variant!=='night')throw bad('The configurator sent a view the Studio can’t read.');
- const state:FrameState={brand,model,view:view as FrameView,frameIndex:whole(raw,'frameIndex',1,10_000,true)!};
+ // The interior is a panorama, not a frame of a sequence: a configurator that sends no frameIndex there is on "frame 1".
+ const frameIndex=view==='interior'&&(raw.frameIndex===undefined||raw.frameIndex===null)?1:whole(raw,'frameIndex',1,10_000,true)!;
+ const state:FrameState={brand,model,view:view as FrameView,frameIndex};
  const optional={
   // 0 is "not known yet": the configurator says studio:ready before its frames have loaded (seen on the Preview).
   frameCount:raw.frameCount===0?undefined:whole(raw,'frameCount',1,10_000),trim:word(raw,'trim'),colour:word(raw,'colour')??word(raw,'color'),lighting:word(raw,'lighting'),
   interaction:word(raw,'interaction'),variant:variant as FrameState['variant'],
-  scene:word(raw,'scene'),yaw:angle(raw,'yaw',-360,360),pitch:angle(raw,'pitch',-90,90),hfov:angle(raw,'hfov',1,179),
+  scene:word(raw,'scene'),yaw:lookAngle(angle(raw,'yaw',-360,360),true),pitch:lookAngle(angle(raw,'pitch',-90,90)),hfov:lookAngle(angle(raw,'hfov',1,179)),
   viewWidth:whole(raw,'viewWidth',1,16_384),viewHeight:whole(raw,'viewHeight',1,16_384),
  };
  for(const [k,v] of Object.entries(optional))if(v!==undefined)(state as Record<string,unknown>)[k]=v;
+ // The visible aspect: a panorama viewer is never narrower or wider than 1:4 or 4:1.
+ if(state.viewWidth&&state.viewHeight&&(state.viewWidth/state.viewHeight>4||state.viewHeight/state.viewWidth>4))throw bad('The configurator sent a view the Studio can’t read.');
  return state;
 }
+/** One spelling for one look angle (the same view is the same reference, so the day counts it once): two decimals, and yaw in [-180, 180). */
+function lookAngle(v:number|undefined,wrap=false){
+ if(v===undefined)return undefined;
+ let a=Math.round(v*100)/100;
+ if(wrap){a=((a+180)%360+360)%360-180;a=Math.round(a*100)/100}
+ return Object.is(a,-0)?0:a;
+}
 
-/** The fields the configurator's endpoint reads (docs/real-frames.md); nothing else leaves the Studio. */
+/** The fields the configurator's endpoint reads (docs/real-frames.md); nothing else leaves the Studio.
+ *  On the interior also the scene, whose panorama the endpoint answers; never where the person looks (the Studio draws that). */
 export function endpointBody(state:FrameState){
  const {brand,model,trim,colour,lighting,view,frameIndex,frameCount,interaction,variant}=state;
- return {state:Object.fromEntries(Object.entries({brand,model,trim,colour,lighting,view,frameIndex,frameCount,interaction,variant}).filter(([,v])=>v!==undefined))};
+ const scene=view==='interior'?state.scene:undefined;
+ return {state:Object.fromEntries(Object.entries({brand,model,trim,colour,lighting,view,frameIndex,frameCount,interaction,variant,scene}).filter(([,v])=>v!==undefined))};
 }
 
 // ─── The interior ────────────────────────────────────────────────────────────
 // The configurator's interior is a 360° panorama in its own viewer, not a frame out of a
-// sequence: there is no "this frame" in the bucket, only the whole sphere. Its
-// endpoint answers the interior with 422 today, and `studio:state` does not say
-// where the person is looking. The Studio does not guess: until the
-// configurator sends these fields (and its endpoint returns the scene's
-// panorama), "Use this view" on the interior says so plainly. The projection
-// below is ready behind INTERIOR_FROM_PANORAMA, which stays off until then.
+// sequence: there is no "this frame" in the bucket, only the whole sphere. So the
+// configurator says which scene is on screen and where the person looks in it
+// (INTERIOR_FIELDS, docs/configurator-interior-bridge.md), its endpoint answers
+// the interior with that scene's equirectangular panorama, and the Studio draws
+// exactly the visible view from it (panoramaView), on this server with sharp.
+// A configurator that doesn't send these fields yet is not guessed at: the
+// interior says plainly that it isn't connected (INTERIOR_NOT_YET).
 export const INTERIOR_FIELDS=['scene','yaw','pitch','hfov','viewWidth','viewHeight'] as const;
-export const INTERIOR_FROM_PANORAMA=false;
-export function interiorReady(state:FrameState,enabled:boolean=INTERIOR_FROM_PANORAMA){
- return enabled&&state.view==='interior'&&typeof state.scene==='string'&&[state.yaw,state.pitch,state.hfov,state.viewWidth,state.viewHeight].every(v=>typeof v==='number');
+export function interiorReady(state:FrameState){
+ return state.view==='interior'&&typeof state.scene==='string'&&[state.yaw,state.pitch,state.hfov,state.viewWidth,state.viewHeight].every(v=>typeof v==='number');
 }
 
-/** The visible view of an equirectangular panorama (full sphere), as a panorama viewer draws it: yaw and pitch in degrees (yaw 0 is the
- *  panorama's centre column, positive turns right; positive pitch looks up), hfov the horizontal field of view in degrees. Bilinear. */
+/** The interior picture's size: the visible aspect, at the panorama's own detail (its pixels per degree at the centre of the view),
+ *  long side at least 1920 where that is at most twice the panorama's detail (never under 1024), and at most 3840. */
+export const INTERIOR_LONG={min:1024,target:1920,max:3840} as const;
+export function interiorSize(panoramaWidth:number,view:{hfov:number;width:number;height:number}){
+ const aspect=view.width/view.height;
+ // A rectilinear view W wide over hfov has W/(2·tan(hfov/2)) pixels per radian at its centre; the panorama has PW/(2π).
+ const nativeWidth=panoramaWidth*Math.tan(view.hfov*Math.PI/360)/Math.PI;
+ const native=Math.max(nativeWidth,nativeWidth/aspect);
+ const long=Math.round(Math.min(INTERIOR_LONG.max,Math.max(INTERIOR_LONG.min,native,Math.min(INTERIOR_LONG.target,2*native))));
+ return aspect>=1?{width:long,height:Math.max(1,Math.round(long/aspect))}:{width:Math.max(1,Math.round(long*aspect)),height:long};
+}
+
+/** The visible view of an equirectangular panorama (a full sphere, 2:1), as a panorama viewer draws it: yaw and pitch in degrees
+ *  (yaw 0 is the panorama's centre column, positive turns right; positive pitch looks up), hfov the horizontal field of view in
+ *  degrees, the vertical one following from the visible aspect (width × height). Bilinear, across the seam at ±180°. */
 export async function panoramaView(panorama:Uint8Array,view:{yaw:number;pitch:number;hfov:number;width:number;height:number}){
- const {data,info}=await sharp(panorama,{limitInputPixels:300_000_000}).removeAlpha().raw().toBuffer({resolveWithObject:true});
- const PW=info.width,PH=info.height,C=info.channels;
- const scale=Math.min(1,4096/Math.max(view.width,view.height));
- const W=Math.max(1,Math.round(view.width*scale)),H=Math.max(1,Math.round(view.height*scale));
- const out=Buffer.alloc(W*H*3);
+ const meta=await sharp(panorama,{limitInputPixels:300_000_000}).metadata().catch(()=>null);
+ if(!meta?.width||!meta.height)throw new FrameError('The configurator sent a picture the Studio can’t open.',502);
+ if(Math.abs(meta.width/meta.height-2)>0.02)throw new FrameError('The configurator sent an interior picture that isn’t a full 360° panorama.',502);
+ const {width:W,height:H}=interiorSize(meta.width,view);
  const rad=Math.PI/180,tx=Math.tan(view.hfov*rad/2),ty=tx*H/W;
+ // A panorama far larger than the view needs is reduced first (sharp, lanczos): less to decode, and no aliasing in the sampling.
+ const needed=Math.ceil(W*Math.PI/tx);
+ let image=sharp(panorama,{limitInputPixels:300_000_000}).removeAlpha().toColourspace('srgb');
+ if(meta.width>needed*1.5)image=image.resize(2*Math.ceil(needed*1.25/2),Math.ceil(needed*1.25/2),{fit:'fill'});
+ const {data,info}=await image.raw().toBuffer({resolveWithObject:true});
+ const PW=info.width,PH=info.height,C=info.channels;
+ const out=Buffer.alloc(W*H*3);
  const cy=Math.cos(view.yaw*rad),sy=Math.sin(view.yaw*rad),cp=Math.cos(view.pitch*rad),sp=Math.sin(view.pitch*rad);
- const at=(x:number,y:number,c:number)=>data[(Math.min(PH-1,Math.max(0,y))*PW+((x%PW)+PW)%PW)*C+c];
- for(let j=0;j<H;j++)for(let i=0;i<W;i++){
-  const x=(2*(i+.5)/W-1)*tx,y=(1-2*(j+.5)/H)*ty;
+ const xs=new Float64Array(W);for(let i=0;i<W;i++)xs[i]=(2*(i+.5)/W-1)*tx;
+ for(let j=0;j<H;j++){
+  const y=(1-2*(j+.5)/H)*ty;
   // Pitch about the x axis, then yaw about the vertical.
-  const y1=y*cp+sp,z1=-y*sp+cp;
-  const dx=x*cy+z1*sy,dz=-x*sy+z1*cy,dy=y1;
-  const lon=Math.atan2(dx,dz),lat=Math.atan2(dy,Math.hypot(dx,dz));
-  const u=(lon/(2*Math.PI)+.5)*PW-.5,v=(.5-lat/Math.PI)*PH-.5;
-  const u0=Math.floor(u),v0=Math.floor(v),fu=u-u0,fv=v-v0;
-  for(let c=0;c<3;c++){
-   const top=at(u0,v0,c)*(1-fu)+at(u0+1,v0,c)*fu,bottom=at(u0,v0+1,c)*(1-fu)+at(u0+1,v0+1,c)*fu;
-   out[(j*W+i)*3+c]=Math.round(top*(1-fv)+bottom*fv);
+  const dy=y*cp+sp,z1=-y*sp+cp;
+  for(let i=0;i<W;i++){
+   const x=xs[i],dx=x*cy+z1*sy,dz=-x*sy+z1*cy;
+   const u=(Math.atan2(dx,dz)/(2*Math.PI)+.5)*PW-.5,v=(.5-Math.atan2(dy,Math.hypot(dx,dz))/Math.PI)*PH-.5;
+   const u0=Math.floor(u),v0=Math.floor(v),fu=u-u0,fv=v-v0;
+   // Columns wrap (the seam at ±180°); rows stop at the poles.
+   const a=((u0%PW)+PW)%PW,b=(a+1)%PW,r0=Math.min(PH-1,Math.max(0,v0))*PW,r1=Math.min(PH-1,Math.max(0,v0+1))*PW;
+   const p00=(r0+a)*C,p01=(r0+b)*C,p10=(r1+a)*C,p11=(r1+b)*C,o=(j*W+i)*3;
+   for(let c=0;c<3;c++){
+    const top=data[p00+c]*(1-fu)+data[p01+c]*fu,bottom=data[p10+c]*(1-fu)+data[p11+c]*fu;
+    out[o+c]=Math.round(top*(1-fv)+bottom*fv);
+   }
   }
  }
  return {bytes:await sharp(out,{raw:{width:W,height:H,channels:3}}).png().toBuffer(),contentType:'image/png',width:W,height:H};
@@ -139,7 +175,7 @@ export async function panoramaView(panorama:Uint8Array,view:{yaw:number;pitch:nu
 
 // ─── The configurator's server ───────────────────────────────────────────────
 type Fetch=typeof fetch;
-export type FetchedFrame={bytes:Uint8Array;contentType:'image/png'|'image/avif';width:number;height:number;source:'master'|'web'|'unknown'};
+export type FetchedFrame={bytes:Uint8Array;contentType:'image/png'|'image/avif'|'image/jpeg';width:number;height:number;source:'master'|'web'|'unknown'};
 
 async function readLimited(r:Response,limit:number){
  const length=Number(r.headers.get('content-length')||0);
@@ -155,7 +191,7 @@ export async function fetchFrame({origin,secret,state,fetchImpl=fetch,timeoutMs=
 }):Promise<FetchedFrame>{
  let r:Response;
  try{
-  r=await fetchImpl(origin+FRAME_ENDPOINT,{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json',Accept:'image/png, image/avif'},
+  r=await fetchImpl(origin+FRAME_ENDPOINT,{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json',Accept:state.view==='interior'?'image/png, image/avif, image/jpeg':'image/png, image/avif'},
    body:JSON.stringify(endpointBody(state)),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(timeoutMs)});
  }catch(e){
   log('Configurator frame not reached',{view:state.view,reason:e instanceof Error?e.name:'unknown'});
@@ -174,7 +210,8 @@ export async function fetchFrame({origin,secret,state,fetchImpl=fetch,timeoutMs=
  }
  const bytes=await readLimited(r,MAX_FRAME_BYTES);
  const type=(r.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
- const sniffed=isPng(bytes)?'image/png':isAvif(bytes)?'image/avif':null;
+ // An interior panorama may also be a JPEG (panorama viewers commonly use them); it is only ever read here, never kept.
+ const sniffed=isPng(bytes)?'image/png':isAvif(bytes)?'image/avif':state.view==='interior'&&isJpeg(bytes)?'image/jpeg':null;
  if(!sniffed||(type&&type!==sniffed)){log('Configurator frame not a picture',{view:state.view,type});throw new FrameError('The configurator sent something that isn’t a picture.',502)}
  const meta=await sharp(bytes,{limitInputPixels:300_000_000}).metadata().catch(()=>null);
  if(!meta?.width||!meta.height)throw new FrameError('The configurator sent a picture the Studio can’t open.',502);
@@ -185,6 +222,7 @@ export async function fetchFrame({origin,secret,state,fetchImpl=fetch,timeoutMs=
 }
 
 export const isPng=(b:Uint8Array)=>b.length>24&&b[0]===0x89&&b[1]===0x50&&b[2]===0x4e&&b[3]===0x47&&b[4]===0x0d&&b[5]===0x0a&&b[6]===0x1a&&b[7]===0x0a;
+export const isJpeg=(b:Uint8Array)=>b.length>3&&b[0]===0xff&&b[1]===0xd8&&b[2]===0xff;
 export const isAvif=(b:Uint8Array)=>b.length>32&&String.fromCharCode(...b.subarray(4,8))==='ftyp'&&/^avi[fs]$/.test(String.fromCharCode(...b.subarray(8,12)));
 
 /** The files kept for a frame: the lossless original and the working copy, both at the frame's own size. */
@@ -222,6 +260,14 @@ export async function storeFrame(store:Store,prefix:string,frame:{bytes:Uint8Arr
 /** A short name for the view, for the tools' labels ("Exterior · frame 12 of 81"). */
 export function viewLabel(state:FrameState){
  const name={exterior:'Exterior',interior:'Interior',interaction:'Interaction',daynight:state.variant==='night'?'Night':'Day'}[state.view];
+ // The interior has no frame of a sequence: its scene names it ("Interior · front seat").
+ // A configurator that names its scenes "<interior>__<theme>__<seat>" gets the interior and the seat ("Interior · grey front seat").
+ if(state.view==='interior'){
+  if(!state.scene)return name;
+  const parts=state.scene.split('__');
+  const shown=parts.length===3?`${parts[0]} ${parts[2]}`:state.scene;
+  return `${name} · ${shown.replace(/[_-]+/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/\s+/g,' ').trim().toLowerCase()}`;
+ }
  return state.frameCount?`${name} · frame ${state.frameIndex} of ${state.frameCount}`:`${name} · frame ${state.frameIndex}`;
 }
 export function finishLabel(state:FrameState){

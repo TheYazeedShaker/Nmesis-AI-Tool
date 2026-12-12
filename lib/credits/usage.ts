@@ -9,11 +9,10 @@ import type {Billing,UsageRow} from './store';
 type Ctx=Pick<RequestContext,'DB'|'BUCKET'|'org'|'userId'|'role'|'entitlements'|'account'>;
 // Which provider keys the company has saved (orgs/<org>/keys/credentials/): one
 // listing, not a request per provider, and never longer than KEYS_WAIT_MS. Only
-// for the two answers that need it (a plan with its own keys, or an owner who may
-// be told a saved key is ignored); everyone else's credits make no storage call.
-// A listing that fails or is late reads as "no saved key" for this answer: the
-// labels then say credits, the note is left out, and nothing is charged by it
-// (the routes that call a provider read the key themselves).
+// for the one answer that needs it (an owner who may be told a saved key is
+// ignored); everyone else's credits make no storage call. A listing that fails or
+// is late reads as "no saved key": the note is left out, and nothing is charged
+// by it (the routes that call a provider read the key themselves).
 export const KEYS_WAIT_MS=1500;
 type KeyBucket={head(key:string):Promise<unknown>;list?(o:{prefix?:string;limit?:number}):Promise<{objects:{key:string}[]}>};
 export async function keyPresence(ctx:Pick<Ctx,'org'>&{BUCKET?:KeyBucket},wait=KEYS_WAIT_MS):Promise<Record<CreditProvider,boolean>>{
@@ -36,16 +35,17 @@ export async function keyPresence(ctx:Pick<Ctx,'org'>&{BUCKET?:KeyBucket},wait=K
  }catch(e){console.warn('Saved provider keys could not be read; this answer shows credits',e instanceof Error?e.name:'UnknownError');return none}
  finally{clearTimeout(timer)}
 }
-// Which providers this company pays with credits, with its own key, or not at all
-// (Nmesis's own workspace).
-export async function providerBilling(ctx:Ctx,stored?:Record<CreditProvider,boolean>):Promise<Record<CreditProvider,Billing>>{
- const own=featureOn(ctx.entitlements,'studio.own_keys')&&!!ctx.BUCKET;
- const have=own?stored??await keyPresence(ctx):null;
- return Object.fromEntries(PROVIDERS.map(p=>[p,billingFor(ctx,!!have?.[p])])) as Record<CreditProvider,Billing>;
+// How each provider's work is counted for this company: in credits (every client
+// company, on Nmesis's key or its own saved key alike) or not at all (Nmesis's
+// own workspace). Kept per provider so the pages read one shape.
+export type CountedAs=Exclude<Billing,'own key'>;
+export function providerBilling(ctx:Pick<Ctx,'account'>):Record<CreditProvider,CountedAs>{
+ const billing:CountedAs=billingFor(ctx)==='internal'?'internal':'credits';
+ return Object.fromEntries(PROVIDERS.map(p=>[p,billing])) as Record<CreditProvider,CountedAs>;
 }
 // usage: whether this person may open the Usage page (owners, and staff with
 // support access), so the meter and banner link there only for them (F-033).
-export type CreditOverview={unlimited:boolean;meter:CreditMeter|null;prices:Record<CostKey,number>;billing:Record<CreditProvider,Billing>;ignoredKeys:string|null;usage:boolean};
+export type CreditOverview={unlimited:boolean;meter:CreditMeter|null;prices:Record<CostKey,number>;billing:Record<CreditProvider,CountedAs>;ignoredKeys:string|null;usage:boolean};
 // The meter in the top bar, the banner, and every "N credits" label. Everything
 // it reads starts at once: the price book (cached), the meter (one round trip
 // once the period is known, lib/credits/store.ts) and, only when needed, the
@@ -62,8 +62,8 @@ async function readOverview(ctx:Ctx):Promise<CreditOverview>{
  const own=featureOn(ctx.entitlements,'studio.own_keys');
  // A key saved while the plan had the feature, now ignored: told to the company's owners (S3).
  const mayBeIgnored=!own&&ctx.role==='owner'&&!ctx.account.viewingAs;
- const [book,stored,meter]=await Promise.all([store.priceBook(),own||mayBeIgnored?keyPresence(ctx):Promise.resolve(null),internal?Promise.resolve(null):store.meter(ctx.org)]);
- const billing=await providerBilling(ctx,stored??undefined);
+ const [book,stored,meter]=await Promise.all([store.priceBook(),mayBeIgnored?keyPresence(ctx):Promise.resolve(null),internal?Promise.resolve(null):store.meter(ctx.org)]);
+ const billing=providerBilling(ctx);
  const ignored=mayBeIgnored&&!!ctx.BUCKET&&!!stored&&PROVIDERS.some(p=>stored[p]);
  return {unlimited:internal,meter,prices:creditPrices(book),billing,ignoredKeys:ignored?KEYS_IGNORED_NOTE:null,usage:canSeeUsage(ctx)};
 }

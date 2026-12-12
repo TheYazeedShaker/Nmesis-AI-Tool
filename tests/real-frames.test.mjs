@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync,statSync,existsSync} from 'node:fs';
 import sharp from 'sharp';
-import {parseFrameState,endpointBody,fetchFrame,storeFrame,interiorReady,INTERIOR_FROM_PANORAMA,INTERIOR_FIELDS,panoramaView,NOT_CONNECTED,viewLabel} from '../lib/studio-frame.ts';
+import {parseFrameState,endpointBody,fetchFrame,storeFrame,interiorReady,interiorSize,INTERIOR_FIELDS,INTERIOR_NOT_YET,panoramaView,NOT_CONNECTED,viewLabel} from '../lib/studio-frame.ts';
 import {studioFrameUrl} from '../lib/configurators.ts';
 import {register} from 'node:module';
 register('../scripts/verify/hooks.mjs',{parentURL:import.meta.url,data:{stubs:{}}});// resolves '@/' for the client adapter
@@ -29,15 +29,15 @@ test('the configurator\'s screenshot paths and their words are gone from the too
  }
  // References and Uploads keep their normal photo uploads.
  assert.match(read('components/editor/reference-list.tsx'),/<DropZone /);
- assert.match(read('app/key-visual/page.tsx'),/<ReferenceList /);
+ assert.match(read('components/editor/kv-reference.tsx'),/<DropZone /);assert.match(read('app/key-visual/page.tsx'),/<KeyVisualReference /);
  assert.match(read('app/api/assets/route.ts'),/export async function POST/);
 });
 
 test('every tool\'s Use this view stores the configurator\'s frame and uses the stored file',()=>{
  const kv=read('app/key-visual/page.tsx'),line=read('components/editor/lineup-capture.tsx');
- // Key visual: the frame becomes the chosen view (its stored address), for Use this view and for Generate.
+ // Key visual: Generate takes the frame itself (owner item 4, 2026-12-12: no Use this view); it becomes the chosen view (its stored address).
  assert.match(kv,/const shot=await a\.capture\(\)/);assert.match(kv,/src:shot\.url/);
- assert.match(kv,/<UseThisView [^>]*onClick=\{\(\)=>void captureView\(\)\}\/>/);// Live mode: the frame already taken while the configurator still shows it (sameState), else a new one (owner, 2026-12-06).
+ assert.doesNotMatch(kv,/<UseThisView |captureView/);// Live mode: the frame already taken while the configurator still shows it (sameState), else a new one (owner, 2026-12-06).
  assert.match(kv,/if\(mode==='live'\)\{const a=adapter\.current;if\(view\.frame&&view\.stateKey&&a\?\.sameState&&await a\.sameState\(view\.stateKey\)\)chosen=view;else\{chosen=await takeFrame\(\);setView\(chosen\)\}\}/);
  // Line-up: the stored frame's id is the car view, uncropped.
  // Line-up also keeps the frame's reference with its view, so an expired file can be taken again before generating.
@@ -135,19 +135,113 @@ test('a stored frame keeps its own pixel size: a master PNG byte for byte, a web
  for(const k of ['originals/','images/']){const f=kept.get('frames/orgs/o/users/u/'+k+b.id);const m=await sharp(f.v).metadata();assert.deepEqual([m.width,m.height,f.type],[320,180,'image/png'],k)}
 });
 
-test('the interior is not guessed: its switch is off, and it needs the configurator\'s view fields',async()=>{
- assert.equal(INTERIOR_FROM_PANORAMA,false,'stays off until the configurator sends these fields');
+test('the interior: its view fields are checked and spelled one way; without them it is not guessed',async()=>{
  assert.deepEqual([...INTERIOR_FIELDS],['scene','yaw','pitch','hfov','viewWidth','viewHeight']);
- const full=parseFrameState({brand:'demo',model:'suv',view:'interior',frameIndex:1,scene:'FrontSeat',yaw:30,pitch:-10,hfov:90,viewWidth:1600,viewHeight:900});
- assert.equal(interiorReady(full),false,'off by default');assert.equal(interiorReady(full,true),true);
- assert.equal(interiorReady(parseFrameState({brand:'demo',model:'suv',view:'interior',frameIndex:1,yaw:30}),true),false,'missing fields: not guessed');
- // The projection behind the switch: the view straight ahead of the panorama's centre is its middle.
- const w=360,h=180,raw=Buffer.alloc(w*h*3);for(let y=0;y<h;y++)for(let x=0;x<w;x++){raw[(y*w+x)*3]=x<w/2?255:0;raw[(y*w+x)*3+2]=x<w/2?0:255}
+ const full=parseFrameState({brand:'demo',model:'suv',view:'interior',scene:'front_seat',yaw:30.123,pitch:-10,hfov:90,viewWidth:1600,viewHeight:900});
+ assert.equal(interiorReady(full),true);
+ assert.equal(full.frameIndex,1,'no frame of a sequence on the interior: frame 1');
+ assert.equal(full.yaw,30.12,'two decimals: the same view is the same reference');
+ assert.equal(viewLabel(full),'Interior · front seat');
+ assert.equal(viewLabel(parseFrameState({brand:'demo',model:'suv',view:'interior',scene:'RearSeat'})),'Interior · rear seat');
+ assert.equal(viewLabel(parseFrameState({brand:'demo',model:'suv',view:'interior',scene:'Demo_Grey__Demo_Grey__FrontSeat'})),'Interior · demo grey front seat');
+ // Yaw in [-180, 180): a viewer that reports 270 or -190 is looking where -90 or 170 is.
+ for(const [raw,want] of [[270,-90],[-190,170],[180,-180],[-180,-180],[359.999,0],[-0.001,0]])assert.equal(parseFrameState({brand:'demo',model:'suv',view:'interior',yaw:raw}).yaw,want,String(raw));
+ // Only the scene goes to the configurator's endpoint (it answers the panorama); the look angle stays in the Studio.
+ assert.deepEqual(endpointBody(full).state,{brand:'demo',model:'suv',view:'interior',frameIndex:1,scene:'front_seat'});
+ assert.ok(!('scene' in endpointBody(parseFrameState({brand:'demo',model:'suv',view:'exterior',frameIndex:3,scene:'x'})).state),'only on the interior');
+ // Missing fields: not guessed (the route answers INTERIOR_NOT_YET before anything is asked).
+ for(const k of INTERIOR_FIELDS){const s={...full};delete s[k];assert.equal(interiorReady(s),false,k)}
+ assert.equal(interiorReady({...full,view:'exterior'}),false);
+ assert.match(INTERIOR_NOT_YET,/interior view isn’t connected/);
+ for(const bad of [{yaw:'30'},{yaw:400},{pitch:91},{hfov:0},{hfov:180},{viewWidth:0},{viewWidth:1.5},{viewWidth:5000,viewHeight:1000},{viewWidth:200,viewHeight:1000},{scene:'../x'},{yaw:Number.NaN}])
+  assert.throws(()=>parseFrameState({brand:'demo',model:'suv',view:'interior',scene:'a',yaw:0,pitch:0,hfov:90,viewWidth:1600,viewHeight:900,...bad}),undefined,JSON.stringify(bad));
+});
+
+test('the interior picture: the visible aspect, at the panorama\'s own detail, long side 1920 where it allows',()=>{
+ // 8192 wide at 90°: 2608 px of detail across the view; kept as is, at the visible aspect.
+ assert.deepEqual(interiorSize(8192,{hfov:90,width:1600,height:900}),{width:2608,height:1467});
+ // Less detail than 1920 but more than half of it: 1920 (no more than twice the panorama's detail).
+ assert.deepEqual(interiorSize(4096,{hfov:90,width:1600,height:900}),{width:1920,height:1080});
+ // Portrait views keep their aspect too; the long side is the height.
+ assert.deepEqual(interiorSize(4096,{hfov:60,width:900,height:1600}),{width:1080,height:1920});
+ // Very little detail: never under 1024; very much: never over 3840.
+ assert.deepEqual(interiorSize(1024,{hfov:60,width:1000,height:1000}),{width:1024,height:1024});
+ assert.deepEqual(interiorSize(16384,{hfov:120,width:1920,height:1080}),{width:3840,height:2160});
+});
+
+// A panorama with marks at known directions (longitude, latitude in degrees; longitude 0 is the centre column, positive to the right).
+async function panorama(w,marks,background=[40,40,40]){
+ const raw=Buffer.alloc(w*(w/2)*3);
+ for(let y=0;y<w/2;y++)for(let x=0;x<w;x++){
+  const lon=((x+.5)/w-.5)*360,lat=(.5-(y+.5)/(w/2))*180;
+  let c=background;for(const m of marks)if(Math.abs(lat-m.lat)<=m.r&&Math.abs(((lon-m.lon+540)%360)-180)<=m.r/Math.max(.2,Math.cos(lat*Math.PI/180)))c=m.c;
+  raw.set(c,(y*w+x)*3);
+ }
+ return sharp(raw,{raw:{width:w,height:w/2,channels:3}}).png().toBuffer();
+}
+// Where a direction lands in the view, worked out the other way round (undo the yaw, then the pitch, then project).
+function onScreen(lon,lat,{yaw,pitch,hfov},W,H){
+ const r=Math.PI/180,dx=Math.cos(lat*r)*Math.sin(lon*r),dy=Math.sin(lat*r),dz=Math.cos(lat*r)*Math.cos(lon*r);
+ const x=dx*Math.cos(yaw*r)-dz*Math.sin(yaw*r),z=dx*Math.sin(yaw*r)+dz*Math.cos(yaw*r);
+ const y2=dy*Math.cos(pitch*r)-z*Math.sin(pitch*r),z2=dy*Math.sin(pitch*r)+z*Math.cos(pitch*r);
+ const tx=Math.tan(hfov*r/2),ty=tx*H/W;
+ return [Math.floor((x/z2/tx+1)/2*W),Math.floor((1-y2/z2/ty)/2*H)];
+}
+const RED=[230,20,20],GREEN=[20,230,20],BLUE=[20,20,230],YELLOW=[230,230,20];
+const pixel=async(view,x,y)=>{const px=await sharp(view.bytes).raw().toBuffer();const o=(y*view.width+x)*3;return [px[o],px[o+1],px[o+2]]};
+const near=(got,want,msg)=>assert.ok(got.every((v,i)=>Math.abs(v-want[i])<=40),msg+': '+got+' vs '+want);
+
+test('the projection draws the viewer\'s view: yaw turns right, pitch looks up, the field of view and its vertical from the aspect',async()=>{
+ const pano=await panorama(1440,[{lon:0,lat:0,r:3,c:RED},{lon:60,lat:0,r:3,c:GREEN},{lon:0,lat:30,r:3,c:BLUE},{lon:75,lat:25,r:3,c:YELLOW}]);
+ // Straight ahead: the panorama's centre is the view's centre.
+ const ahead={yaw:0,pitch:0,hfov:90};const a=await panoramaView(pano,{...ahead,width:1600,height:900});
+ assert.deepEqual([a.width,a.height],[1024,576]);
+ near(await pixel(a,a.width/2,a.height/2),RED,'centre');
+ // Yaw +60 looks at the mark 60° to the right; pitch +30 looks at the mark 30° up.
+ const right=await panoramaView(pano,{yaw:60,pitch:0,hfov:90,width:1600,height:900});near(await pixel(right,512,288),GREEN,'yaw +60');
+ const up=await panoramaView(pano,{yaw:0,pitch:30,hfov:90,width:1600,height:900});near(await pixel(up,512,288),BLUE,'pitch +30');
+ // Off-centre marks land where a viewer would draw them, with yaw and pitch together (the vertical field from the aspect).
+ let checked=0;
+ for(const view of [{yaw:40,pitch:15,hfov:100},{yaw:70,pitch:-5,hfov:75},{yaw:0,pitch:10,hfov:90}]){
+  const v=await panoramaView(pano,{...view,width:1600,height:900});
+  for(const [lon,lat,c] of [[75,25,YELLOW],[60,0,GREEN],[0,30,BLUE]]){
+   const [x,y]=onScreen(lon,lat,view,v.width,v.height);
+   if(x>4&&y>4&&x<v.width-4&&y<v.height-4){near(await pixel(v,x,y),c,JSON.stringify({view,lon,lat}));checked++}
+  }
+ }
+ assert.ok(checked>=5,'marks checked off centre: '+checked);
+ // The edges of the view are hfov/2 to each side: the mark at 60° sits just inside a 130° view, outside a 110° one.
+ const wide=await panoramaView(pano,{yaw:0,pitch:0,hfov:130,width:1600,height:900});
+ const [gx,gy]=onScreen(60,0,{yaw:0,pitch:0,hfov:130},wide.width,wide.height);
+ assert.ok(gx>wide.width*0.85&&gx<wide.width,'near the right edge: '+gx);near(await pixel(wide,gx,gy),GREEN,'at 130°');
+});
+
+test('the projection crosses the seam at ±180° cleanly, and refuses a picture that isn\'t a full panorama',async()=>{
+ // Left half red, right half blue: looking back (yaw 180), the view's left is the right half and its right the left half.
+ const w=720,h=360,raw=Buffer.alloc(w*h*3);for(let y=0;y<h;y++)for(let x=0;x<w;x++)raw.set(x<w/2?RED:BLUE,(y*w+x)*3);
  const pano=await sharp(raw,{raw:{width:w,height:h,channels:3}}).png().toBuffer();
- const v=await panoramaView(pano,{yaw:0,pitch:0,hfov:60,width:160,height:90});
- assert.deepEqual([v.width,v.height],[160,90]);
- const px=(await sharp(v.bytes).raw().toBuffer());const at=(x,y)=>[px[(y*160+x)*3],px[(y*160+x)*3+2]];
- assert.deepEqual(at(10,45),[255,0],'left of centre is the left half');assert.deepEqual(at(150,45),[0,255],'right of centre is the right half');
- const right=await panoramaView(pano,{yaw:90,pitch:0,hfov:60,width:160,height:90});
- const pr=await sharp(right.bytes).raw().toBuffer();assert.deepEqual([pr[(45*160+80)*3],pr[(45*160+80)*3+2]],[0,255],'yaw 90 looks right');
+ const back=await panoramaView(pano,{yaw:-180,pitch:0,hfov:90,width:1600,height:900});
+ const W=back.width,H=back.height;
+ near(await pixel(back,Math.round(W*0.45),H/2),BLUE,'left of the seam');near(await pixel(back,Math.round(W*0.55),H/2),RED,'right of the seam');
+ // No other colour anywhere: the seam is sampled from both of its sides, never from a wrong column.
+ const px=await sharp(back.bytes).raw().toBuffer();
+ for(let i=0;i<px.length;i+=3)assert.ok(px[i+1]<=21,'only red and blue at '+i/3);
+ // Straight up and straight down stay whole (the poles).
+ for(const pitch of [90,-90])assert.equal((await panoramaView(pano,{yaw:0,pitch,hfov:90,width:1000,height:1000})).width,1024);
+ // Not 2:1: not a full sphere, so not drawn (the Studio would show the wrong view).
+ const flat=await sharp({create:{width:1600,height:900,channels:3,background:'#000'}}).png().toBuffer();
+ await assert.rejects(panoramaView(flat,{yaw:0,pitch:0,hfov:90,width:1600,height:900}),/full 360° panorama/);
+ // A far larger panorama than the view needs is reduced first, and still lands right.
+ const big=await panorama(400,[{lon:0,lat:0,r:6,c:GREEN}]);
+ const tiny=await panoramaView(big,{yaw:0,pitch:0,hfov:179,width:4000,height:1000});
+ assert.deepEqual([tiny.width,tiny.height],[3840,960]);near(await pixel(tiny,1920,480),GREEN,'reduced, centre');
+});
+
+test('the interior through fetchFrame: a JPEG panorama is read for the interior only',async()=>{
+ const jpeg=await sharp({create:{width:512,height:256,channels:3,background:'#808080'}}).jpeg().toBuffer();
+ const answer=async()=>new Response(jpeg,{headers:{'content-type':'image/jpeg','x-frame-size':'512x256'}});
+ const interior=parseFrameState({brand:'demo',model:'suv',view:'interior',scene:'front',yaw:0,pitch:0,hfov:90,viewWidth:16,viewHeight:9});
+ let accept;const got=await fetchFrame({origin:'https://c.test',secret:'s',state:interior,log:()=>{},fetchImpl:async(u,i)=>{accept=new Headers(i.headers).get('accept');return answer()}});
+ assert.equal(got.contentType,'image/jpeg');assert.match(accept,/image\/jpeg/);
+ await assert.rejects(fetchFrame({origin:'https://c.test',secret:'s',state:parseFrameState({brand:'demo',model:'suv',view:'exterior',frameIndex:1}),log:()=>{},fetchImpl:answer}),/isn’t a picture/);
 });

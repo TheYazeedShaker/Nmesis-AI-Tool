@@ -103,10 +103,12 @@ export function Radio({ label, help, className, ...rest }: ChoiceProps) {
   );
 }
 
-export function RadioGroup({ legend, children, className }: { legend: React.ReactNode; children: React.ReactNode; className?: string }) {
+/** `legendHidden`: the group sits under a heading that already says the same word, so the legend is
+ *  kept for screen readers only rather than printed twice. */
+export function RadioGroup({ legend, children, className, legendHidden }: { legend: React.ReactNode; children: React.ReactNode; className?: string; legendHidden?: boolean }) {
   return (
     <fieldset className={dsClass('ds-choices', className)}>
-      <legend className="ds-label">{legend}</legend>
+      <legend className={legendHidden ? 'ds-sr-only' : 'ds-label'}>{legend}</legend>
       {children}
     </fieldset>
   );

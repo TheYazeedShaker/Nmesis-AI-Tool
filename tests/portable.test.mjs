@@ -56,7 +56,7 @@ test('storage adapter handles streamed bytes, conditional writes, listing and mi
 test('upload tickets are owner-bound, route-bound, expire, reject tampering, and reconstruct large multipart bodies',async()=>{
  const form=new FormData();form.set('instruction','Edit only this area');form.set('working',new Blob([new Uint8Array(5_000_000)],{type:'image/png'}),'frame.png');const multipart=new Response(form),bytes=await multipart.arrayBuffer();let deleted=false;
  const store={head:async()=>({size:bytes.byteLength}),get:async()=>({body:new Response(bytes).body}),delete:async()=>{deleted=true}};
- const api=await moduleAt('lib/portable/uploads.ts',{'node:crypto':crypto,'./storage':{getStorage:()=>store},'@/lib/studio-server':{StudioError},'@/lib/secret-crypto':{keySecretState:()=>({value:'ab'.repeat(32),misconfigured:false}),KEY_STORAGE_MISCONFIGURED:'Secure key storage is misconfigured.'}});
+ const api=await moduleAt('lib/portable/uploads.ts',{'node:crypto':crypto,'./storage':{getStorage:()=>store},'@/lib/studio-server':{StudioError},'@/lib/secret-crypto':{keySecretState:()=>({value:'ab'.repeat(32),misconfigured:false}),KEY_STORAGE_MISCONFIGURED:'Secure key storage is misconfigured.'},'@/lib/usage-limits':{countUpload:async()=>{throw new Error('a ticketed upload is counted when the ticket is issued, not here')},UsageLimitError:class extends Error{}}});
  const data={key:'staging/owner/uploads/example',prefix:'owner/',target:'/api/area-edits',size:bytes.byteLength,type:multipart.headers.get('content-type'),expires:Date.now()+60000};const ticket=api.signTicket(data);
  assert.equal(api.verifyTicket(ticket,'owner/','/api/area-edits').key,data.key);
  assert.throws(()=>api.verifyTicket(ticket,'other/','/api/area-edits'));

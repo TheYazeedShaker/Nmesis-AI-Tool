@@ -17,10 +17,11 @@ const NOT_CONNECTED='This configurator isn’t connected to the Studio yet.';
 const FRAME={id:'frame-id',url:'/api/assets/frame-id',width:1920,height:1080,view:'Exterior · frame 12 of 81',finish:'Base · Demo Grey · Outdoor',state:{}};
 function harness(overrides={}){
  const calls=[];
- const scope={preparingRef:{current:false},working:{current:false},moodUpload:'',moodUploadError:'',provider:'openai',status:{generation:true},pin:'',mood:{src:'inspiration'},tray:[],view:{src:'old-view'},mode:'live',
-  adapter:{current:{capture:async()=>{calls.push('frame');return FRAME}}},captureVersion:{current:1},configurator:{id:'car',url:'https://car.test'},savedViews:{current:{}},NOT_CONNECTED,
-  generate:async(_,refs)=>calls.push({generate:refs}),importPin:async()=>{calls.push('inspiration');return {src:'largest-pin'}},
-  setPreparing:v=>calls.push(['preparing',v]),setError:v=>{if(v)calls.push({error:v})},setView:v=>calls.push({view:v}),setCaptureError:v=>calls.push({captureError:v}),setConnectionOpen:()=>calls.push('connect'),
+ const scope={preparingRef:{current:false},working:{current:false},moodUpload:'',moodUploadError:'',linking:false,status:{generation:true},link:'',reference:{key:'upload:mood',provider:'upload',assetId:'mood',name:'Mood'},tier:'2k',view:{src:'old-view'},mode:'live',
+  adapter:{current:{capture:async()=>{calls.push('frame');return FRAME}}},captureVersion:{current:1},configurator:{id:'car',url:'https://car.test'},savedViews:{current:{}},pinOf:{current:new Map()},NOT_CONNECTED,
+  generate:async(_,refs)=>{calls.push({generate:refs});return [{id:'made',status:'ready'}]},resolveReference:async item=>({src:'/api/assets/'+item.assetId,name:item.name}),
+  addLink:async url=>{calls.push({link:url});scope.pinOf.current.set('link:pin','https://pinterest.com/pin/123');return {key:'link:pin',provider:'pinterest',assetId:'pin',name:'Pin'}},
+   setPreparing:v=>calls.push(['preparing',v]),setError:v=>{if(v)calls.push({error:v})},setView:v=>calls.push({view:v}),AbortSignal,setConnectionOpen:()=>calls.push('connect'),setProgress:v=>calls.push({progress:typeof v==='function'?'next':v&&v.phase}),
   ...overrides};
  const context=vm.createContext(scope);vm.runInContext(js,context);return {scope,calls,run:()=>context.autoGenerate()};
 }
@@ -31,8 +32,8 @@ test('Generate takes the configurator’s exact frame, then generates once with 
  assert.equal(paid[0].generate.view.title,FRAME.view);assert.equal(paid[0].generate.view.finish,FRAME.finish);
  assert.equal(h.scope.savedViews.current.car.map(v=>v.id).join(),'frame-id','kept as a saved angle');
  assert.deepEqual(h.calls.filter(v=>Array.isArray(v)&&v[0]==='preparing').map(v=>v[1]),[true,false]);
- // A frame taken clears what stopped the last one (the company's views used up…) under Use this view.
- assert.deepEqual(h.calls.filter(v=>typeof v==='object'&&v!==null&&'captureError' in v),[{captureError:''}]);
+ // The progress starts at its first real step, taking the view, and moves on from there.
+ assert.equal(h.calls.find(v=>v?.progress)?.progress,'view');
 });
 test('a configurator that isn’t connected says so, and nothing is paid or offered instead',async()=>{
  const h=harness({adapter:{current:{capture:async()=>{throw new Error(NOT_CONNECTED)}}}});await h.run();
@@ -49,9 +50,15 @@ test('double click cannot start two frame or paid requests',async()=>{
  const first=h.run();await Promise.resolve();await h.run();while(!release)await Promise.resolve();release(FRAME);await first;
  assert.equal(h.calls.filter(v=>v?.generate).length,1);
 });
-test('a saved angle and a Pinterest link generate without asking the configurator again',async()=>{
- const h=harness({mode:'capture',view:{src:'/api/assets/saved'},pin:'https://pinterest.com/pin/123'});await h.run();
+test('a saved angle and a link typed but not added generate without asking the configurator again',async()=>{
+ const h=harness({mode:'capture',view:{src:'/api/assets/saved'},reference:null,link:'https://pinterest.com/pin/123'});await h.run();
  assert(!h.calls.includes('frame'));assert.equal(h.calls.find(v=>v?.generate).generate.view.src,'/api/assets/saved');
+ assert.deepEqual(h.calls.find(v=>v?.link),{link:'https://pinterest.com/pin/123'},'the typed link is added first');
+ const paid=h.calls.find(v=>v?.generate).generate;assert.equal(paid.mood.src,'/api/assets/pin');assert.equal(paid.pin,'https://pinterest.com/pin/123');
+});
+test('no reference: Generate says so and nothing is taken or paid',async()=>{
+ const h=harness({reference:null});await h.run();
+ assert(!h.calls.includes('frame'));assert(!h.calls.some(v=>v?.generate));assert.match(h.calls.find(v=>v?.error).error,/Add a reference first/);
 });
 // Distinct views, not requests (owner, 2026-12-06): Generate reuses the view already taken while the configurator still
 // shows it, and takes it again only when the state changed.

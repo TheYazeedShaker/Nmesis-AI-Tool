@@ -89,6 +89,6 @@ export function ProposalScreen({screen}:{screen:Proposal}){
   {screen==='library'&&<LibraryScreen items={all} folders={folders} place={place} hrefFor={p=>`#${p}`} actions={actions} cars={CARS}
    create={{tools:[['kv','New key visual'],['lineup','New line-up'],['film','New film'],['swap','New swap'],['story','New story']].map(([key,label])=>{const t=HOME_TOOLS.find(h=>h.key===key)!;return {key,label,href:t.href,icon:t.icon,locked:t.locked}}),onNewFolder:name=>folderActions.onCreate(name,null)}}/>}
   {screen==='projects'&&<ProjectsScreen folders={folders} canEdit actions={folderActions}/>}
-  {screen==='folder'&&<FolderScreen folder={folders[0]} folders={folders} items={all} canEdit folderActions={folderActions} libraryActions={actions}/>}
+  {screen==='folder'&&<FolderScreen folder={folders[0]} folders={folders} items={all} canEdit libraryActions={actions}/>}
  </WorkspaceFrame>;
 }

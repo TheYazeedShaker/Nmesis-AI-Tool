@@ -126,6 +126,14 @@
   --ds-viewer-bg: rgba(8, 10, 13, 0.94);
   --ds-on-media: #ffffff;
   --ds-media-shade: rgba(8, 10, 13, 0.56);
+  /* A folder on Projects (components/workspace/projects.tsx FolderArt): its back with the tab, its front
+     (lighter, with a lit top edge), the shadow the front casts on what stands in it, and the paper edge
+     around each picture in it. Cool greys from the neutrals, never the accent: a folder is a large area. */
+  --ds-folder-back: light-dark(#c5cdd8, #2b323d);
+  --ds-folder-front: light-dark(#dbe1e8, #363e4a);
+  --ds-folder-shine: light-dark(#f4f6f9, #4d5765);
+  --ds-folder-shade: light-dark(rgba(14, 17, 22, 0.16), rgba(0, 0, 0, 0.5));
+  --ds-folder-paper: light-dark(#ffffff, #485160);
   /* Behind a small preview of a colour (a layer's thumbnail): light behind dark colours, dark behind
      light ones, the same in both themes, so white text or a black icon always shows. */
   --ds-preview-light: #f2f4f7;

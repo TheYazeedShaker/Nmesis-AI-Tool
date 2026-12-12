@@ -15,6 +15,13 @@ export const GEMINI_IMAGE_MODELS = [
   {id:'gemini-3-pro-image',label:'Nano Banana Pro',description:'Recommended for precise car details and complex reference edits.'},
   {id:'gemini-nano-banana-2.1',label:'Nano Banana 2.1',description:'Faster creative exploration and reference-based variations.'},
 ] as const;
+// Mask edit always uses Gemini, with the model chosen here, never by the person
+// (owner, 2026-12-12): the recommended one, or the first a company's own key can use.
+export const MASK_EDIT_MODEL:string=GEMINI_IMAGE_MODELS[0].id;
+export const MASK_EDIT_UNAVAILABLE='Mask edit isn’t available on this Studio yet.';
+export function maskEditModel(available?:readonly string[]|null):string{
+  return GEMINI_IMAGE_MODELS.find(m=>!available?.length||available.includes(m.id))?.id??MASK_EDIT_MODEL;
+}
 export function geminiImageModel(value:unknown){
   const model=GEMINI_IMAGE_MODELS.find(m=>m.id===value);
   if(!model)throw new Error('Choose Nano Banana Pro or Nano Banana 2.1.');

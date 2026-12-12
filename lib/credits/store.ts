@@ -19,7 +19,9 @@ export const LOCK_CREDITS_SQL='INSERT INTO credit_accounts(org_id,updated_at) VA
 const HOLD_COLUMNS="INSERT INTO credit_holds(id,org_id,actor,tool,action,provider,billing,credits,cost_micros,status,ref,created_at,updated_at,expires_at) SELECT ?,?,?,?,?,?,?,CAST(? AS BIGINT),CAST(? AS BIGINT),'held',?,CAST(? AS BIGINT),CAST(? AS BIGINT),CAST(? AS BIGINT)";
 // The one statement that decides: it inserts the hold only when the company's
 // credits available now (allowance left + unexpired packs) minus every live hold
-// still cover it. Metered ('credits') only; own keys and Nmesis's workspace are not limited.
+// still cover it. Metered ('credits'): every client action, on Nmesis's key or the
+// company's own; only Nmesis's workspace ('internal') is not limited. 'own key' is
+// kept for holds written before own-key work was counted (lib/credits/charge.ts).
 export const RESERVE_CREDITS_SQL=HOLD_COLUMNS+" WHERE credits_total(CAST(? AS TEXT)) - COALESCE((SELECT SUM(h.credits) FROM credit_holds h WHERE h.org_id=? AND h.status='held' AND h.expires_at>CAST(? AS BIGINT)),0) >= CAST(? AS BIGINT)";
 export const RECORD_ONLY_SQL=HOLD_COLUMNS+' WHERE 1=1';
 const jobQuoted=(table:JobTable)=>` AND EXISTS(SELECT 1 FROM ${table} j WHERE j.id=? AND j.owner=? AND j.status='quoted')`;
@@ -67,9 +69,11 @@ export class CreditStore{
  }
  // Settle a hold into the ledger (accounts.record_usage) and mark it settled, in
  // one transaction. Returns the credits charged. Idempotent per hold.
- async settle(s:{holdId:string;org:string;actor:string;tool:string;credits:number;provider:string;costUsd:number|null;action:string},now=Date.now()):Promise<number>{
+ // ownKey: the company's own provider key made the call; kept in the ledger's
+ // details (Nmesis paid no provider cost for it).
+ async settle(s:{holdId:string;org:string;actor:string;tool:string;credits:number;provider:string;costUsd:number|null;action:string;ownKey?:boolean},now=Date.now()):Promise<number>{
   const db=this.db;
-  const [,charged]=await db.batch([db.prepare(LOCK_CREDITS_SQL).bind(s.org,now),db.prepare(SETTLE_SQL).bind(s.org,s.actor,s.tool,s.credits,s.provider,s.costUsd,s.holdId,JSON.stringify({action:s.action.slice(0,80)})),db.prepare(SETTLED_SQL).bind(s.credits,now,s.holdId,s.org)]);
+  const [,charged]=await db.batch([db.prepare(LOCK_CREDITS_SQL).bind(s.org,now),db.prepare(SETTLE_SQL).bind(s.org,s.actor,s.tool,s.credits,s.provider,s.costUsd,s.holdId,JSON.stringify(s.ownKey?{action:s.action.slice(0,80),own_key:true}:{action:s.action.slice(0,80)})),db.prepare(SETTLED_SQL).bind(s.credits,now,s.holdId,s.org)]);
   const value=Number((charged.results[0] as {charged?:unknown}|undefined)?.charged);
   return Number.isFinite(value)?value:s.credits;
  }

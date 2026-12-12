@@ -11,7 +11,8 @@ import {FrameError,NOT_CONNECTED,INTERIOR_NOT_YET,fetchFrame,finishLabel,interio
 // kept under the frames prefix with its reference (lib/studio-frame.ts).
 //
 // Order: (sign-in, plan and the body are the route's) the company may use this
-// car (staff any live car, a client its own; else 404), the interior and the
+// car (staff any live car, a client its own; else 404), the interior's look
+// angle (a configurator that doesn't send it yet: 422 in plain words) and the
 // connection (nothing asked yet), then the company's limits (lib/frame-limits.ts:
 // 429 with a plain sentence), and only then the configurator, server to server
 // with STUDIO_FRAME_SECRET. The secret never leaves this server.
@@ -58,7 +59,8 @@ export async function takeFrame(ctx:RequestContext,state:FrameState,{restore,log
  try{
   const frame=await fetchFrame({origin,secret,state});
   const reference=frameReference(state);
-  // The interior (behind its switch): the visible view drawn from the panorama with the configurator's own yaw, pitch and field of view.
+  // The interior: the scene's panorama came back; the visible view is drawn from it with the configurator's own yaw, pitch,
+  // field of view and visible aspect (lib/studio-frame.ts panoramaView), and that picture is what is kept.
   const shaped=interior?await panoramaView(frame.bytes,{yaw:state.yaw!,pitch:state.pitch!,hfov:state.hfov!,width:state.viewWidth!,height:state.viewHeight!}):frame;
   const kept=await storeFrame(store,ctx.prefix,shaped,{reference,...again?{id:again}:{}});
   // Kept: the view is today's, so taking it again today is free (it is counted once).

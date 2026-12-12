@@ -56,11 +56,11 @@ test('storage is asked only when the answer needs it: once (a listing), never pe
  const o=await creditOverview(owner.ctx);
  assert.deepEqual(owner.BUCKET.calls,{list:1,head:0});
  assert.match(o.ignoredKeys,/kept, not deleted/);assert.equal(o.billing.openai,'credits','ignored: paid with credits');
- // A plan with its own keys: one listing; the saved provider is "own key".
+ // A plan with its own keys: no storage call; work on a saved key is counted in credits like any other.
  const ent=company({role:'creator',own:true,files:[key('google')]});
  const e=await creditOverview(ent.ctx);
- assert.deepEqual(ent.BUCKET.calls,{list:1,head:0});
- assert.equal(e.billing.google,'own key');assert.equal(e.billing.openai,'credits');assert.equal(e.ignoredKeys,null);
+ assert.deepEqual(ent.BUCKET.calls,{list:0,head:0});
+ assert.equal(e.billing.google,'credits');assert.equal(e.billing.openai,'credits');assert.equal(e.ignoredKeys,null);
 });
 
 test('saved keys that are late or unreadable read as none for this answer; a failed listing falls back to one check each',async()=>{
