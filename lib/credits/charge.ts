@@ -5,6 +5,7 @@ import {creditsFor,notEnoughCredits,PROVIDER_LABELS,isCostKey,type CostKey,type 
 import {alertNmesis,sendMail,warningMail} from './alerts';
 import {alertRecipients} from './recipients';
 import type {FeatureKey} from '../accounts/plan';
+import {countUsage,giveBackUsage,usageAllowance,UsageLimitError,type UsageCounted} from '../usage-limits';
 // Every paid action, in six steps: (1) its provider cost is quoted or taken from
 // the cost table, (2) converted to credits, (3) reserved atomically against the
 // company's balance (a hold), (4) the provider is called, (5) the actual cost is
@@ -33,7 +34,15 @@ export function storeOf(ctx:Pick<Ctx,'DB'>):CreditStore{if(!ctx.DB)throw new Stu
 export type Hold={id:string;credits:number;billing:Billing;provider:CreditProvider;costMicros:number;tool:FeatureKey;action:string;book?:PriceBook};
 // Steps 1–3. Throws CreditsRefused (402) with a plain sentence when the balance
 // does not cover the action; nothing is reserved then.
+// A generation (anything but quick text help) is first counted against the
+// company's limits beyond credits (lib/usage-limits.ts: 429 with a plain
+// sentence, nothing reserved); a count the credits then refuse is given back.
 export async function reserveCredits(ctx:Ctx,spend:Spend,now=Date.now()):Promise<Hold>{
+ const counted=await countGeneration(ctx,spend,now);
+ try{return await reserveHold(ctx,spend,now)}
+ catch(e){if(counted&&ctx.DB)await giveBackUsage(ctx.DB,ctx.org,counted);throw e}
+}
+async function reserveHold(ctx:Ctx,spend:Spend,now:number):Promise<Hold>{
  const store=storeOf(ctx),book=await store.priceBook();
  const costMicros=isCostKey(spend.cost)?book.costs[spend.cost]:Math.max(0,Math.ceil(spend.cost.micros));
  const billing=billingFor(ctx,spend.own),credits=spend.credits!==undefined&&Number.isInteger(spend.credits)&&spend.credits>=0?spend.credits:creditsFor(costMicros,book);
@@ -117,3 +126,15 @@ export async function tableCredits(ctx:Ctx,key:CostKey,own:boolean):Promise<numb
  const book=await storeOf(ctx).priceBook();return creditsFor(book.costs[key],book);
 }
 export const tableMicros=async(ctx:Ctx,key:CostKey)=>(await storeOf(ctx).priceBook()).costs[key];
+// Quick text help is covered by its credits alone; everything else that reserves
+// credits makes a picture, a film or an upscale and is one generation.
+const TEXT_COSTS=new Set<string>(['openai.text','google.text']);
+export const isGeneration=(spend:Pick<Spend,'cost'>)=>!(typeof spend.cost==='string'&&TEXT_COSTS.has(spend.cost));
+async function countGeneration(ctx:Ctx,spend:Spend,now:number):Promise<UsageCounted|null>{
+ if(!ctx.DB||!isGeneration(spend))return null;
+ try{return await countUsage(ctx.DB,ctx.org,'generation',usageAllowance({org:ctx.account.org,entitlements:ctx.account.entitlements},'generation'),{now})}
+ catch(e){
+  if(e instanceof UsageLimitError){if(e.status===429)console.warn('Generation limit reached',JSON.stringify({org:ctx.org,limit:e.limit}));throw new StudioError(e.message,e.status)}
+  throw e;
+ }
+}

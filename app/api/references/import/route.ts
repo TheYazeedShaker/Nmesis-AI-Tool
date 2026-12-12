@@ -3,6 +3,7 @@ export const maxDuration=60;
 import {bucket,context,fail,imageKey,imageType,readJson,StudioError} from '@/lib/studio-server';
 import {referenceProvider} from '@/lib/references';
 import {PHOTO_ID,ReferenceProviderError} from '@/lib/references/provider';
+import {countUsage,usageAllowance,UsageLimitError} from '@/lib/usage-limits';
 // POST {provider, id}: brings one photo of a photo library into the signed-in
 // person's own storage, as an upload would be (app/api/assets/route.ts), so
 // generation can read it. The server fetches the photo through the provider
@@ -17,6 +18,8 @@ export async function POST(request:Request){try{
  const got=await provider.fetchForUse(data.id,{signal:request.signal});
  const type=imageType(got.bytes);
  if(!type)throw new StudioError('That photo could not be used. Choose another.',422);
+ // A photo brought in counts as an upload against the company's limits (lib/usage-limits.ts).
+ if(ctx.DB)try{await countUsage(ctx.DB,ctx.org,'upload',usageAllowance({org:ctx.account.org,entitlements:ctx.account.entitlements},'upload'),{bytes:got.bytes.byteLength})}catch(e){if(e instanceof UsageLimitError)throw new StudioError(e.message,e.status);throw e}
  const id=crypto.randomUUID();
  await store.put(imageKey(ctx.prefix,id),got.bytes,{httpMetadata:{contentType:type}});
  return Response.json({id,url:'/api/assets/'+id,credit:got.photo.credit},{headers:{'Cache-Control':'no-store'}});
