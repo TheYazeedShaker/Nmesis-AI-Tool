@@ -153,7 +153,7 @@ test('Key visual settings: only the reference and the quality; Generate takes th
   assert.match(kv, /why=\{whyNot\}/);
   assert.match(kv, /const cost=tierCosts\[tier\];/);
   // 8K costs the 4K image and the enlargement together, shown on the option before it starts.
-  assert.match(kv, /if\(t!=='8k'\|\|image===null\)return image;const up=priceOf\(creditInfo,topazCost\(TIER_EDGE\['8k'\]\),'topaz'\);return up===null\?null:image\+up/);
+  assert.match(kv, /if\(t!=='8k'\|\|image===null\)return image;const up=priceOf\(creditInfo,topazCost\(TIER_EDGE\['8k'\]\)\);return up===null\?null:image\+up/);
   // One reference: the request's moodId is that picture.
   assert.match(kv, /moodId:inspiration\.id,referenceMode:REFERENCE_MODE/);
 });
