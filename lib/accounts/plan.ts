@@ -16,7 +16,7 @@ export function studioEntitlements(e:Entitlements,orgKind:string):Entitlements{
  if(orgKind==='internal'||!e.legacy)return e;
  return {legacy:false,status:'none',planId:null,planName:null,endsOn:null,features:{'studio.enabled':false},noPlan:true};
 }
-export const FEATURE_LABELS:Record<FeatureKey,string>={'studio.key_visuals':'Key visuals','studio.lineups':'Line-ups','studio.area_edit':'Area edit','studio.object_select':'Object select','studio.pinterest':'Pinterest','studio.smart_reference':'Smart references','studio.upscale':'Upscale','studio.film':'Film Studio','studio.swap':'Car swap','studio.storyboards':'Storyboards','studio.own_keys':'Your own provider keys','studio.brand_fonts':'Brand fonts'};
+export const FEATURE_LABELS:Record<FeatureKey,string>={'studio.key_visuals':'Key visuals','studio.lineups':'Line-ups','studio.area_edit':'Mask edit','studio.object_select':'Object select','studio.pinterest':'Pinterest','studio.smart_reference':'Smart references','studio.upscale':'Upscale','studio.film':'Film Studio','studio.swap':'Car swap','studio.storyboards':'Storyboards','studio.own_keys':'Your own provider keys','studio.brand_fonts':'Brand fonts'};
 // The smallest plan that includes each feature, for the upsell chip.
 export const UPSELL_PLAN:Record<FeatureKey,'Growth'|'Enterprise'>={'studio.key_visuals':'Growth','studio.lineups':'Growth','studio.area_edit':'Growth','studio.object_select':'Growth','studio.pinterest':'Growth','studio.smart_reference':'Growth','studio.upscale':'Growth','studio.film':'Enterprise','studio.swap':'Enterprise','studio.storyboards':'Enterprise','studio.own_keys':'Enterprise','studio.brand_fonts':'Growth'};
 const ENDED=new Set(['ended','cancelled']);

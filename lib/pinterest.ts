@@ -8,6 +8,8 @@ export function checkedPinterestUrl(value:string,image=false,redirect=false){
  if(u.protocol!=='https:'||u.username||u.password||u.port||(image?!/^(?:[a-z0-9-]+\.)*pinimg\.com$/.test(u.hostname):!domains.has(host)&&!shortRedirect))throw new Error('Use a public Pinterest pin or pin.it link.');
  return u;
 }
+/** True for a Pinterest page or short link's host (pinterest.com and its country domains, pin.it): those go through the pin import. */
+export function isPinterestHost(hostname:string){return domains.has(hostname.toLowerCase().replace(/^(www|[a-z]{2})\./,''))}
 export function pinterestPinUrl(value:string){
  const u=checkedPinterestUrl(value.trim());
  if(u.hostname==='pin.it')return u;
@@ -15,7 +17,7 @@ export function pinterestPinUrl(value:string){
  if(!pin)throw new Error('Open a specific Pinterest pin and paste its link, or paste its screenshot.');
  u.pathname='/pin/'+pin[1]+'/';u.search='';u.hash='';return u;
 }
-function decode(value:string){return value.replace(/&(#x[\da-f]+|#\d+|amp|quot|apos|lt|gt);/gi,(_,v)=>{const names:Record<string,string>={amp:'&',quot:'"',apos:"'",lt:'<',gt:'>'};if(v[0]!=='#')return names[v.toLowerCase()]||'';const n=v[1].toLowerCase()==='x'?parseInt(v.slice(2),16):parseInt(v.slice(1),10);return n>0&&n<=0x10ffff?String.fromCodePoint(n):''})}
+export function decode(value:string){return value.replace(/&(#x[\da-f]+|#\d+|amp|quot|apos|lt|gt);/gi,(_,v)=>{const names:Record<string,string>={amp:'&',quot:'"',apos:"'",lt:'<',gt:'>'};if(v[0]!=='#')return names[v.toLowerCase()]||'';const n=v[1].toLowerCase()==='x'?parseInt(v.slice(2),16):parseInt(v.slice(1),10);return n>0&&n<=0x10ffff?String.fromCodePoint(n):''})}
 export function pinMetadata(html:string){
  const values:Record<string,string>={};
  for(const tag of html.match(/<meta\b[^>]*>/gi)||[]){const attrs:Record<string,string>={};for(const m of tag.matchAll(/([\w:-]+)\s*=\s*(["'])([\s\S]*?)\2/g))attrs[m[1].toLowerCase()]=decode(m[3]);const key=attrs.property||attrs.name;if(key&&attrs.content)values[key]=attrs.content;}

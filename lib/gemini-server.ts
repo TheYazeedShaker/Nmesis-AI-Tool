@@ -15,12 +15,13 @@ export async function googleStatus(ctx:Context){
 }
 // The key for one Google call: the company's own (studio.own_keys and saved), or
 // Nmesis's (GOOGLE_AI_API_KEY), in which case the company spends credits.
-export async function googleCredential(ctx:Context):Promise<{key:string;own:boolean}>{
+export async function googleCredential(ctx:Context):Promise<{key:string;own:boolean;models?:string[]}>{
   const owner=await credentialContext(ctx);
   const record=owner?await bucket(owner.BUCKET).get(credentialPath(owner)):null;
   if(!record){if(!ctx.GOOGLE_AI_API_KEY)throw new StudioError('Nano Banana is not connected on this Studio yet. Nothing was charged.',503);return {key:ctx.GOOGLE_AI_API_KEY,own:false}}
   requireKeySecret(owner!.KEY_ENCRYPTION_SECRET);if(!owner!.KEY_ENCRYPTION_SECRET)throw new StudioError('Secure Google key storage is unavailable.',503);
-  try{return {key:await unsealKey(await record.json<GoogleSecret>(),owner!.KEY_ENCRYPTION_SECRET,owner!.prefix+'google'),own:true}}
+  // A company's own key also says which image models it was checked for (saveGoogleKey).
+  try{const secret=await record.json<GoogleSecret>();return {key:await unsealKey(secret,owner!.KEY_ENCRYPTION_SECRET,owner!.prefix+'google'),own:true,models:Array.isArray(secret.models)?secret.models:undefined}}
   catch{throw new StudioError('Reconnect your Google AI Studio key.',503)}
 }
 export async function googleKey(ctx:Context){return (await googleCredential(ctx)).key}

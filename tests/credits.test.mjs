@@ -3,7 +3,7 @@
 // mocked. The same statements run on Postgres in tests/postgres.test.mjs, which
 // also proves the concurrency with real parallel transactions (V1).
 // V1 exactly-N · V2 failure releases · V3 80% / 100% · V4 billing day and packs ·
-// V5 own keys record 0 credits; other companies cannot use own keys.
+// V5 own keys count credits like Nmesis's keys; other companies cannot use own keys.
 import {test,beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {register} from 'node:module';
@@ -112,16 +112,47 @@ test('V4: the allowance resets on the billing day; packs are used after it and e
  assert.equal((await charge.storeOf(end.ctx).meter(ORG)).periodFrom,'2026-03-31');
 });
 
-test('V5: the company\'s own key records 0 credits as "own key"; Nmesis\'s own workspace is recorded and never limited',async()=>{
- const {db,ctx,ledger}=company({monthly:0});
- assert.equal(ledger.balance(ORG).total,0);
- await assert.rejects(()=>charge.charged(ctx,spend(),async()=>'never'),/credits for this month are used/,'no credits, Nmesis\'s key: refused');
- const own=await charge.charged(ctx,spend({own:true}),async()=>'ok');assert.equal(own.credits,0);
- const row=ledger.rows(ORG).at(-1);assert.equal(row.credits,0);assert.equal(row.provider,'own key');assert.equal(row.provider_cost_usd,null,'not Nmesis\'s cost');
- assert.equal(holds(db).at(-1).billing,'own key');
+test('V5: the company\'s own key counts credits like Nmesis\'s (same quota, same stop at 100%); Nmesis\'s own workspace is recorded and never limited',async()=>{
+ const {db,ctx,ledger}=company({monthly:20});
+ const own=await charge.charged(ctx,spend({own:true}),async()=>'ok');assert.equal(own.credits,10,'the same credits as on Nmesis\'s key');
+ const row=ledger.rows(ORG).at(-1);assert.equal(row.credits,-10);assert.equal(row.provider,'openai');assert.equal(row.provider_cost_usd,null,'Nmesis paid no provider cost');
+ assert.equal(JSON.parse(row.details).own_key,true,'kept as own-key work');
+ assert.equal(holds(db).at(-1).billing,'credits');
+ const m=await charge.storeOf(ctx).meter(ORG);assert.deepEqual({used:m.used,left:m.left},{used:10,left:10},'on the meter');
+ await charge.charged(ctx,spend(),async()=>'ok');
+ // At 100% own-key work stops like any other, and the provider is never called.
+ let called=0;
+ await assert.rejects(()=>charge.charged(ctx,spend({own:true}),async()=>{called++;return 'never'}),e=>e.status===402&&e.message===pricing.CREDITS_USED);
+ assert.equal(called,0);
+ // A failure on the company's own key releases its hold.
+ const c2=company({monthly:100});
+ await assert.rejects(()=>charge.charged(c2.ctx,spend({own:true}),async()=>{throw new StudioError('The provider could not complete this request.',502)}),/could not complete/);
+ assert.deepEqual(holds(c2.db).map(h=>h.status),['released']);assert.equal(c2.ledger.rows(ORG).length,0);assert.equal((await charge.storeOf(c2.ctx).meter(ORG)).left,100);
+ // Quotes and fixed prices convert the same on either key.
+ assert.equal(await charge.quoteCredits(c2.ctx,400_000),10);assert.equal(await charge.tableCredits(c2.ctx,'openai.image.2k'),8);
  const n=company({kind:'internal'});
- const internal=await charge.charged(n.ctx,spend(),async()=>'ok');assert.equal(internal.credits,0);
- const nrow=n.ledger.rows(NMESIS).at(-1);assert.equal(nrow.credits,0);assert.equal(nrow.provider,'openai');assert.equal(nrow.provider_cost_usd,0.4,'Nmesis still sees its own cost');
+ const internal=await charge.charged(n.ctx,spend({own:true}),async()=>'ok');assert.equal(internal.credits,0);
+ const nrow=n.ledger.rows(NMESIS).at(-1);assert.equal(nrow.credits,0);
+ const internal2=await charge.charged(n.ctx,spend(),async()=>'ok');assert.equal(internal2.credits,0);
+ assert.equal(n.ledger.rows(NMESIS).at(-1).provider_cost_usd,0.4,'Nmesis still sees its own cost');
+ assert.equal(await charge.quoteCredits(n.ctx,400_000),0,'not counted in Nmesis\'s own workspace');
+});
+
+test('V5: a job on the company\'s own key quoted before own-key work was counted settles as it was quoted (0 credits)',async()=>{
+ const {db,ctx,ledger}=company({monthly:100});
+ const jobSpend={own:true,provider:'higgsfield',tool:'studio.film',action:'Film'};
+ // Reserved at 0 credits (its quote said so), then settled with the provider's actual cost.
+ const hold=await charge.reserveCredits(ctx,{...jobSpend,cost:{micros:400_000},credits:0,ttlMs:charge.JOB_TTL});
+ const rebuilt=charge.jobHold(ctx,{hold_id:hold.id,credits:0,estimate:400_000},jobSpend);
+ assert.equal(rebuilt.billing,'own key');
+ assert.equal(await charge.settleCredits(ctx,rebuilt,400_000),0);
+ const row=ledger.rows(ORG).at(-1);assert.equal(row.credits,0);assert.equal(row.provider,'own key');
+ // A job quoted now carries its credits and is charged them.
+ const now=await charge.reserveCredits(ctx,{...jobSpend,cost:{micros:400_000},ttlMs:charge.JOB_TTL});assert.equal(now.credits,10);
+ const job=charge.jobHold(ctx,{hold_id:now.id,credits:10,estimate:400_000},jobSpend);
+ assert.equal(job.billing,'credits');assert.equal(await charge.settleCredits(ctx,job),10);
+ assert.equal(ledger.rows(ORG).at(-1).provider,'higgsfield');assert.equal(ledger.rows(ORG).at(-1).provider_cost_usd,null);
+ assert.deepEqual(holds(db).map(h=>h.status),['settled','settled']);
 });
 
 test('V5: without studio.own_keys a stored company key is ignored (not deleted), Nmesis\'s key is used, and keys cannot be saved',async()=>{

@@ -15,7 +15,6 @@ import type {Storyboard,BoardShot,CarView} from '@/lib/storyboards';
 import {costLabel,refreshCredits,useCredits} from '@/components/credits';
 import {creditsLabel} from '@/lib/credits/words';
 import type {CreditOverview} from '@/lib/credits/usage';
-import type {CreditProvider} from '@/lib/credits/pricing';
 import {plural} from '@/lib/ds/words';
 import {Button,IconButton} from '@/components/ds/button';
 import {Dialog} from '@/components/ds/dialog';
@@ -47,8 +46,8 @@ type Next={verb:string;cost:number|null;why?:string|null;run:()=>void;note?:stri
 async function api<T=Saved>(url:string,method='GET',body?:unknown):Promise<T>{const r=await studioFetch(url,{method,signal:AbortSignal.timeout(330_000),...body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{}});const d=await r.json().catch(()=>({})) as T&{error?:string};if(!r.ok)throw new Error(d.error||'The studio could not complete this request.');return d}
 const money=(n:number)=>creditsLabel(n);
 const blank=():Storyboard=>({id:'',revision:0,title:'A new perspective',vehicle:CONFIGURATORS[0].name,configurator:CONFIGURATORS[0].url,views:[],idea:'',direction:'',moodId:'',pin:'',shots:[],model:VIDEO_MODEL,brand:'',tagline:'',updatedAt:0});
-/** Credits before an action, as a number for Generate (0 on the company's own key; null when not known). */
-const priceOf=(o:CreditOverview|null,n:number|undefined,provider:CreditProvider)=>!o||typeof n!=='number'?null:o.billing[provider]==='own key'?0:n;
+/** Credits before an action, as a number for Generate (the same on any AI key; null when not known). */
+const priceOf=(o:CreditOverview|null,n:number|undefined)=>!o||typeof n!=='number'?null:n;
 const STEPS=['Car','Shots','Film'];
 /** The finished film, saved as a file (a signed link the server marks for download). */
 function downloadFilm(url:string){const a=document.createElement('a');a.href=url+'&download=1';a.download='';a.click()}
@@ -58,7 +57,7 @@ export default function Page(){return <PlanGate feature="studio.storyboards"><St
 function StoryStudio(){const showNames=providerNames(useAccount());
  const router=useRouter(),toast=useToast(),project=useProject();
  const creditInfo=useCredits();const textCredits=costLabel(creditInfo,'openai.text','openai'),imageCredits=(n:number)=>costLabel(creditInfo,typeof creditInfo?.prices['openai.image.1k']==='number'?creditInfo.prices['openai.image.1k']*n:undefined,'openai');
- const textCost=priceOf(creditInfo,creditInfo?.prices['openai.text'],'openai'),imageCost=(n:number)=>priceOf(creditInfo,typeof creditInfo?.prices['openai.image.1k']==='number'?creditInfo.prices['openai.image.1k']*n:undefined,'openai');
+ const textCost=priceOf(creditInfo,creditInfo?.prices['openai.text']),imageCost=(n:number)=>priceOf(creditInfo,typeof creditInfo?.prices['openai.image.1k']==='number'?creditInfo.prices['openai.image.1k']*n:undefined);
  const [b,setB]=useState<Storyboard>(blank),[boards,setBoards]=useState<Storyboard[]>([]),[films,setFilms]=useState<Film[]>([]),[step,setStep]=useState(1),[expert,setExpert]=useState(false),[busy,setBusy]=useState(''),[error,setError]=useState(''),[count,setCount]=useState(6),[approve,setApprove]=useState<Approval|null>(null),[music,setMusic]=useState<File|null>(null),[progress,setProgress]=useState(0),[library,setLibrary]=useState<SavedVisual[]>([]);
  const setNotice=useCallback((message:string)=>{if(message)toast.toast({message,kind:'ok'})},[toast]);
  // A new, untouched story moves from the placeholder to the first preset once presets load.
@@ -84,7 +83,7 @@ function StoryStudio(){const showNames=providerNames(useAccount());
  const config:Configurator=presets.find(c=>c.url===b.configurator)||{id:'custom-car',name:b.vehicle,url:b.configurator||presets[0].url};
  const assembling=busy.startsWith('Assembling');
  // Generate is the story's next step, with what it costs before it starts.
- const missing=selected.filter(s=>!s.imageId),validCut=selected.length>=3&&selected.length<=6,videoCost=priceOf(creditInfo,price,'higgsfield');
+ const missing=selected.filter(s=>!s.imageId),validCut=selected.length>=3&&selected.length<=6,videoCost=priceOf(creditInfo,price);
  const planWhy=!b.views.length?'Add a view of your car first.':b.idea.trim().length<8?'Describe your idea to plan the shots.':null;
  const next:Next=!b.shots.length?{verb:'Plan the shots',cost:textCost,why:planWhy,run:()=>setApprove({kind:'plan'}),note:planWhy?undefined:`One planning request writes ${count} editable shots.`}
   :missing.length?{verb:`Make ${plural(missing.length,'image')}`,cost:imageCost(missing.length),run:()=>setApprove({kind:'images'}),note:'For the selected shots without an image. Existing images stay saved.'}

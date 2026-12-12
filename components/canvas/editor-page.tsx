@@ -3,18 +3,24 @@ import * as React from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {useRouter,useSearchParams} from 'next/navigation';
-import {ArrowLeft,ClockArrowDown,Clock,Copy,Download,ImageOff,Info,Keyboard,Lightbulb,Monitor,Pipette,Redo2,Save,Share2,Undo2,Users} from 'lucide-react';
+import {ArrowLeft,ClockArrowDown,Clock,Copy,Download,ImageOff,Info,Keyboard,Lightbulb,Monitor,Pipette,Redo2,Save,Scissors,Share2,Undo2,Users} from 'lucide-react';
 import {Button,IconButton} from '@/components/ds/button';
 import {Loading,State} from '@/components/ds/feedback';
 import {Menu,MenuItem,MenuSeparator} from '@/components/ds/menu';
 import {ToastSlot,useToast} from '@/components/ds/toast';
-import {AccountNotices,accountKnown,loadAccount,useAccount} from '@/components/studio-account';
+import {AccountNotices,accountKnown,hasFeature,loadAccount,useAccount} from '@/components/studio-account';
+import {Dialog} from '@/components/ds/dialog';
+import {AreaEditor} from '@/components/area-editor';
+import {useCredits} from '@/components/credits';
+import {priceOf} from '@/components/editor/visuals-engine';
+import {googleImageCost} from '@/lib/credits/words';
+import {MASK_EDIT_MODEL} from '@/lib/image-models';
 import {WorkspaceFrame} from '@/components/workspace/frame';
 import {SharePanel} from '@/components/share/share-panel';
 import {closePanel,dropCarried,isCarrying,setCanvasSink} from '@/components/shell/shell-state';
 import {can} from '@/lib/accounts/can';
 import {studioFetch} from '@/lib/studio-fetch';
-import {dateTime} from '@/lib/ds/words';
+import {credits as creditWords,dateTime} from '@/lib/ds/words';
 import type {Visual} from '@/lib/studio';
 import {assetSrc,boundsOf,createDoc,drawOrder,duplicateOffset,edit,exportPixelRatio,hiddenIn,lockedIn,pageIndex,readDoc,siblings,type Align,type CanvasAdd,type EditorDoc,type TextLayer} from '@/lib/editor/doc';
 import {apply,canRedo,canUndo,end,redo,startHistory,undo,type History} from '@/lib/editor/history';
@@ -144,7 +150,7 @@ function CantOpenState({problem,detail,onRetry}:{problem:CantOpen;detail?:string
 
 export function EditorPage(){
  const params=useSearchParams(),id=params.get('visual'),[attempt,setAttempt]=React.useState(0),narrow=useNarrow(),account=useAccount();
- const mayEdit=can(account,'work.create');
+ const mayEdit=can(account,'work.create'),maskEdit=hasFeature(account,'studio.area_edit');
  // Who is asking decides what opens, so nothing opens until the account has answered (at once when it already
  // has; if it can't load, the picture opens view only, as the Studio would allow anyway).
  const [accountIn,setAccountIn]=React.useState(accountKnown);
@@ -164,7 +170,7 @@ export function EditorPage(){
   {narrow?<PhoneNote id={id}/>
    :shown.kind==='loading'?<Loading label="Opening your picture" className="canvas-editor"><div className="canvas-skeleton"/></Loading>
    :shown.kind==='error'?<CantOpenState problem={shown.problem} detail={shown.detail} onRetry={()=>setAttempt(n=>n+1)}/>
-   :<Editor key={`${attempt}:${shown.visual.id}${shown.design?':layers':''}${mayEdit?':edit':''}`} opened={shown} mayEdit={mayEdit} onRetry={()=>setAttempt(n=>n+1)} onSwitched={onSwitched} onBack={onBack}/>}
+   :<Editor key={`${attempt}:${shown.visual.id}${shown.design?':layers':''}${mayEdit?':edit':''}`} opened={shown} mayEdit={mayEdit} maskEdit={maskEdit} onRetry={()=>setAttempt(n=>n+1)} onSwitched={onSwitched} onBack={onBack}/>}
  </WorkspaceFrame>;
 }
 
@@ -182,8 +188,12 @@ const HINT_KEY='nmesis.editor.hint.v1';
 function hintSeen(){try{return window.localStorage.getItem(HINT_KEY)==='seen'}catch(e){console.warn('[editor] this browser keeps no settings',{reason:e instanceof Error?e.name:'unknown'});return true}}
 function rememberHint(){try{window.localStorage.setItem(HINT_KEY,'seen')}catch(e){console.warn('[editor] this browser keeps no settings',{reason:e instanceof Error?e.name:'unknown'})}}
 
-function Editor({opened,mayEdit,onRetry,onSwitched,onBack}:{opened:Ready;mayEdit:boolean;onRetry:()=>void;onSwitched:(copyId:string,ready:Ready)=>void;onBack:(originalId:string)=>void}){
- const toaster=useToast(),reduced=useReducedMotion(),router=useRouter();
+function Editor({opened,mayEdit,maskEdit,onRetry,onSwitched,onBack}:{opened:Ready;mayEdit:boolean;maskEdit:boolean;onRetry:()=>void;onSwitched:(copyId:string,ready:Ready)=>void;onBack:(originalId:string)=>void}){
+ const toaster=useToast(),reduced=useReducedMotion(),router=useRouter(),creditInfo=useCredits();
+ // Mask edit (owner, 2026-12-12): the picture itself, on Gemini, as on Key visual and Line-up. It makes a new
+ // picture, so it is offered before any layers are added, and the editor then opens the new picture.
+ const [maskOpen,setMaskOpen]=React.useState(false),[maskBusy,setMaskBusy]=React.useState(false);
+ const maskCost=priceOf(creditInfo,googleImageCost(MASK_EDIT_MODEL,'2048x1152'));
  // The picture being edited: the one opened, or the copy "Duplicate design" switched to.
  const [target,setTarget]=React.useState<{visual:Visual;original:Visual|null}>({visual:opened.visual,original:null});
  const visual=target.visual;
@@ -475,6 +485,7 @@ function Editor({opened,mayEdit,onRetry,onSwitched,onBack}:{opened:Ready;mayEdit
  const viewOnly=!mayEdit?'View only':readOnly&&presence.checked?'View only':false;
  const picked1=selection.length===1?doc.layers[selection[0]]:null;
  const selectedWords=!selection.length?'':picked1?`, ${picked1.name} selected`:`, ${selection.length} layers selected`;
+ const hasLayers=doc.pages.length>1||Object.keys(doc.layers).length>0;
  const baseLabel=bg?.kind==='colour'?'A plain colour':doc.base!==visual.id?'The original picture (kept as it is)':'Your picture (kept as it is)';
  const actions:PanelActions={change,endGesture,duplicate:duplicateSelected,remove:removeSelected,group,ungroup,order,align,distribute,typeOnCanvas:startTyping,
   flag:flagSelected,rename:(lid,name)=>change(d=>edit.rename(d,lid,name)),showLayers:()=>setTab('layers'),
@@ -492,8 +503,9 @@ function Editor({opened,mayEdit,onRetry,onSwitched,onBack}:{opened:Ready;mayEdit
     <IconButton label={`Redo (${mod}Shift+Z)`} size="sm" disabled={!canRedo(history)} onClick={()=>setHistory(redo)}><Redo2 aria-hidden="true"/></IconButton>
    </span>
    <span className="canvas-bar-actions">
+    {mayEdit&&maskEdit&&<Button size="sm" kind="quiet" icon={<Scissors aria-hidden="true"/>} disabled={!!busy||readOnly||hasLayers} title={hasLayers?'Mask edit changes the picture itself, so it works before layers are added':maskCost!==null?`Mask edit · ${creditWords(maskCost)}`:'Mask edit'} onClick={()=>setMaskOpen(true)}><span className="canvas-bar-word">Mask edit{maskCost!==null&&<span className="ds-btn-meta">· {creditWords(maskCost)}</span>}</span></Button>}
     {mayEdit&&<Button size="sm" kind="quiet" icon={<ClockArrowDown aria-hidden="true"/>} onClick={()=>setVersionsOpen(true)}>Versions</Button>}
-    {mayEdit&&<Button size="sm" kind="quiet" icon={<Copy aria-hidden="true"/>} busy={busy==='copy'} disabled={(!!busy&&busy!=='copy')||readOnly} onClick={()=>void duplicateDesign()}>Duplicate design</Button>}
+    {mayEdit&&<Button size="sm" kind="quiet" icon={<Copy aria-hidden="true"/>} busy={busy==='copy'} disabled={(!!busy&&busy!=='copy')||readOnly} title="Duplicate design" onClick={()=>void duplicateDesign()}><span className="canvas-bar-word">Duplicate design</span></Button>}
     <Menu label="Download" size="sm" trigger={<Download aria-hidden="true"/>} text="Download">
      <MenuItem disabled={!!busy} onSelect={()=>void download('png')}>{doc.pages.length>1?`Page ${pageIndex(doc,page)+1}, PNG`:'PNG'}, {doc.width} × {doc.height}</MenuItem>
      <MenuItem disabled={!!busy} onSelect={()=>void download('jpg')}>{doc.pages.length>1?`Page ${pageIndex(doc,page)+1}, JPG`:'JPG'}, {doc.width} × {doc.height}</MenuItem>
@@ -556,6 +568,9 @@ function Editor({opened,mayEdit,onRetry,onSwitched,onBack}:{opened:Ready;mayEdit
   </div>
   <ShortcutsDialog open={keysOpen} mod={mod} onClose={()=>{setKeysOpen(false);focusCanvas()}}/>
   <SharePanel open={sharing} onClose={()=>setSharing(false)} item={{kind:'visual',id:shareTarget.id,title:shareTarget.title,src:shareTarget.src,mine:shareTarget.mine!==false}}/>
+  {maskOpen&&<Dialog open wide title="Mask edit" onClose={()=>{if(!maskBusy)setMaskOpen(false)}}>
+   <AreaEditor key={visual.id} visual={visual} titled={false} onBusy={setMaskBusy} onSaved={v=>{setMaskOpen(false);const there=editorHref('visual',v.id);if(there)router.replace(there)}}/>
+  </Dialog>}
   {mayEdit&&<VersionHistory open={versionsOpen} pictureId={visual.id} onClose={()=>setVersionsOpen(false)} onRestore={v=>void restore(v)} busy={restoring}/>}
  </div>;
 }

@@ -183,14 +183,17 @@ test('the five tools: inputs, prompt, format, the tool’s own, then Advanced fo
       at = next; last = SECTION.indexOf(section);
     }
   };
-  inOrder('app/key-visual/page.tsx', [['<CarSettings title="Car and view"', 'inputs'], ['<ReferenceList title="References"', 'inputs'], ['<PromptSettings label="Your idea (optional)"', 'prompt'], ['{quality}\n', 'format'], ['<SettingsSection title="How many" section="format">', 'format'], ['<SettingsSection title="Art direction" section="tool">', 'tool'], ['<SettingsSection title="Advanced" section="advanced" fold="closed">', 'advanced']]);
+  // Key visual (owner items 7 and 12, 2026-12-12): only the one reference (with its link) and the quality.
+  inOrder('app/key-visual/page.tsx', [['<KeyVisualReference ', 'inputs'], ['<OutputQuality ', 'format']]);
+  const kvSettings = (() => { const src = read('app/key-visual/page.tsx'), from = src.indexOf(' const settings=<>'); return src.slice(from, src.indexOf('\n </>;', from)); })();
+  assert.doesNotMatch(kvSettings, /<CarSettings|<PromptSettings|<SettingsSection|<Advanced|InspirationMatch|VisualsEngine|SmartControls/);
   inOrder('app/lineup/page.tsx', [['<LineupCars ', 'inputs'], ['<ReferenceList title="Inspiration"', 'inputs'], ['<PromptSettings label="Anything else? (optional)"', 'prompt'], ['<LineupQuality ', 'format'], ['<LineupLayout ', 'tool'], ['<Advanced><SettingsSection title="Image generator">', 'advanced']]);
   inOrder('app/films/page.tsx', [['<SettingsSection title="Starting frame" section="inputs">', 'inputs'], ['<SettingsSection title="Prompt" section="prompt">', 'prompt'], ['<FilmQualitySettings ', 'format'], ['<SettingsSection title="Film" section="tool">', 'tool'], ['<SettingsSection title="Estimate" section="tool">', 'tool'], ['<Advanced>', 'advanced']]);
   inOrder('app/swap/page.tsx', [['<SwapAdSection ', 'inputs'], ['<CarSettings ', 'inputs'], ['<SwapCarViews ', 'inputs'], ['<PromptSettings label="Anything to keep?"', 'prompt'], ['<SwapQuality ', 'format'], ['<SwapCostSection ', 'tool'], ['<Advanced>', 'advanced']]);
   inOrder('components/editor/storyboard-settings.tsx', [['<CarSettings ', 'inputs'], ['<SettingsSection title="Your car" section="inputs">', 'inputs'], ['<PromptSettings label="Your idea"', 'prompt'], ['<SettingsSection title="Quality" section="format">', 'format'], ['<SettingsSection title="Atmosphere" section="style">', 'style'], ['<SettingsSection title="Story" section="tool">', 'tool'], ['<Advanced>', 'advanced']]);
   // The shared pieces say where they sit.
-  const parts = ['parts', 'lineup-parts', 'swap-parts', 'films-parts', 'reference-list', 'visuals-engine'].map((f) => read(`components/editor/${f}.tsx`)).join('\n');
-  for (const [title, section] of [['Cars', 'inputs'], ['Layout', 'tool'], ['Reference ad', 'inputs'], ['Car views', 'inputs'], ['Cost', 'tool']]) assert.match(parts, new RegExp(`<SettingsSection title="${title}" section="${section}">`), title);
+  const parts = ['parts', 'lineup-parts', 'swap-parts', 'films-parts', 'reference-list', 'visuals-engine', 'kv-reference', 'kv-quality'].map((f) => read(`components/editor/${f}.tsx`)).join('\n');
+  for (const [title, section] of [['Cars', 'inputs'], ['Layout', 'tool'], ['Reference ad', 'inputs'], ['Car views', 'inputs'], ['Cost', 'tool'], ['Reference', 'inputs']]) assert.match(parts, new RegExp(`<SettingsSection title="${title}" section="${section}">`), title);
   assert.ok((parts.match(/<SettingsSection title="Quality" section="format">/g) || []).length >= 5, 'every Quality is the Format section');
   assert.doesNotMatch(parts, /<SettingsSection title="Quality" (id|section="(?!format))/);
   assert.match(parts, /return <SettingsSection title=\{title\} section="inputs">/, 'the references are inputs');
@@ -232,11 +235,10 @@ test('switching the generator keeps the choices it can keep (rule 21)', () => {
   assert.doesNotMatch(choose, /setBrief|setPin|setCars|removeReference/);
   assert.match(lineup, /onProvider=\{chooseProvider\}/);
   assert.match(lineup, /size==='3840x2160'\)\{setSize\('2048x1152'\);setSizeNote\('This generator doesn’t make that size, so it is set to 2K\.'\)\}else setSizeNote\(''\)/);
-  // Key visual: the same for its generator and model, the note under the generator in the panel and in the refine dialog.
+  // Key visual has no generator to switch (owner item 9): one engine, never named, in the panel or the refine dialog.
   const kv = read('app/key-visual/page.tsx');
-  assert.match(kv, /function fitSize\(p:ImageProvider,m:string\)\{try\{imageSettings\(p,size,m\);setSizeNote\(''\)\}catch\{setSize\('2048x1152'\);setSizeNote\('This generator doesn’t make that size, so it is set to 2K\.'\)\}\}/);
-  assert.match(kv, /setProvider\(next\);setImageModel\(nextModel\);fitSize\(next,nextModel\)\}/);
-  assert.equal((kv.match(/onSize=\{chooseSize\}[^/]*\/>\{sizeNote&&<p className="ds-help" role="status">\{sizeNote\}<\/p>\}/g) || []).length, 2);
+  assert.doesNotMatch(kv, /onProvider=|onModel=|chooseImageProvider|<VisualsEngine/);
+  assert.match(kv, /const PROVIDER='openai' as const,MODEL=OPENAI_IMAGE_MODEL,REFERENCE_MODE='match-inspiration' as const;/);
 });
 
 test('below 1024 px the panel is a bottom sheet: Settings opens it, Generate pinned to its foot, Esc closes it (rule 26)', () => {
@@ -297,10 +299,10 @@ test('the plan upsell’s gap is the spacing token (rule 4)', () => {
   assert.match(read('app/globals.css'), /\.upsell\{display:inline-flex;align-items:center;gap:var\(--ds-space-8\);flex-wrap:wrap\}/);
 });
 
-test('Use this view once on Key visual and Swap: in the panel’s car inputs, not under the car view', async () => {
+test('Use this view once on Swap, in the panel’s car inputs; Key visual’s Generate takes the view itself', async () => {
   for (const f of ['app/key-visual/page.tsx', 'app/swap/page.tsx']) {
     const src = read(f);
-    assert.equal((src.match(/<UseThisView /g) || []).length, 1, f);
+    assert.equal((src.match(/<UseThisView /g) || []).length, f === 'app/swap/page.tsx' ? 1 : 0, f);
     assert.doesNotMatch(src, />Use this view<\/Button>/, f + ': only the shared piece draws it');
     assert.match(src, /<ConfiguratorStage frame=\{0\} frames=\{0\} onFrame=\{\(\)=>undefined\}>/, f);
   }

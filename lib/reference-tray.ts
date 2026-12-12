@@ -19,8 +19,8 @@ export type TrayItem={
  /** Added by Smart pick rather than by hand. */picked?:boolean;
 };
 export const TRAY_LIMIT=6;
-/** How many references a tool uses: Car lineup takes one picture (its inspiration), the others up to TRAY_LIMIT. */
-const TOOL_LIMIT:Partial<Record<ToolId,number>>={lineup:1};
+/** How many references a tool uses: Car lineup and Key visual take one picture (a new one replaces it), the others up to TRAY_LIMIT. */
+const TOOL_LIMIT:Partial<Record<ToolId,number>>={lineup:1,visuals:1};
 export const referenceLimit=(tool:ToolId|null|undefined)=>(tool&&TOOL_LIMIT[tool])||TRAY_LIMIT;
 const STORE='studio-reference-tray';
 let items:TrayItem[]|null=null;
