@@ -18,7 +18,7 @@ const read=(file)=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 const MB=1_000_000;
 
 test('the config: one place, per plan, and the numbers the report lists',()=>{
- assert.equal(USAGE_LIMITS.generation.perMinute,20);
+ assert.equal(USAGE_LIMITS.generation.perMinute,60);
  assert.deepEqual({...USAGE_LIMITS.generation.perDay},{starter:100,growth:300,enterprise:1000});
  assert.equal(USAGE_LIMITS.upload.perMinute,60);
  assert.deepEqual({...USAGE_LIMITS.upload.perDay},{starter:300,growth:1000,enterprise:3000});
@@ -49,7 +49,7 @@ test('the day’s allowance: the plan’s own value when it has one, else the de
 });
 
 test('per company, not per person: a client is limited; Nmesis’s own workspace is not',()=>{
- assert.deepEqual(usageAllowance({org:{kind:'client'},entitlements:plan('growth')},'generation'),{exempt:false,perDay:300,perMinute:20,bytesPerDay:Number.MAX_SAFE_INTEGER});
+ assert.deepEqual(usageAllowance({org:{kind:'client'},entitlements:plan('growth')},'generation'),{exempt:false,perDay:300,perMinute:60,bytesPerDay:Number.MAX_SAFE_INTEGER});
  assert.deepEqual(usageAllowance({org:{kind:'client'},entitlements:plan('growth')},'upload'),{exempt:false,perDay:1000,perMinute:60,bytesPerDay:10000*MB});
  const own=usageAllowance({org:{kind:'internal'},entitlements:plan('starter',{'studio.generations_per_day':1})},'generation');
  assert.equal(own.exempt,true);assert.ok(own.perDay>1e9&&own.perMinute>1e9,'no limit in Nmesis’s own workspace, even with a value set');

@@ -33,7 +33,7 @@ import type {Entitlements} from './accounts/plan.ts';
 export type UsageKind='generation'|'upload';
 type PerPlan=Record<string,number>;
 export const USAGE_LIMITS={
- generation:{perMinute:20,perDay:{starter:100,growth:300,enterprise:1000} as PerPlan},
+ generation:{perMinute:60,perDay:{starter:100,growth:300,enterprise:1000} as PerPlan},
  upload:{perMinute:60,perDay:{starter:300,growth:1000,enterprise:3000} as PerPlan,mbPerDay:{starter:2000,growth:10000,enterprise:30000} as PerPlan},
  /** A plan the table doesn't name (a custom one) gets the smallest allowance. */
  unknownPlan:'starter',
