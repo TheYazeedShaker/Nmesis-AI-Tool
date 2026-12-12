@@ -5,7 +5,7 @@
 .editor-lineup-fields { display: contents; margin: 0; padding: 0; border: 0; min-width: 0; }
 
 /* Canvas bar: what is shown. */
-.editor-lineup-title { min-width: 0; margin: 0; font-size: var(--ds-text-base); line-height: var(--ds-leading-base); font-weight: var(--ds-weight-semibold); color: var(--ds-text-strong); }
+.editor-lineup-title { min-width: 0; margin: 0; font-size: var(--ds-text-base); line-height: var(--ds-leading-base); font-weight: var(--ds-weight-semibold); color: var(--ds-text-strong); letter-spacing: normal; }
 
 /* A car in the list: the whole row opens its views. */
 .editor-lineup-open { display: flex; align-items: center; gap: var(--ds-space-12); flex: 1 1 auto; min-width: 0; min-height: var(--ds-tap-min); padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: var(--ds-radius-sm); }
