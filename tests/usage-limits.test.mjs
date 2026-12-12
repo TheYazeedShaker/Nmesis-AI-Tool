@@ -24,7 +24,7 @@ test('the config: one place, per plan, and the numbers the report lists',()=>{
  assert.deepEqual({...USAGE_LIMITS.upload.perDay},{starter:300,growth:1000,enterprise:3000});
  assert.deepEqual({...USAGE_LIMITS.upload.mbPerDay},{starter:2000,growth:10000,enterprise:30000});
  // No other source names the numbers.
- for(const file of ['lib/credits/charge.ts','app/api/uploads/route.ts','lib/portable/uploads.ts','app/api/references/import/route.ts'])assert.doesNotMatch(read(file),/(per(Day|Minute)|bytesPerDay|mbPerDay|_per_day['"]?)\s*[:=]\s*\d/,file);
+ for(const file of ['lib/credits/charge.ts','app/api/uploads/route.ts','lib/portable/uploads.ts','app/api/references/import/route.ts','app/api/pinterest/route.ts'])assert.doesNotMatch(read(file),/(per(Day|Minute)|bytesPerDay|mbPerDay|_per_day['"]?)\s*[:=]\s*\d/,file);
 });
 
 test('the day’s allowance: the plan’s own value when it has one, else the default for its plan',()=>{
@@ -154,7 +154,7 @@ test('where the Studio counts: every credit reservation of a generation, the upl
  assert.match(charge,/TEXT_COSTS=new Set<string>\(\['openai\.text','google\.text'\]\)/);
  assert.match(read('app/api/uploads/route.ts'),/await countUpload\(ctx,data\.target,data\.size\)[\s\S]*const ticket=/);
  assert.match(read('lib/portable/uploads.ts'),/await countUpload\(\{DB:ctx\.DB,org:ctx\.org,account:ctx\.account\},new URL\(request\.url\)\.pathname,size\)/);
- assert.match(read('app/api/references/import/route.ts'),/countUsage\(ctx\.DB,ctx\.org,'upload'[\s\S]*await store\.put\(/);
+ assert.match(read('app/api/references/import/route.ts'),/countUsage\(ctx\.DB,ctx\.org,'upload'[\s\S]*await store\.put\(/); assert.match(read('app/api/pinterest/route.ts'),/countUsage\(ctx\.DB,ctx\.org,'upload'[\s\S]*await store\.put\(/,'a picture from a link counts as an upload before it is kept');
 });
 
 test('generations, through the real credits: counted before the hold, refused with 429 and nothing held, text help free, a credit refusal given back',async()=>{
