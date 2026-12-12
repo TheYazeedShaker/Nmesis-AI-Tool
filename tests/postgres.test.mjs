@@ -67,7 +67,7 @@ async function setup(){
  if(admin)return;
  admin=postgres(ADMIN,{max:2,prepare:false,ssl:ssl(ADMIN),onnotice:()=>{}});
  // A clean slate, plus the API roles every Supabase project has.
- await admin.unsafe(`drop schema if exists studio cascade; drop schema if exists other_app cascade; drop table if exists public.secret_probe;
+ await admin.unsafe(`drop schema if exists studio cascade; drop schema if exists other_app cascade; drop schema if exists ops cascade; drop table if exists public.secret_probe;
   do $$ begin
    if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
    if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
@@ -93,6 +93,7 @@ async function setup(){
   alter function accounts.entitlements(uuid) owner to ${SETUP_ROLE};
   alter function accounts.credits_balance(uuid) owner to ${SETUP_ROLE};
   alter function accounts.refuse_change() owner to ${SETUP_ROLE};
+  alter schema ops owner to ${SETUP_ROLE}; alter table ops.alerts owner to ${SETUP_ROLE};
   grant usage on schema auth to ${SETUP_ROLE}; grant select on auth.users to ${SETUP_ROLE};`);
  setupUser=postgres(asRole(ADMIN,SETUP_ROLE,PASSWORD),{max:1,prepare:false,ssl:ssl(ADMIN),onnotice:()=>{}});
  const [who]=await setupUser`select rolsuper,rolcreaterole from pg_roles where rolname=current_user`;
@@ -912,5 +913,26 @@ test('usage counts (0016): requests at once never pass the allowance or the byte
   // The table holds its shape whatever writes it.
   await assert.rejects(()=>a.prepare("UPDATE usage_counts SET used=-1 WHERE org_id=?").bind(ORG_A).run(),/usage_counts_shape_ck/);
   await assert.rejects(()=>a.prepare('INSERT INTO usage_counts(org_id,day,kind,used,bytes,minute,minute_used,updated_at) VALUES(?,?,?,1,0,1,1,1)').bind(ORG_A,day,'download').run(),/usage_counts_shape_ck/);
+ }finally{await sql.end({timeout:5})}
+});
+
+test('admin bell (setup section 8): studio_app adds only the Studio\'s alert kinds, once per key, and reads or changes nothing',{skip},async()=>{
+ await setup();
+ const {BELL_SQL}=await import('../lib/error-alerts.ts');
+ await setupUser.unsafe(setupSql()); // a second run is safe
+ const sql=connect(appUrl),db=new StudioDatabase(sql,null,'production');
+ try{
+  const add=(kind,key)=>db.prepare(BELL_SQL).bind(new Date().toISOString(),kind,'bad','Studio: Server error (500) at GET /api/x','A person got an error.',JSON.stringify({source:'studio',group:'abcd1234'}),key).run();
+  const first=await add('studio_error','studio:abcd1234:1');
+  assert.equal(first.meta.changes,1);
+  assert.equal((await add('studio_error','studio:abcd1234:1')).meta.changes,0,'the same group and hour from another instance adds nothing');
+  assert.equal((await add('studio_credit','studio:ef567890:1')).meta.changes,1);
+  await assert.rejects(add('pictures_down','studio:abcd1234:2'),/row-level security|violates/i,'the admin\'s own kinds stay the admin\'s');
+  await assert.rejects(sql`select * from ops.alerts`,/permission denied/i);
+  await assert.rejects(sql`update ops.alerts set read_at=now()`,/permission denied/i);
+  await assert.rejects(sql`delete from ops.alerts`,/permission denied/i);
+  const rows=await admin`select kind,level,dedupe_key,digest from ops.alerts order by id`;
+  assert.deepEqual(rows.map(r=>({...r})),[{kind:'studio_error',level:'bad',dedupe_key:'studio:abcd1234:1',digest:false},{kind:'studio_credit',level:'bad',dedupe_key:'studio:ef567890:1',digest:false}]);
+  await assert.rejects(admin`insert into ops.alerts(kind,title) values ('made_up','x')`,/alerts_kind_check/);
  }finally{await sql.end({timeout:5})}
 });

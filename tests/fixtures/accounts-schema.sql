@@ -215,3 +215,28 @@ begin
 end
 $$;
 revoke all on function accounts.credits_balance(uuid) from public;
+
+-- The admin's ops.alerts (its migration 0005), the bell in its top bar: same
+-- columns, its dedupe index, row level security on with the admin's own policy
+-- left out (the admin reaches it as service_role). Section 8 of the setup SQL
+-- widens its kind check and lets studio_app add the Studio's rows.
+create schema if not exists ops;
+create table if not exists ops.alerts (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  kind text not null,
+  level text not null default 'warning',
+  brand_id text,
+  model_id text,
+  title text not null,
+  body text,
+  detail jsonb,
+  dedupe_key text,
+  digest boolean not null default false,
+  read_at timestamptz,
+  emailed_at timestamptz
+);
+alter table ops.alerts drop constraint if exists alerts_kind_check;
+alter table ops.alerts add constraint alerts_kind_check check (kind in ('pictures_down', 'pictures_up', 'unusual', 'test'));
+create unique index if not exists alerts_dedupe_key_idx on ops.alerts (dedupe_key) where dedupe_key is not null;
+alter table ops.alerts enable row level security;

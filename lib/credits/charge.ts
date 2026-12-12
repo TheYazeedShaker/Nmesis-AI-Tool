@@ -4,6 +4,7 @@ import {creditStore,type Billing,type CreditStore,type HoldInput} from './store'
 import {creditsFor,notEnoughCredits,PROVIDER_LABELS,isCostKey,type CostKey,type CreditProvider,type PriceBook} from './pricing';
 import {alertNmesis,sendMail,warningMail} from './alerts';
 import {alertRecipients} from './recipients';
+import {reportLater} from '../error-alerts';
 import type {FeatureKey} from '../accounts/plan';
 import {countUsage,giveBackUsage,usageAllowance,UsageLimitError,type UsageCounted} from '../usage-limits';
 // Every paid action, in six steps: (1) its provider cost is quoted or taken from
@@ -81,7 +82,7 @@ export async function settleCredits(ctx:Ctx,hold:Pick<Hold,'id'|'billing'|'own'|
  let charged=credits;
  for(let attempt=0;;attempt++){
   try{charged=await store.settle(entry);break}
-  catch(e){if(attempt>=1){console.error('Credit settlement failed',JSON.stringify({org:ctx.org,hold:hold.id,credits,reason:e instanceof Error?e.message.slice(0,160):'unknown'}));return credits}}
+  catch(e){if(attempt>=1){console.error('Credit settlement failed',JSON.stringify({org:ctx.org,hold:hold.id,credits,reason:e instanceof Error?e.message.slice(0,160):'unknown'}));reportLater({kind:'credit-settlement',error:e,org:ctx.org,extra:{hold:hold.id,credits,tool:hold.tool}});return credits}}
  }
  if(hold.billing==='credits')await warnIfNeeded(ctx,store).catch(e=>console.error('Credit warning check failed',e instanceof Error?e.name:'UnknownError'));
  return charged;
