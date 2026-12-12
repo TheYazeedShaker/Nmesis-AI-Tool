@@ -50,10 +50,10 @@ test('a photo clicked in References in Car lineup becomes the moodId of the gene
   assert.equal(await lineupMoodId({ tray: tray.trayItems(), pin: 'https://pin.example.test/1', pinAdded: '', importPin: async () => 'asset-pin', resolve }), 'asset-pin');
   assert.equal(await lineupMoodId({ tray: tray.trayItems(), pin: 'https://pin.example.test/1', pinAdded: 'https://pin.example.test/1', importPin, resolve }), 'asset-second');
 
-  // In Key visual the same action adds (up to six), so both tools share one path.
+  // Key visual also takes one reference (owner, 2026-12-12): the same action replaces it, so both tools share one path.
   shell.navigated('/key-visual', 'visuals');
-  assert.equal(shell.addAsReference(photo('third')), 'added');
-  assert.deepEqual(tray.trayItems().map((i) => i.key), ['unsplash:second', 'unsplash:third']);
+  assert.equal(shell.addAsReference(photo('third')), 'replaced');
+  assert.deepEqual(tray.trayItems().map((i) => i.key), ['unsplash:third']);
 }));
 
 test('the lineup page sends that moodId, and every way in uses the shared action', () => {

@@ -36,7 +36,7 @@ export function frameKey(prefix:string,id:string,kind:'images'|'originals'='imag
 
 /** What takes the same frame again: the configurator's state as the Studio read it (lib/studio-frame.ts parseFrameState). */
 export type FrameReference={brand:string;model:string;view:string;frameIndex:number;frameCount?:number;trim?:string;colour?:string;lighting?:string;interaction?:string;variant?:string;
- /** The interior (behind INTERIOR_FROM_PANORAMA): the scene, where the person looked and the visible size. */scene?:string;yaw?:number;pitch?:number;hfov?:number;viewWidth?:number;viewHeight?:number};
+ /** The interior: the scene, where the person looked (yaw, pitch, field of view) and the visible size. */scene?:string;yaw?:number;pitch?:number;hfov?:number;viewWidth?:number;viewHeight?:number};
 /** A frame as a generation keeps it: its id and its reference. */
 export type UsedFrame={id:string;reference:FrameReference};
 const TEXT=['brand','model','view','trim','colour','lighting','interaction','variant','scene'] as const;

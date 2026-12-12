@@ -5,7 +5,7 @@
 // the test can follow a reference from the panel to the generate request.
 import type {TrayItem} from './reference-tray';
 
-export const NEED_INSPIRATION='Add an inspiration: a photo from References, an upload or a Pinterest link.';
+export const NEED_INSPIRATION='Add an inspiration: a photo from References, an upload or an image link.';
 
 /** The inspiration a lineup uses: the tray's first reference. */
 export const lineupInspiration=(tray:readonly TrayItem[]):TrayItem|null=>tray[0]||null;

@@ -27,11 +27,19 @@ export function googleAreaPrompt(instruction:string,hasReference:boolean,intent:
 }
 export function normalizeGoogleArea(bytes:Uint8Array,frame:{width:number;height:number},region:{x:number;y:number;width:number;height:number},work:{width:number;height:number}){
  const d=imageDimensions(bytes);
- if(d.width*d.height>4_500_000||Math.abs(d.width/d.height-frame.width/frame.height)/(frame.width/frame.height)>.015)throw new Error('Google changed the edit framing or returned an oversized image. Your original is preserved.');
+ if(d.width*d.height>4_500_000||Math.abs(d.width/d.height-frame.width/frame.height)/(frame.width/frame.height)>.015)throw new Error('The edit came back with a different framing. Your original is preserved.');
  let png:Uint8Array;
  if(d.type==='image/png'){readPng(bytes,4_500_000);png=bytes}
  else if(d.type==='image/jpeg'){const decoded=jpeg.decode(bytes,{useTArray:true,formatAsRGBA:false,maxResolutionInMP:4.5,maxMemoryUsageInMB:64});png=encode({width:decoded.width,height:decoded.height,data:decoded.data,channels:3,depth:8})}
- else throw new Error('Google returned an unsupported edit image. Your original is preserved.');
+ else throw new Error('The edit came back in an unsupported format. Your original is preserved.');
  const x=Math.round(region.x*d.width/frame.width),y=Math.round(region.y*d.height/frame.height),right=Math.round((region.x+region.width)*d.width/frame.width),bottom=Math.round((region.y+region.height)*d.height/frame.height);
  return cropWorkingImage(png,{x,y,width:right-x,height:bottom-y},work);
+}
+// Mask edit names no provider and no model to the person (owner, 2026-12-12),
+// staff included: what went wrong, by status, in the tool's own words.
+export function maskEditFailure(status:number):string{
+ if(status===429)return 'Mask edit is busy right now. Nothing was charged. Try again in a few minutes.';
+ if(status===408||status===504)return 'The edit took too long. Nothing was charged. Try again.';
+ if(status===401||status===403||status===503)return 'Mask edit is unavailable right now. Nothing was charged. Try again later.';
+ return 'The edit couldn’t be made. Nothing was charged. Try again, or adjust the selection or the description.';
 }

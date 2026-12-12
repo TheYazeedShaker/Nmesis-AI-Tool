@@ -6,7 +6,7 @@ import {Badge,State} from '@/components/ds/feedback';
 import {Dialog} from '@/components/ds/dialog';
 import {Field,Input,Radio,RadioGroup,Select,Slider,Switch,Textarea} from '@/components/ds/field';
 import {Menu,MenuItem,MenuSeparator} from '@/components/ds/menu';
-import {credits as creditWords,OWN_KEY} from '@/lib/ds/words';
+import {credits as creditWords} from '@/lib/ds/words';
 import {ChoiceChips,QualitySettings,SettingsSection,QUALITY_LABEL,type Quality} from './parts';
 import {LINEUP_LAYOUTS,MAX_LINEUP_CARS,MIN_LINEUP_SCALE,STRICT_LINEUP_REFERENCE_PROMPT,type Lineup,type LineupCar} from '@/lib/lineup';
 import {EXTERNAL_IMAGE_MODELS,HIGGSFIELD_IMAGE_MODELS,OPENAI_IMAGE_MODELS,higgsImageModel,openaiImageModel,type ImageProvider} from '@/lib/image-models';
@@ -44,11 +44,10 @@ export function lineupCostKey(provider:ImageProvider,model:string,size:string):C
  }
  return null;
 }
-/** Credits for one line-up image from the company's price book; 0 on its own key; null when not known before it starts. */
+/** Credits for one line-up image from the company's price book (on any AI key); null when not known before it starts. */
 export function lineupCredits(o:CreditOverview|null,provider:ImageProvider,model:string,size:string):number|null{
  const key=lineupCostKey(provider,model,size);
  if(!o||!key)return null;
- if(o.billing[provider]==='own key')return 0;
  const n=o.prices[key];
  return typeof n==='number'?n:null;
 }
@@ -57,7 +56,6 @@ export function lineupBillingNote(o:CreditOverview|null,provider:ImageProvider,m
  const key=lineupCostKey(provider,model,size);
  if(!key)return names?'Higgsfield prices it in credits as it starts.':'Its credits are set as it starts.';
  const billing=o?.billing[provider];
- if(billing==='own key')return OWN_KEY+'.';
  if(billing==='internal')return 'Not counted here.';
  return '';
 }
@@ -210,7 +208,7 @@ export function LineupRefineDialog({visual,strict,onStrict,carId,onCar,text,onTe
    <RadioGroup legend="Car to change" className="editor-quality">
     {cars.map((c,i)=><Radio key={c.id} name="lineup-refine-car" checked={carId===c.id} onChange={()=>onCar(c.id)} label={<span className="editor-lineup-car"><span className="editor-lineup-thumb" aria-hidden="true">{c.views[0]&&<LineupImg src={asset(c.views[0].id)} alt=""/>}</span><span>Car {i+1} · {c.name}</span></span>}/>)}
    </RadioGroup>
-   <Field label="What should change?" count={{value:text.length,max:1000}} help="Edits the displayed lineup and keeps previous changes. For a change in one precise region, use Area edit. Every version is saved separately.">
+   <Field label="What should change?" count={{value:text.length,max:1000}} help="Edits the displayed lineup and keeps previous changes. For a change in one precise region, use Mask edit. Every version is saved separately.">
     <Textarea value={text} onChange={e=>onText(e.target.value.slice(0,1000))} rows={4} placeholder="Correct this car’s wheels to match its reference. Keep the other cars and scenery unchanged."/>
    </Field>
    {note&&<p className="ds-help">{note}</p>}

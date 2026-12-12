@@ -19,15 +19,16 @@ const noop = () => {};
 const list = (props) => renderToStaticMarkup(h(ReferenceList, { title: 'References', items: [], limit: 6, onAdd: noop, onFile: noop, onRemove: noop, ...props }));
 const smart = { on: true, onChange: noop, count: 1, onCount: noop, state: { kind: 'ready' } };
 
-test('both pages draw the one shared reference list, with the tool’s limit from the tray', () => {
+test('Car lineup draws the shared reference list; Key visual its one reference slot, with nothing picked for the person', () => {
   const kv = read('app/key-visual/page.tsx'), lineup = read('app/lineup/page.tsx');
-  for (const [file, page] of [['app/key-visual/page.tsx', kv], ['app/lineup/page.tsx', lineup]]) {
-    assert.match(page, /import \{ReferenceList\} from '@\/components\/editor\/reference-list';/, file);
-    assert.equal(page.match(/<ReferenceList /g)?.length, 1, file);
-    assert.doesNotMatch(page, /InspirationCard|ReferencesSettings|Find a photo in References/, file);
-  }
-  assert.match(kv, /<ReferenceList title="References" limit=\{referenceLimit\('visuals'\)\}/);
-  assert.match(kv, /smart=\{\{on:smartPick,onChange:on=>\{setSmartPick\(on\);if\(!on\)clearPicked\(\)\},count:pickCount,onCount:n=>\{setPickCount\(n\);clearPicked\(\)\},state:smartState\}\}/);
+  assert.match(lineup, /import \{ReferenceList\} from '@\/components\/editor\/reference-list';/);
+  assert.equal(lineup.match(/<ReferenceList /g)?.length, 1);
+  for (const [file, page] of [['app/key-visual/page.tsx', kv], ['app/lineup/page.tsx', lineup]]) assert.doesNotMatch(page, /InspirationCard|ReferencesSettings|Find a photo in References/, file);
+  // Key visual (owner, 2026-12-12): one slot, the tray's first; no Smart pick and no default reference.
+  assert.doesNotMatch(kv, /<ReferenceList |smartPick|SmartControls|\/api\/references\?q=/);
+  assert.match(kv, /const reference:TrayItem\|null=tray\[0\]\|\|null;/);
+  assert.match(kv, /<KeyVisualReference item=\{reference\}/);
+  assert.match(kv, /clearPicked\(\);/, 'a picture picked automatically before does not stay');
   // Car lineup: one inspiration (the tray's first), and its own controls in the list's slot.
   assert.match(lineup, /<ReferenceList title="Inspiration" limit=\{referenceLimit\('lineup'\)\}[\s\S]*?items=\{inspiration\?\[inspiration\]:\[\]\} onAdd=\{\(\)=>openPanel\('references'\)\} onFile=\{file=>addMood\(file\)\}/);
   const slot = lineup.slice(lineup.indexOf('<ReferenceList '), lineup.indexOf('</ReferenceList>'));

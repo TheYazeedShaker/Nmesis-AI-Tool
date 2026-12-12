@@ -99,9 +99,9 @@ export function SwapConnectionSection({connection,w,keyValue,onKey,onSave,disabl
   {connection&&!connection.ownKeys?<SwapProvides/>
    :!connection?.connected?<div className="editor-swap-note"><LockKeyhole aria-hidden="true"/><span>
      <b>{connection?.sponsored?'Your company’s own key':w('Connect your Higgsfield key (optional)')}</b>
-     <span className="ds-help">{connection?.sponsored?w('Your company’s owner can connect its own Higgsfield developer key. Until then, Nmesis provides the AI and your company spends credits.'):w('Your plan includes your own keys. Paste your Higgsfield developer credential once to render on your account (0 credits); without it, Nmesis provides the AI and your company spends credits.')}</span>
+     <span className="ds-help">{connection?.sponsored?w('Your company’s owner can connect its own Higgsfield developer key. Until then, Nmesis provides the AI and your company spends credits.'):w('Your plan includes your own keys. Paste your Higgsfield developer credential once to render on your account; without it, Nmesis provides the AI. Either way, renders count against your company’s monthly credits.')}</span>
     </span></div>
-   :<p className="ds-help editor-swap-connected"><LockKeyhole aria-hidden="true"/>{w('Your company’s Higgsfield key is connected · renders cost 0 credits')}</p>}
+   :<p className="ds-help editor-swap-connected"><LockKeyhole aria-hidden="true"/>{w('Your company’s Higgsfield key is connected · renders still use credits')}</p>}
   {!(connection&&!connection.ownKeys)&&!connection?.connected&&!connection?.sponsored&&<>
    <Field label={w('Higgsfield API credential')}><Input type="password" autoComplete="off" value={keyValue} onChange={e=>onKey(e.target.value)}/></Field>
    <div className="editor-row"><Button size="sm" disabled={disabled||keyValue.trim().length<20} onClick={onSave}>Save video connection</Button></div>

@@ -14,6 +14,8 @@ import type {WorkRef} from './work-ref';
 // runs, the same answer is made from the group 1 feed.
 
 export const PAGE=40,MAX_PAGE=100;
+/** How many of a folder's newest thumbnails its cover shows (Projects: the papers in the folder). */
+export const FOLDER_COVERS=3;
 export type Place='all'|'unsorted'|'deleted'|string;
 export type PageQuery={place:Place;tool:string|null;car:string|null;who:'you'|'others'|null;q:string|null;sort:'new'|'old'|'name';offset:number;limit:number};
 export type PageItem={kind:'visual'|'film'|'swap'|'story';id:string;title:string;tool:string;car:string|null;status:'ready'|'working'|'failed';mine:boolean;at:number;deleted:boolean;
@@ -78,15 +80,17 @@ export async function libraryPage(ctx:FilmContext,query:PageQuery,{brandCars,car
   db.prepare(`SELECT COUNT(*) AS n FROM library_items li WHERE ${where.join(' AND ')}`).bind(...args).first<{n:number}>(),
   db.prepare(`SELECT SUM(CASE WHEN li.deleted_at IS NULL THEN 1 ELSE 0 END) AS live_n, SUM(CASE WHEN li.deleted_at IS NULL AND ${filed} IS NULL THEN 1 ELSE 0 END) AS unsorted_n, SUM(CASE WHEN li.deleted_at IS NOT NULL THEN 1 ELSE 0 END) AS deleted_n FROM library_items li WHERE li.org_id=?${brandWhere?' AND '+brandWhere:''}${hidden}`).bind(...folderArgs,ctx.org,...(brandWhere?inBrand as string[]:[]),...hiddenArgs).first<{live_n:number;unsorted_n:number;deleted_n:number}>(),
   live.length?db.prepare(`SELECT fi.folder_id AS folder_id, COUNT(*) AS n FROM folder_items fi JOIN library_items li ON li.org_id=fi.org_id AND li.kind=fi.item_kind AND li.id=fi.item_id WHERE fi.org_id=? AND li.deleted_at IS NULL AND fi.folder_id IN (${marks})${hidden} GROUP BY fi.folder_id`).bind(ctx.org,...live,...hiddenArgs).all<{folder_id:string;n:number}>():Promise.resolve({results:[]}),
-  live.length?db.prepare(`SELECT fi.folder_id AS folder_id, li.thumb_key AS thumb_key FROM folder_items fi JOIN library_items li ON li.org_id=fi.org_id AND li.kind=fi.item_kind AND li.id=fi.item_id WHERE fi.org_id=? AND li.deleted_at IS NULL AND li.thumb_key IS NOT NULL AND fi.folder_id IN (${marks})${hidden} ORDER BY li.created_at DESC LIMIT 400`).bind(ctx.org,...live,...hiddenArgs).all<{folder_id:string;thumb_key:string}>():Promise.resolve({results:[]}),
+  // Each folder's newest few thumbnails, in one statement for every folder: ranked per folder, so a quiet
+  // folder keeps its covers however much newer work the busy ones hold.
+  live.length?db.prepare(`SELECT folder_id, thumb_key, created_at FROM (SELECT fi.folder_id AS folder_id, li.thumb_key AS thumb_key, li.created_at AS created_at, ROW_NUMBER() OVER (PARTITION BY fi.folder_id ORDER BY li.created_at DESC, li.id DESC) AS n FROM folder_items fi JOIN library_items li ON li.org_id=fi.org_id AND li.kind=fi.item_kind AND li.id=fi.item_id WHERE fi.org_id=? AND li.deleted_at IS NULL AND li.thumb_key IS NOT NULL AND fi.folder_id IN (${marks})${hidden}) ranked WHERE n<=?`).bind(ctx.org,...live,...hiddenArgs,FOLDER_COVERS).all<{folder_id:string;thumb_key:string;created_at:number}>():Promise.resolve({results:[]}),
  ]);
  const sign=(key:string)=>store.downloadUrl(key);
  const items=await Promise.all(rows.results.map(r=>pageItem(ctx,r,sign)));
  const count=new Map(perFolder.results.map(r=>[r.folder_id,Number(r.n)]));
- const coverKeys=new Map<string,string[]>();for(const c of covers.results){const list=coverKeys.get(c.folder_id)||[];if(list.length<3)list.push(c.thumb_key);coverKeys.set(c.folder_id,list)}
- // A folder counts its sub-folders' work too.
+ const coverRows=new Map<string,{key:string;at:number}[]>();for(const c of covers.results)coverRows.set(c.folder_id,[...(coverRows.get(c.folder_id)||[]),{key:c.thumb_key,at:Number(c.created_at)}]);
+ // A folder counts its sub-folders' work too, and shows the newest of it all on its cover.
  const folders=await Promise.all(folderRows.map(async f=>{const subs=folderRows.filter(s=>s.parent_id===f.id).map(s=>s.id);
-  const keys=[...(coverKeys.get(f.id)||[]),...subs.flatMap(s=>coverKeys.get(s)||[])].slice(0,3);
+  const keys=[f.id,...subs].flatMap(id=>coverRows.get(id)||[]).sort((a,b)=>b.at-a.at).slice(0,FOLDER_COVERS).map(c=>c.key);
   return {id:f.id,name:f.name,parentId:f.parent_id&&known.has(f.parent_id)?f.parent_id:null,count:(count.get(f.id)||0)+subs.reduce((n,s)=>n+(count.get(s)||0),0),covers:await Promise.all(keys.map(sign)),mine:f.created_by===ctx.prefix} satisfies PageFolder}));
  const n=Number(total?.n)||0;
  return {items,total:n,next:query.offset+items.length<n?query.offset+items.length:null,
@@ -147,6 +151,6 @@ async function fromFeed(ctx:FilmContext,query:PageQuery,brandCars:string[]|null,
  return {items:page.map(i=>({kind:i.kind,id:i.id,title:i.title,tool:i.tool,car:i.car,status:i.status,mine:i.mine,at:i.at,deleted:i.deleted,folderId:filed(i),href:i.href,thumb:i.thumb?`${i.thumb}?thumb=1`:null,full:i.thumb,width:i.width,height:i.height})),
   total:shown.length,next:query.offset+page.length<shown.length?query.offset+page.length:null,
   counts:{all:live.length,unsorted:live.filter(i=>!filed(i)).length,deleted:lib.items.length-live.length},
-  folders:lib.folders.map(f=>{const mine=live.filter(i=>inFolder(i,f.id));return {id:f.id,name:f.name,parentId:f.parentId,count:mine.length,covers:mine.filter(i=>i.thumb).slice(0,3).map(i=>`${i.thumb}?thumb=1`),mine:f.mine}}),
+  folders:lib.folders.map(f=>{const mine=live.filter(i=>inFolder(i,f.id));return {id:f.id,name:f.name,parentId:f.parentId,count:mine.length,covers:mine.filter(i=>i.thumb).sort((a,b)=>b.at-a.at).slice(0,FOLDER_COVERS).map(i=>`${i.thumb}?thumb=1`),mine:f.mine}}),
   cars:carList(carChoices,lib.items.map(i=>i.car).filter((c):c is string=>!!c)),foldersReady:lib.foldersReady,indexed:false};
 }
