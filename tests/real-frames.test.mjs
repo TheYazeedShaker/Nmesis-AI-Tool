@@ -145,6 +145,7 @@ test('the interior: its view fields are checked and spelled one way; without the
  assert.equal(full.yaw,30.12,'two decimals: the same view is the same reference');
  assert.equal(viewLabel(full),'Interior · front seat');
  assert.equal(viewLabel(parseFrameState({brand:'demo',model:'suv',view:'interior',scene:'RearSeat'})),'Interior · rear seat');
+ assert.equal(viewLabel(parseFrameState({brand:'demo',model:'suv',view:'interior',scene:'Demo_Grey__Demo_Grey__FrontSeat'})),'Interior · demo grey front seat');
  // Yaw in [-180, 180): a viewer that reports 270 or -190 is looking where -90 or 170 is.
  for(const [raw,want] of [[270,-90],[-190,170],[180,-180],[-180,-180],[359.999,0],[-0.001,0]])assert.equal(parseFrameState({brand:'demo',model:'suv',view:'interior',yaw:raw}).yaw,want,String(raw));
  // Only the scene goes to the configurator's endpoint (it answers the panorama); the look angle stays in the Studio.

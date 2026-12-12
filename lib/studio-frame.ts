@@ -261,7 +261,13 @@ export async function storeFrame(store:Store,prefix:string,frame:{bytes:Uint8Arr
 export function viewLabel(state:FrameState){
  const name={exterior:'Exterior',interior:'Interior',interaction:'Interaction',daynight:state.variant==='night'?'Night':'Day'}[state.view];
  // The interior has no frame of a sequence: its scene names it ("Interior · front seat").
- if(state.view==='interior')return state.scene?`${name} · ${state.scene.replace(/[_-]+/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase()}`:name;
+ // A configurator that names its scenes "<interior>__<theme>__<seat>" gets the interior and the seat ("Interior · grey front seat").
+ if(state.view==='interior'){
+  if(!state.scene)return name;
+  const parts=state.scene.split('__');
+  const shown=parts.length===3?`${parts[0]} ${parts[2]}`:state.scene;
+  return `${name} · ${shown.replace(/[_-]+/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/\s+/g,' ').trim().toLowerCase()}`;
+ }
  return state.frameCount?`${name} · frame ${state.frameIndex} of ${state.frameCount}`:`${name} · frame ${state.frameIndex}`;
 }
 export function finishLabel(state:FrameState){
