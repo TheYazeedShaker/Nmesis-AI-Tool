@@ -322,7 +322,7 @@ export default function Studio(){
  const versions:Version[]=results.map((r,i)=>({id:r.id,n:results.length-i,src:r.status==='ready'?r.src:undefined,quality:visualQualityLabel(r)==='High detail'?'high':'standard',used:typeof r.credits==='number'?r.credits:null,provider:r.provider||'openai',at:when(r.createdAt),label:r.title,
   status:r.status==='ready'?'ready':r.status==='failed'?'failed':'working',
   stage:r.provider==='higgsfield'&&higgsDraft(r)?'Not started':r.provider==='higgsfield'&&higgsUnknown(r)?'Check original request':r.mine===false?'Started by someone in your company':'Creating your visual'}));
- const generateVerb=moodUpload?'Saving your reference…':linking&&!preparing?'Adding your link…':enlargingNow?'Enlarging to 8K…':preparing&&!busy?'Taking your view…':busy?'Generating…':'Generate key visual';
+ const generateVerb=moodUpload?'Saving your reference…':linking&&!preparing?'Adding your link…':enlargingNow?'Enlarging to 8K…':preparing&&!busy?'Taking your view…':busy?'Generating…':'Generate';
  // The result's line: the tool and a plain quality; never the engine (owner item 9).
  const resultLine=(r:Visual)=>r.upscale?<span className="ds-muted">Upscale · {visualQualityLabel(r)}{r.width?<> · {r.width} × {r.height}</>:null}</span>
   :<span className="ds-muted">{visualToolLabel(r)} · {visualQualityLabel(r)}{r.width?<> · {r.width} × {r.height}</>:null}</span>;

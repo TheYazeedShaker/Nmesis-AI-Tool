@@ -26,7 +26,7 @@ export function OutputQuality({value,onChange,costs,locked,disabled}:{value:Tier
  /** Why an option isn't on the plan, in words; absent when it is. */locked:Partial<Record<Tier,string>>;disabled?:boolean}){
  const name=`kv-tier-${React.useId().replace(/[^a-zA-Z0-9]/g,'')}`;
  return <SettingsSection title="Quality" section="format">
-  <RadioGroup legend="Quality" className="editor-quality">
+  <RadioGroup legend="Quality" legendHidden className="editor-quality">
    {TIERS.map(t=>{const lock=locked[t],cost=costs[t];
     return <Radio key={t} name={name} value={t} checked={value===t} disabled={disabled||!!lock} onChange={()=>onChange(t)}
      label={<span className="editor-quality-label"><span className="kv-tier-name">{lock&&<Lock aria-hidden="true"/>}{TIER_LABEL[t]}</span>{typeof cost==='number'&&!lock&&<span className="ds-muted">{creditWords(cost)}</span>}</span>}

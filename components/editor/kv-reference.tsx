@@ -16,7 +16,7 @@ import {SettingsSection} from './parts';
 // picture opens full screen (the page's viewer). Nothing is picked for the person. Styles:
 // app/key-visual/editor-visuals.css (.kv-ref-*), app/inputs.css (.editor-pin-*).
 
-export const LINK_PLACEHOLDER='Paste an image link (Pinterest, Behance or any page)';
+export const LINK_PLACEHOLDER='Paste a picture or page link';
 
 export function KeyVisualReference({item,onFile,onRemove,onOpen,link,onLink,onAddLink,linking,busy,error,linkError,disabled}:{
  /** The reference, or null. */item:TrayItem|null;

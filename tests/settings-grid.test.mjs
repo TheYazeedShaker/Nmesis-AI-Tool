@@ -46,7 +46,9 @@ test('chips, swatches and the quality cards: the choices wrap; the credits drop 
   assert.match(rule(css, '.editor-swatch-list, .editor-chip-list'), /display: flex; flex-wrap: wrap; align-items: center; gap: var\(--ds-space-8\); min-width: 0;/);
   assert.match(rule(css, '.editor-quality-label'), /flex-wrap: wrap;/, 'the credits drop under the name in a narrow panel');
   // Key visual's quality: the same quality cards, in the Format section (components/editor/kv-quality.tsx).
-  assert.match(read('components/editor/kv-quality.tsx'), /<SettingsSection title="Quality" section="format">\n\s*<RadioGroup legend="Quality" className="editor-quality">/);
+  assert.match(read('components/editor/kv-quality.tsx'), /<SettingsSection title="Quality" section="format">\n\s*<RadioGroup legend="Quality" legendHidden className="editor-quality">/);
+  // The section already says Quality, so the group's own legend is for screen readers only.
+  assert.match(html(h(RadioGroup, { legend: 'Quality', legendHidden: true }, h(Radio, { name: 'q', label: '1K', onChange: noop }))), /^<fieldset class="ds-choices"><legend class="ds-sr-only">Quality<\/legend>/);
 });
 
 test('every group of choices is a .ds-choices fieldset with its legend first, so the grid can place it', () => {

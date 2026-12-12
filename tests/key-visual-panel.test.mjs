@@ -32,12 +32,12 @@ const draw = (C, props) => renderToStaticMarkup(h(C, props));
 const slot = (props) => draw(KeyVisualReference, { item: null, onFile: noop, onRemove: noop, onOpen: noop, link: '', onLink: noop, onAddLink: noop, ...props });
 
 test('the reference slot: empty by default, a drop zone, a link with the generic placeholder; nothing chosen for the person', () => {
-  assert.equal(LINK_PLACEHOLDER, 'Paste an image link (Pinterest, Behance or any page)');
+  assert.equal(LINK_PLACEHOLDER, 'Paste a picture or page link');
   const empty = slot({});
   assert.match(empty, /data-editor-section="inputs"/);
   assert.match(empty, />Reference<\/h2>/);
   assert.match(empty, /Drop a picture, browse, or paste one/);
-  assert.match(empty, /placeholder="Paste an image link \(Pinterest, Behance or any page\)"/);
+  assert.match(empty, /placeholder="Paste a picture or page link"/);
   assert.doesNotMatch(empty, /<img /, 'no default reference');
   assert.doesNotMatch(empty, /Smart pick|Picked for you|Main reference/);
 });
@@ -59,7 +59,7 @@ test('the link is a plan feature: without it, the field is off and says which pl
   account = { features: {}, upsell: { 'studio.pinterest': 'Growth' } };
   try {
     const html = slot({});
-    assert.match(html, /<input[^>]*disabled=""[^>]*placeholder="Paste an image link/);
+    assert.match(html, /<input[^>]*disabled=""[^>]*placeholder="Paste a picture or page link/);
     assert.match(html, /Available on Growth/);
   } finally { account = { features: { 'studio.pinterest': true }, upsell: { 'studio.pinterest': 'Growth' } }; }
 });
