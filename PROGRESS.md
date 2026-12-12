@@ -2,9 +2,16 @@
 
 > Read at session start; update at every stop. Refresh _Status_, append _Decisions_ and _Known issues_, rewrite _Next session_. **The repository is public: write this as if a customer will read it.** No credentials, no infrastructure identifiers, nothing about vendors or prospects.
 
-**Last updated:** 2026-12-06 (frame views counted once, `fix/frame-views-counted-once` → `development`)
+**Last updated:** 2026-12-12 (brand addresses, `feat/brand-addresses` → `development`)
 
-**Latest (2026-12-06, `fix/frame-views-counted-once` → `development`, a small PR before S4 PR B):**
+**Latest (2026-12-12, `feat/brand-addresses` → `development`):**
+- **Each client team has its own address, `/brands/<market>/<brand>`** (owner decision, docs/brand-addresses.md): Home, worked as that brand. `global` is the brand's own id in the master list; another market is `<brand>-<market>`, the form the master list already uses. The company is whichever company owns the brand and the person may open (`openCompany`, as the switcher and `/?org=`), kept in the same cookies. No migration, no new table.
+- Signed out: sign in, then back to the address. Not theirs: their own workspace with the deep link's notice (a client never learns whether a brand exists). Staff: the code first, support access decides, and "No company in the Studio has that brand yet" for staff only.
+- The switcher goes Home from a brand address instead of reloading it.
+- **Tests:** `tests/brand-address.test.mjs` (the mapping, the open route for members, two companies, markets, refusals, staff with and without the code and support access, signed out; the page and the proxy).
+- **Owner steps:** the Studio's own domain, the redirect URLs and `STUDIO_PUBLIC_ORIGIN` (docs/brand-addresses.md; exact values in the PR body); the client's company and brand in the admin.
+
+**Earlier (2026-12-06, `fix/frame-views-counted-once` → `development`, a small PR before S4 PR B):**
 - **The day's allowance counts distinct views, not requests** (owner decision, docs/real-frames.md). A view is its reference (car, trim, colour, lighting, view, frame; the interior's look angle and size), hashed to 32 characters. Each view the Studio kept is recorded for the day in `studio.frame_views` (migration 0015, one row per company, day, environment and view; row level security as 0014). The same view again that day is free for the day and still counts towards the minute (60 a minute on every request). A new view is counted, then recorded once kept; two requests for the same new view at once each hold one of the day's views until one is recorded, the other gives its back. Until 0015 runs, every request counts, as before (said once in the log).
 - **An allowance of 0 refuses the day's first view in the statement itself** (`COUNT_FRAME_SQL`'s insert is guarded); `countFrame` already refused it before the statement.
 - **Generate reuses the view** in Key visual's live mode: it asks the configurator for its state (`sameState`, the adapter) and uses the frame already taken while the state is unchanged; any change takes the view again. `Capture.stateKey` and `View.stateKey` carry the state a frame was taken of.
