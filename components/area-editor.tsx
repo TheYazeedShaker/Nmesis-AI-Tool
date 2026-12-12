@@ -9,7 +9,7 @@ import {AreaEditRejected,areaEditRequest,checkAreaEdit} from '@/lib/area-request
 import {encode} from 'fast-png';
 import {areaSize,EDGE_BLENDING,featherSelection,contentAwareMatte,resolveAreaIntent,type AreaIntent} from '@/lib/area-edit';
 import {combineSelection,selectionBox,type SelectionMode,type SelectionBox} from '@/lib/selection';
-import {MASK_EDIT_MODEL,MASK_EDIT_UNAVAILABLE,type GoogleConnectionStatus} from '@/lib/image-models';
+import {MASK_EDIT_MODEL,MASK_EDIT_UNAVAILABLE,maskEditModel,type GoogleConnectionStatus} from '@/lib/image-models';
 import type {Visual} from '@/lib/studio';
 import {CreditCost,refreshCredits} from '@/components/credits';
 import {googleImageCost} from '@/lib/credits/words';
@@ -23,8 +23,8 @@ const blobOf=(canvas:HTMLCanvasElement)=>new Promise<Blob>((resolve,reject)=>{co
 // no provider or model, and offers no choice of either.
 // In a dialog, the dialog's title names the tool: `titled={false}` leaves out its own.
 export function AreaEditor({visual,onSaved,onBusy,titled=true}:{visual:Visual;onSaved:(visual:Visual)=>void;onBusy:(busy:boolean)=>void;titled?:boolean}){
- const [engine,setEngine]=useState<'checking'|'ready'|'unavailable'|'unknown'>('checking');
- async function checkEngine(){setEngine('checking');try{const r=await studioFetch('/api/google/connection',{cache:'no-store',signal:AbortSignal.timeout(15_000)});if(!r.ok)throw new Error('unavailable');const s=await r.json() as GoogleConnectionStatus;setEngine(s.connected||s.available?'ready':'unavailable')}catch{setEngine('unknown')}}
+ const [engine,setEngine]=useState<'checking'|'ready'|'unavailable'|'unknown'>('checking');const [maskModel,setMaskModel]=useState(MASK_EDIT_MODEL);
+ async function checkEngine(){setEngine('checking');try{const r=await studioFetch('/api/google/connection',{cache:'no-store',signal:AbortSignal.timeout(15_000)});if(!r.ok)throw new Error('unavailable');const s=await r.json() as GoogleConnectionStatus;setMaskModel(maskEditModel(s.connected?s.models:undefined));setEngine(s.connected||s.available?'ready':'unavailable')}catch{setEngine('unknown')}}
  useEffect(()=>{void checkEngine()},[]);
  const ready=engine==='ready';
  const rawCanvas=useRef<HTMLCanvasElement|null>(null);
@@ -146,7 +146,7 @@ export function AreaEditor({visual,onSaved,onBusy,titled=true}:{visual:Visual;on
   {error&&<p className="ds-error" role="alert"><AlertCircle aria-hidden="true"/>{error}</p>}
   {recovery&&<div><Button disabled={checking} busy={checking} icon={<RefreshCw aria-hidden="true"/>} onClick={()=>void recover()}>{checking?'Checking saved edit…':'Check edit status'}</Button></div>}
   {!busy&&!recovery&&<p className="ds-help" role="status">{!loaded?'Loading the original image…':!count?'Select an object or paint an orange area first.':prompt.trim().length<3?'Describe your change, or choose Remove object / Repair smudging.':'Ready. Generate makes one new version.'}</p>}
-  <div className="ds-row"><Button kind="primary" busy={busy} disabled={locked} icon={<Brush aria-hidden="true"/>} onClick={()=>void submit()}>{busy?'Editing your selection…':'Generate edit'}</Button><CreditCost cost={googleImageCost(MASK_EDIT_MODEL,'2048x1152')} provider="google"/></div>
+  <div className="ds-row"><Button kind="primary" busy={busy} disabled={locked} icon={<Brush aria-hidden="true"/>} onClick={()=>void submit()}>{busy?'Editing your selection…':'Generate edit'}</Button><CreditCost cost={googleImageCost(maskModel,'2048x1152')} provider="google"/></div>
   <p className="ds-help">Each edit is saved as a new version; the original is kept. Edits render at up to 2K and merge into the original at its full resolution (up to 4K).{visual.referenceMode==='match-inspiration'?' Inside the selection your description comes first; the rest of the inspiration match stays as it is.':''}</p>
  </section>
 }

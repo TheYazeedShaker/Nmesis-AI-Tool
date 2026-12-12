@@ -20,7 +20,7 @@ import {RefinementReferences,type RefinementReference} from '@/components/refine
 import {AreaEditor} from '@/components/area-editor';
 import {submitSmartImage} from '@/lib/smart-reference-client';
 import {SmartReviewView} from '@/components/smart-reference';
-import {addReference,clearPicked,removeReference,updateReference,useReferenceTray,type TrayItem} from '@/lib/reference-tray';
+import {addReference,clearPicked,removeReference,trayItems,updateReference,useReferenceTray,type TrayItem} from '@/lib/reference-tray';
 import {toolOpen} from '@/lib/tools';
 import {SharePanel} from '@/components/share/share-panel';
 import {UpscalePanel} from '@/components/upscale-panel';
@@ -95,7 +95,7 @@ export default function Studio(){
  useEffect(()=>()=>{pinVersion.current++;moodAbort.current?.abort();linkAbort.current?.abort()},[]);
  useEffect(()=>{if(!moodUpload)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=''};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[moodUpload]);
  // One reference, chosen by the person: nothing picked automatically stays, and a longer tray keeps its first.
- useEffect(()=>{clearPicked();const now=tray.filter(t=>!t.picked);if(now.length>1)addReference(now[0],{replace:true})/* eslint-disable-line react-hooks/exhaustive-deps -- once, on opening */},[]);
+ useEffect(()=>{clearPicked();const now=trayItems().filter(t=>!t.picked);if(now.length>1)addReference(now[0],{replace:true})/* eslint-disable-line react-hooks/exhaustive-deps -- once, on opening */},[]);
  const [directions,setDirections]=useState<Direction[]>(localDirections(DEFAULT_BRIEF,VIEWS[0].title));const [direction,setDirection]=useState(0);
  // Kept for the area editor's saved version (its own line); this screen always generates with OpenAI.
  const [,setProvider]=useState<ImageProvider>(PROVIDER);const [,setImageModel]=useState<string>(MODEL);
@@ -132,7 +132,7 @@ export default function Studio(){
   finally{if(linkAbort.current===controller){setLinking(false);linkAbort.current=null}}
  }
  async function autoGenerate(){
-  if(preparingRef.current||working.current||moodUpload||moodUploadError||linking)return;
+  if(preparingRef.current||working.current||moodUpload||linking)return;
   if(!status?.generation){setConnectionOpen(true);return}if(!reference&&!link.trim()){setError('Add a reference first: a picture that shows the look you want.');return}
   preparingRef.current=true;setPreparing(true);setError('');const version=captureVersion.current;const eightK=tier==='8k';
   setProgress({phase:'view',startedAt:Date.now(),fromView:true,eightK,ids:[]});
@@ -243,7 +243,7 @@ export default function Studio(){
     await wait(ENLARGE_CHECK_MS,signal);
     job=(await responseJson(await studioFetch('/api/topaz/jobs/'+encodeURIComponent(job.id),{method:'POST',signal:AbortSignal.any([signal,AbortSignal.timeout(110_000)])}))).job as TopazJob;
    }
-   if(job.status==='ready'&&job.visual){putImage(job.visual);setCurrentId(job.visual.id);return job.visual}
+   if(job.status==='ready'&&job.visual){const big=job.visual;putImage(big);setCurrentId(c=>c===visual.id?big.id:c);return big}
    throw new Error(job.error||'The enlargement could not finish.');
   }catch(e){if((e as Error).name!=='AbortError')setError('Your 4K image is saved. The 8K version didn’t finish: '+plainProviderText((e as Error).message)+' You can try again with Upscale.');return null}
   finally{if(enlarging.current===controller)enlarging.current=null;refreshCredits()}
@@ -355,9 +355,9 @@ export default function Studio(){
  </>;
 
  const resultActions=ready&&<>
-  {can('studio.area_edit')?<Button size="sm" kind="quiet" aria-pressed={areaOpen} icon={<Scissors aria-hidden="true"/>} disabled={areaBusy||readingReferences||busy} onClick={()=>{setAreaOpen(!areaOpen);setUpscaleOpen(false)}}>Mask edit {meta(areaCost)}</Button>:<span className="ds-row">Mask edit <UpsellChip feature="studio.area_edit" account={account}/></span>}
+  {can('studio.area_edit')?<Button size="sm" kind="quiet" aria-pressed={areaOpen} icon={<Scissors aria-hidden="true"/>} disabled={areaBusy||readingReferences||busy||enlargingNow} onClick={()=>{setAreaOpen(!areaOpen);setUpscaleOpen(false)}}>Mask edit {meta(areaCost)}</Button>:<span className="ds-row">Mask edit <UpsellChip feature="studio.area_edit" account={account}/></span>}
   {can('studio.upscale')?<Button size="sm" icon={<ZoomIn aria-hidden="true"/>} disabled={areaBusy||readingReferences||busy||enlargingNow} onClick={()=>{setUpscaleOpen(true);setAreaOpen(false)}}>Upscale {meta(upscaleFrom,true)}</Button>:<span className="ds-row">Upscale <UpsellChip feature="studio.upscale" account={account}/></span>}
-  <Button size="sm" icon={<Wand2 aria-hidden="true"/>} disabled={busy||areaBusy||!mayChange} onClick={openRefine}>Refine {meta(refineUnit)}</Button>
+  <Button size="sm" icon={<Wand2 aria-hidden="true"/>} disabled={busy||areaBusy||enlargingNow||!mayChange} onClick={openRefine}>Refine {meta(refineUnit)}</Button>
   {/* Film is Coming soon (lib/tools.ts): its button shows again when the tool opens. */}
   {toolOpen('films')&&<Button size="sm" icon={<Film aria-hidden="true"/>} busy={creatingFilm} disabled={areaBusy||readingReferences||busy} onClick={()=>void createLaunchFilm()}>Launch film</Button>}
  </>;
@@ -448,7 +448,7 @@ export default function Studio(){
    stage={<>{carStage}{resultStage}</>}
    history={<div className="kv-history" data-reserve={!historyLoaded||undefined}>{historyError&&<p className="ds-error" role="alert">{historyError}</p>}<VersionStrip versions={versions} current={stage==='result'?shown?.id||null:null} onPick={pickVersion}/></div>}
    settings={settings}
-   cost={cost} verb={generateVerb} busy={working8k||linking} onGenerate={startGenerate} blocked={blocked}
+   cost={cost} verb={generateVerb} busy={working8k||linking||areaBusy} onGenerate={startGenerate} blocked={blocked}
    why={whyNot}/>
 
   <Viewer items={viewing?.items||[]} index={viewing?viewing.index:null} onIndex={i=>setViewing(v=>v&&{...v,index:i})} onClose={()=>setViewing(null)}
