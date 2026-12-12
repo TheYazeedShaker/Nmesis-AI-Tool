@@ -24,7 +24,7 @@ const PASSWORD='local-test-password-0123456789';
 // Stands in for hosted Supabase's SQL-editor user (not a superuser; CREATEROLE).
 const SETUP_ROLE='studio_setup_test';
 const TABLES=['film_budgets','films','swap_jobs','storyboards','image_jobs','topaz_jobs','staff_access_log','folders','folder_items','library_items'];
-const MIGRATIONS=['0001_studio.sql','0002_accounts_access.sql','0003_credits.sql','0004_environment.sql','0005_trash.sql','0006_folders.sql','0007_library_index.sql','0008_alert_recipients.sql','0009_library_backfills.sql','0010_brand_kits.sql','0011_shares.sql','0012_designs.sql','0013_brand_fonts.sql','0014_frame_counts.sql','0015_frame_views.sql'];
+const MIGRATIONS=['0001_studio.sql','0002_accounts_access.sql','0003_credits.sql','0004_environment.sql','0005_trash.sql','0006_folders.sql','0007_library_index.sql','0008_alert_recipients.sql','0009_library_backfills.sql','0010_brand_kits.sql','0011_shares.sql','0012_designs.sql','0013_brand_fonts.sql','0014_frame_counts.sql','0015_frame_views.sql','0016_usage_counts.sql'];
 // Client work, filtered by environment (0004); the holds and the staff log record it.
 // The tables 0004 scoped (they existed before it); 0006 adds folders scoped the same way from the start.
 const SCOPED_0004=['films','swap_jobs','storyboards','image_jobs','topaz_jobs','film_budgets'];
@@ -41,6 +41,8 @@ MARKS.push('brand_fonts');
 MARKS.push('frame_counts');
 // 0015 (which views each company took today, so the day counts distinct views): company records, scoped and RLS-checked like client work.
 MARKS.push('frame_views');
+// 0016 (uploads and generations per company per day, beyond credits): company records, scoped and RLS-checked like client work.
+MARKS.push('usage_counts');
 const RECORDED=['credit_holds','staff_access_log'];
 // The environment these tests run as: no VERCEL_ENV, not production.
 const ENV='development';
@@ -370,6 +372,11 @@ test('record_usage: allowance first, then packs soonest-expiring first, expired 
   assert.equal(Number((await balanceOf(org)).total),25);
   // The company's own key: 0 credits, provider "own key".
   assert.equal(Number((await record(0,'hold-record-0002','own key'))[0].charged),0);
+  // Work on the company's own key today: its credits on the real provider, no provider cost for Nmesis, marked in the details.
+  assert.equal(Number((await app`select accounts.record_usage(${org}::uuid,${USER_C},'studio.key_visuals',3::numeric,'openai',null,'hold-record-0010','{"action":"Key visual","own_key":true}'::jsonb) as charged`)[0].charged),3);
+  assert.equal(Number((await balanceOf(org)).total),22,'own-key work counts against the balance');
+  const [ownWork]=await admin`select -credits::int as credits, provider_cost_usd, details->>'own_key' as own from accounts.usage_ledger where org_id=${org} and ref='hold-record-0010'`;
+  assert.deepEqual({...ownWork},{credits:3,provider_cost_usd:null,own:'true'});
   for(const [why,run] of [['own key with credits',()=>record(5,'hold-record-0003','own key')],['fractional credits',()=>record(1.5,'hold-record-0004')],['negative credits',()=>record(-1,'hold-record-0005')],['unknown provider',()=>record(1,'hold-record-0006','somewhere')],['actor not a user id',()=>record(1,'hold-record-0007','openai','someone')],['feature outside the Studio',()=>record(1,'hold-record-0008','openai',USER_C,'configurator.cars_max')],['bad reference',()=>record(1,'x')]])
    await assert.rejects(run,/record_usage:/,why);
   // The Studio role reaches the ledger only through the function and the views.
@@ -860,5 +867,50 @@ test('frame views (0015): the same view at once is counted once; distinct views 
   assert.deepEqual(rows.map(r=>[r.environment,r.org_id,r.n]),[['preview',ORG_A,1],['production',ORG_A,5],['production',ORG_B,2]]);
   // The table holds its shape whatever writes it.
   await assert.rejects(()=>a.prepare(KEEP_VIEW_SQL).bind(ORG_A,day,'not-a-key',now).first(),/frame_views_shape_ck/);
+ }finally{await sql.end({timeout:5})}
+});
+// ── Upload and generation limits (0016): per company, day and kind, beyond credits ─────────────
+test('usage counts (0016): requests at once never pass the allowance or the bytes; a company counts and sees only its own; staff count against the client; Preview counts apart',{skip},async()=>{
+ await setup();
+ await admin.unsafe('delete from studio.usage_counts');
+ const {countUsage,giveBackUsage,UsageLimitError,generationDayMessage,COUNT_USAGE_SQL,usageDay,usageMinute}=await import('../lib/usage-limits.ts');
+ process.env.DATABASE_POOL_MAX='24';const sql=connect(appUrl);delete process.env.DATABASE_POOL_MAX;
+ const prod=new StudioDatabase(sql,null,'production'),prev=new StudioDatabase(sql,null,'preview');
+ const a=prod.forUser(USER_A),b=prod.forUser(USER_B),staff=prod.forUser(STAFF);
+ const now=Date.UTC(2026,11,12,12,0,0),day=usageDay(now),log=()=>{};
+ const gen={exempt:false,perDay:5,perMinute:60,bytesPerDay:Number.MAX_SAFE_INTEGER},up={exempt:false,perDay:100,perMinute:100,bytesPerDay:10_000_000};
+ const counts=async db=>(await db.prepare('SELECT org_id,kind,used,bytes FROM usage_counts ORDER BY org_id,kind').all()).results.map(r=>({...r,bytes:Number(r.bytes)}));
+ try{
+  // 20 generations at once against an allowance of 5: exactly 5 are counted; the rest hear the day's sentence.
+  const all=await Promise.allSettled(Array.from({length:20},()=>countUsage(a,ORG_A,'generation',gen,{now,log})));
+  assert.equal(all.filter(r=>r.status==='fulfilled').length,5);
+  for(const r of all.filter(r=>r.status==='rejected'))assert.ok(r.reason instanceof UsageLimitError&&r.reason.status===429&&r.reason.message===generationDayMessage(5),String(r.reason));
+  assert.deepEqual(all.filter(r=>r.status==='fulfilled').map(r=>r.value.used).sort(),[1,2,3,4,5]);
+  // 20 uploads of 1 MB at once against 10 MB a day: exactly 10 fit.
+  const files=await Promise.allSettled(Array.from({length:20},()=>countUsage(a,ORG_A,'upload',up,{bytes:1_000_000,now,log})));
+  assert.equal(files.filter(r=>r.status==='fulfilled').length,10);
+  for(const r of files.filter(r=>r.status==='rejected'))assert.ok(r.reason instanceof UsageLimitError&&r.reason.limit==='bytes',String(r.reason));
+  assert.deepEqual(await counts(a),[{org_id:ORG_A,kind:'generation',used:5,bytes:0},{org_id:ORG_A,kind:'upload',used:10,bytes:10_000_000}]);
+  // Another company sees none of it, can't change it and can't count into it.
+  assert.deepEqual(await counts(b),[]);
+  assert.equal((await b.prepare('UPDATE usage_counts SET used=0 WHERE org_id=?').bind(ORG_A).run()).meta.changes,0,'not reset by another company');
+  assert.equal((await b.prepare('DELETE FROM usage_counts WHERE org_id=?').bind(ORG_A).run()).meta.changes,0,'not deleted by another company');
+  await assert.rejects(()=>b.prepare(COUNT_USAGE_SQL).bind(ORG_A,day,'generation',1,0,usageMinute(now),1,now,5,1,5,0,1,5,1,60).first(),/row-level security/,'not counted into another company');
+  // Staff working inside a client count against that client.
+  assert.equal((await countUsage(b,ORG_B,'generation',gen,{now,log})).used,1);
+  assert.equal((await countUsage(staff,ORG_B,'generation',gen,{now,log})).used,2);
+  // A generation the credits refused goes back to the day.
+  const back=await countUsage(b,ORG_B,'generation',gen,{now:now+1,log});assert.equal(back.used,3);
+  await giveBackUsage(b,ORG_B,back,log);
+  assert.equal((await counts(b)).find(r=>r.kind==='generation').used,2);
+  // Preview counts apart.
+  const previewA=prev.forUser(USER_A);
+  assert.deepEqual(await counts(previewA),[]);
+  assert.equal((await countUsage(previewA,ORG_A,'generation',gen,{now,log})).used,1);
+  const rows=await admin`select environment, org_id, kind, used from studio.usage_counts order by environment, org_id, kind`;
+  assert.deepEqual(rows.map(r=>[r.environment,r.org_id,r.kind,r.used]),[['preview',ORG_A,'generation',1],['production',ORG_A,'generation',5],['production',ORG_A,'upload',10],['production',ORG_B,'generation',2]]);
+  // The table holds its shape whatever writes it.
+  await assert.rejects(()=>a.prepare("UPDATE usage_counts SET used=-1 WHERE org_id=?").bind(ORG_A).run(),/usage_counts_shape_ck/);
+  await assert.rejects(()=>a.prepare('INSERT INTO usage_counts(org_id,day,kind,used,bytes,minute,minute_used,updated_at) VALUES(?,?,?,1,0,1,1,1)').bind(ORG_A,day,'download').run(),/usage_counts_shape_ck/);
  }finally{await sql.end({timeout:5})}
 });

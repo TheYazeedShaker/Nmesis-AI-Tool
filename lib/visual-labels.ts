@@ -5,7 +5,7 @@ import type {Visual} from './studio';
 // details.
 export function visualToolLabel(v:Pick<Visual,'lineup'|'areaEdit'|'upscale'>):string{
  if(v.upscale)return 'Upscale';
- if(v.areaEdit)return 'Area edit';
+ if(v.areaEdit)return 'Mask edit';
  if(v.lineup)return 'Line-up';
  return 'Key visual';
 }

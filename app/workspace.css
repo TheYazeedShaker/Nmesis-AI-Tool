@@ -46,33 +46,53 @@
   .workspace-count { flex-basis: 100%; margin-left: 0; }
 }
 
-/* Projects: folder cards with covers. */
-.workspace-folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: var(--ds-space-16); }
+/* Projects: each folder drawn as a folder (FolderArt in components/workspace/projects.tsx): its back
+   and tab, up to three of its newest pictures standing in it on paper, fanned with the newest in front,
+   and its front over their lower edge; its name and count under it, its "…" beside them. The library's
+   tile grid (220px; two across on a phone). The drawing is one 4:3 box, so the SVGs never stretch. */
+.workspace-folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: var(--ds-space-16); }
+@media (max-width: 480px) { .workspace-folders { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ds-space-8); } }
 .workspace-folder { position: relative; min-width: 0; }
 .workspace-folder-link {
-  display: flex; flex-direction: column; gap: var(--ds-space-12); padding: var(--ds-space-12);
-  border: var(--ds-border-width) solid var(--ds-border); border-radius: var(--ds-radius); background: var(--ds-panel);
-  color: inherit; text-decoration: none; min-width: 0;
+  display: flex; flex-direction: column; gap: var(--ds-space-8); padding: var(--ds-space-8);
+  border-radius: var(--ds-radius); color: inherit; text-decoration: none; min-width: 0;
+  transition: background-color var(--ds-dur-fast) var(--ds-ease);
 }
-.workspace-folder-link:hover { box-shadow: var(--ds-shadow-2); }
-.workspace-folder-covers {
-  display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; gap: var(--ds-space-4);
-  aspect-ratio: 16 / 10; border-radius: var(--ds-radius-sm); overflow: hidden; background: var(--ds-media-bg); place-items: center; color: var(--ds-muted);
+.workspace-folder-link:hover { background: var(--ds-panel-hover); }
+.workspace-folder-art { position: relative; display: block; aspect-ratio: 4 / 3; isolation: isolate; }
+.workspace-folder-back, .workspace-folder-front { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+.workspace-folder-back { fill: var(--ds-folder-back); }
+.workspace-folder-front { fill: var(--ds-folder-front); filter: drop-shadow(0 calc(var(--ds-space-2) * -1) var(--ds-space-4) var(--ds-folder-shade)); }
+.workspace-folder-shine { fill: none; stroke: var(--ds-folder-shine); stroke-width: var(--ds-border-width); vector-effect: non-scaling-stroke; }
+/* A picture on its paper: 16:10, its lower part inside the folder. Slot 0 is the newest. */
+.workspace-folder-paper {
+  --folder-tilt: 0deg; --folder-lift: 0%;
+  position: absolute; left: 22%; top: 8%; width: 56%; aspect-ratio: 16 / 10; overflow: hidden;
+  border: var(--ds-space-2) solid var(--ds-folder-paper); border-radius: var(--ds-radius-xs);
+  background: var(--ds-folder-paper); box-shadow: var(--ds-shadow-1);
+  transform: translateY(var(--folder-lift)) rotate(var(--folder-tilt)); transform-origin: 50% 100%;
+  transition: transform var(--ds-dur) var(--ds-ease);
 }
-.workspace-folder-covers > img { width: 100%; height: 100%; object-fit: cover; }
-.workspace-folder-covers > img:first-child { grid-row: span 2; }
-.workspace-folder-covers > img:only-child { grid-column: span 2; }
-.workspace-folder-covers > svg { grid-column: span 2; grid-row: span 2; width: var(--ds-space-32); height: var(--ds-space-32); }
-.workspace-folder-meta { display: flex; flex-direction: column; gap: var(--ds-space-2); min-width: 0; padding-right: var(--ds-space-40); }
-.workspace-folder-menu { position: absolute; right: var(--ds-space-12); bottom: var(--ds-space-12); }
+.workspace-folder-paper > img { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--ds-media-bg); }
+.workspace-folder-art[data-papers="3"] .workspace-folder-paper[data-slot="1"] { left: 8%; top: 13%; --folder-tilt: -8deg; }
+.workspace-folder-art[data-papers="3"] .workspace-folder-paper[data-slot="2"] { left: 36%; top: 11%; --folder-tilt: 7deg; }
+.workspace-folder-art[data-papers="2"] .workspace-folder-paper[data-slot="0"] { left: 30%; --folder-tilt: 4deg; }
+.workspace-folder-art[data-papers="2"] .workspace-folder-paper[data-slot="1"] { left: 12%; top: 12%; --folder-tilt: -6deg; }
+/* Pointed at or focused: the pictures rise a little out of the folder. */
+.workspace-folder-link:hover .workspace-folder-paper, .workspace-folder-link:focus-visible .workspace-folder-paper { --folder-lift: -8%; }
+.workspace-folder-meta { display: flex; flex-direction: column; gap: var(--ds-space-2); min-width: 0; padding: 0 var(--ds-space-4); }
+/* Room for the "…" beside the words (a 30px button; 44px on touch). */
+.workspace-folder[data-menu] .workspace-folder-meta { padding-right: calc(var(--ds-control-h-sm) + var(--ds-space-8)); }
+.workspace-folder-menu { position: absolute; right: var(--ds-space-8); bottom: var(--ds-space-8); }
 
 /* One folder. */
 .workspace-crumbs ol { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ds-space-4); margin: 0 0 var(--ds-space-16); padding: 0; list-style: none; min-width: 0; }
 .workspace-crumbs li { display: inline-flex; align-items: center; gap: var(--ds-space-4); min-width: 0; color: var(--ds-muted); }
 .workspace-crumbs li[aria-current="page"] { color: var(--ds-text-strong); font-weight: var(--ds-weight-medium); }
 .workspace-crumbs svg { width: var(--ds-icon); height: var(--ds-icon); }
-.workspace-subfolders { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-8); margin-bottom: var(--ds-space-24); }
-.workspace-subfolders .ds-chip { text-decoration: none; }
+/* The library's Everything, and a folder, open with their folders, drawn as folders (components/workspace/folder-art.tsx). */
+.workspace-library-folders { display: flex; flex-direction: column; gap: var(--ds-space-8); margin-bottom: var(--ds-space-24); min-width: 0; }
+.workspace-library-folders-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ds-space-12); }
 .workspace-folder-page { min-width: 0; }
 .workspace-move-list { display: flex; flex-direction: column; gap: var(--ds-space-2); }
 

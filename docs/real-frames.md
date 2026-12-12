@@ -9,8 +9,9 @@ no tab capture and no crop any more, in Key visual, Line-up, Swap and Storyboard
 1. The live frame loads the configurator with `?studio=1` (`studioFrameUrl`, `lib/configurators.ts`).
    The configurator then posts `studio:ready` (once) and answers every `studio:getState` with
    `studio:state`, to the Studio's origin only.
-2. "Use this view" (and Generate in Key visual's live mode) asks the frame for its state, waits up to
-   1.5 s, and takes the last state **that frame** sent (`components/editor/iframe-configurator.ts`).
+2. "Use this view" (Swap, Line-up, Story) and Generate in Key visual (which has no "Use this view": it takes the
+   view itself) ask the frame for its state, wait up to
+   1.5 s, and take the last state **that frame** sent (`components/editor/iframe-configurator.ts`).
    Messages from another origin or another window are ignored.
 3. The page sends that state to `POST /api/frames/current` (`app/api/frames/current/route.ts`):
    - sign-in, company and plan first (`context`; viewers are read-only);
@@ -93,7 +94,7 @@ A frame is the configurator's own picture, so its file need not be kept: it can 
   (docs/s3-setup.md, section 8). Frames kept before this change stay under `images/` and
   `originals/`; nothing is moved or back-filled.
 - **The reference:** brand, model, trim, colour, lighting, view, frame index (and the interior's
-  scene, yaw, pitch, field of view and size), kept as each frame file's S3 metadata. Every
+  scene, yaw, pitch, field of view and visible size), kept as each frame file's S3 metadata. Every
   generation that used a frame (Key visual, Line-up, Swap, Story, with OpenAI, Google or Higgsfield)
   stores `frames: [{id, reference}]` on its record, read on the server from the frame's own file,
   never from the request.
@@ -110,38 +111,40 @@ A frame is the configurator's own picture, so its file need not be kept: it can 
 
 ## The interior
 
-The configurator's interior is a 360° panorama in its own viewer, not a frame in a sequence. Today:
+The configurator's interior is a 360° panorama in its own viewer, not a frame in a sequence. The Studio
+takes **the view the person is looking at** (owner, 2026-12-12):
 
-- `studio:state` carries **no** yaw, pitch or field of view (its whitelist is brand, model, trim,
-  colour, lighting, view, frameIndex, frameCount, interaction, variant);
-- the frame endpoint answers `view: "interior"` with **422** (it does not return the panorama).
+1. on the interior, `studio:state` carries the scene and the look angle: `scene`, `yaw`, `pitch`,
+   `hfov`, `viewWidth`, `viewHeight` (`INTERIOR_FIELDS`, `lib/studio-frame.ts`; checked field by field,
+   angles to two decimals, yaw in −180…180; `frameIndex` may be left out there and is then 1);
+2. the route forwards only the scene (with the car, trim, colour and lighting) to the frame endpoint,
+   which answers with that scene's full equirectangular panorama (2:1; PNG, AVIF or JPEG);
+3. the server draws exactly the visible view out of it (`panoramaView`: the viewer's rectilinear
+   projection, yaw then pitch, the vertical field from the visible aspect, bilinear, across the ±180°
+   seam, with sharp), at the visible aspect and the panorama's own detail: long side at least 1920 px
+   where that is at most twice the panorama's detail, never under 1024 or over 3840 (`interiorSize`);
+4. that picture is kept and used like any frame: the same limits, the same storage and expiry, the
+   reference with the scene and look angle, Generate taking the current view (and reusing it while
+   the configurator still shows the same angle), Line-up, Swap and Storyboard adding it as a car view.
+   Its label is the scene ("Interior · front seat").
 
-So the Studio does not guess: on the interior, "Use this view" says
-"The interior view can't be taken from the configurator yet. Turn to the outside of the car, then
-use this view." The projection from the panorama to the visible view is built
-(`panoramaView`, `lib/studio-frame.ts`) behind `INTERIOR_FROM_PANORAMA`, which stays `false`.
+**The fallback.** A configurator that sends the interior without these fields, or whose endpoint still
+answers the interior with 422, is not guessed at: the person reads "The interior view isn't connected
+to the Studio yet, so take the view from the outside of the car." Nothing is counted for a state
+without the fields, and the configurator is not asked.
 
-### Follow-up for the configurator repository
+**The contract for configurators** (the exact `postMessage` fields, a reference snippet for a
+Pannellum-like viewer, and what the endpoint returns for `view: "interior"`) is in
+`docs/configurator-interior-bridge.md`. Tests: `tests/real-frames.test.mjs` (validation, the size,
+the projection at known directions, the seam, the fallback) and `tests/accounts-access.test.mjs` (V9,
+the route end to end).
 
-1. Add these fields to `studio:state` on the interior view (`studio-bridge.js` whitelist and the
-   page's `__nmesisStudioState()`), read from the panorama viewer at the moment of the message:
-
-   | Field | Type | From | Meaning |
-   | --- | --- | --- | --- |
-   | `scene` | string | the viewer's current scene id | which panorama (for example the front or back seat) |
-   | `yaw` | number, degrees | `viewer.getYaw()` | 0 is the panorama's centre column; positive turns right |
-   | `pitch` | number, degrees | `viewer.getPitch()` | positive looks up |
-   | `hfov` | number, degrees | `viewer.getHfov()` | the horizontal field of view |
-   | `viewWidth` | integer, CSS px | the viewer container's width | with `viewHeight`, the visible aspect |
-   | `viewHeight` | integer, CSS px | the viewer container's height | |
-
-   If a scene's panorama is not a full sphere, also send its `haov`, `vaov` and `vOffset`
-   (the Studio assumes 360 × 180 today).
-2. Make `POST /api/studio/frame` answer `view: "interior"` with that scene's panorama file
-   (the same bucket order, `X-Frame-Size` as for the other views) instead of 422.
-3. Then, in the Studio: turn `INTERIOR_FROM_PANORAMA` on in `lib/studio-frame.ts`, compare one
-   rendered view against the configurator at a few angles, and adjust the yaw sign if the viewer's
-   convention differs from the one above.
+**Nothing works today without the configurator's change** (checked 2026-12-12). The configurator is on
+another origin, so the Studio can't read its viewer; its `studio:state` says nothing about the scene or
+the angle, and its endpoint refuses the interior. The Studio reads only the car's settings and exterior
+manifest from the configurator; even with a panorama's address, it could only draw a guessed angle,
+not the person's view, or ask the person to choose the angle again in a second viewer of its own.
+Neither is the view the person is on, so the Studio waits for the two small changes above.
 
 ### Also for the configurator
 

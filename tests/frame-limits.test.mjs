@@ -93,12 +93,13 @@ test('when both are reached the day is said; a view the configurator didn’t se
  assert.equal(rows(db).filter(r=>r.org_id==='org-x').length,0);
 });
 
-test('migrations 0014 and 0015 follow 0013, one file each, and the Postgres test applies them last',()=>{
+test('migrations 0014 and 0015 follow 0013, one file each, and the Postgres test applies them in order',()=>{
  const names=readdirSync(new URL('../supabase/migrations/',import.meta.url)).filter(n=>/^\d{4}_/.test(n)).sort();
- assert.deepEqual(names.slice(-3),['0013_brand_fonts.sql','0014_frame_counts.sql','0015_frame_views.sql']);
+ const at=names.indexOf('0013_brand_fonts.sql');
+ assert.deepEqual(names.slice(at,at+3),['0013_brand_fonts.sql','0014_frame_counts.sql','0015_frame_views.sql']);
  for(const n of ['0014_','0015_'])assert.equal(names.filter(m=>m.startsWith(n)).length,1,n);
  const pg=readFileSync(new URL('./postgres.test.mjs',import.meta.url),'utf8');
- assert.match(pg,/'0013_brand_fonts\.sql','0014_frame_counts\.sql','0015_frame_views\.sql'\]/);
+ assert.match(pg,/'0013_brand_fonts\.sql','0014_frame_counts\.sql','0015_frame_views\.sql'[,\]]/);
  for(const t of ['frame_counts','frame_views'])assert.match(pg,new RegExp(`MARKS\\.push\\('${t}'\\)`),'checked with the other company records: environment, org_id, forced row level security, nothing for the API roles');
 });
 

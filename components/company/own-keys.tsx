@@ -14,7 +14,8 @@ import {api} from './api';
 // Company settings → Own keys, for companies whose plan includes their own
 // provider keys (studio.own_keys). The connection dialogs are the tools' own;
 // they moved here from the tools' "More actions" menus. With a key connected,
-// that provider's work is billed to the company's account and costs 0 credits.
+// that provider's work is billed to the company's account and still counts
+// against its monthly credits.
 type Which='openai'|'google'|'video'|null;
 export function OwnKeysSection(){
  const [status,setStatus]=React.useState<ConnectionStatus|null>(null),[google,setGoogle]=React.useState<GoogleConnectionStatus|null>(null),[video,setVideo]=React.useState<VideoConnection|null>(null);
@@ -45,7 +46,7 @@ export function OwnKeysSection(){
   {key:'video',name:'Higgsfield',what:'Films, car swaps and Higgsfield images',connected:video?video.connected:null},
  ];
  return <Section title="Own keys">
-  <p className="settings-line">Your plan includes your own provider keys. With a key connected, that work is billed to your own account and costs 0 credits; without it, Nmesis provides the AI and your company spends credits.</p>
+  <p className="settings-line">Your plan includes your own provider keys. With a key connected, that work is billed to your own account; without it, Nmesis provides the AI. Either way, the work counts against your company’s monthly credits.</p>
   {problem&&<p className="ds-error" role="alert">{problem}</p>}
   <ul className="keys-list">
    {rows.map(r=><li key={r.key} className="keys-row">

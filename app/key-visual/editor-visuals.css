@@ -28,3 +28,129 @@
 .editor-visuals-crop > img { width: 100%; height: 100%; object-fit: fill; display: block; user-select: none; }
 .editor-visuals-crop-selection { position: absolute; pointer-events: none; border: var(--ds-space-2) solid var(--ds-ring); box-shadow: 0 0 0 100vmax var(--ds-media-shade); }
 .editor-visuals-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--ds-space-64) * 1.5)), 1fr)); gap: var(--ds-space-12); }
+
+/* ─── Key visual, the owner's pass (2026-12-12) ───────────────────────────── */
+
+/* The one reference (components/editor/kv-reference.tsx): the picture opens full
+   screen; Replace and Remove sit under it, each a full-height button. */
+.kv-ref { display: flex; flex-direction: column; gap: var(--ds-space-8); min-width: 0; }
+.kv-ref-open { position: relative; display: block; width: 100%; aspect-ratio: 16 / 10; padding: 0; border: var(--ds-border-width) solid var(--ds-border); border-radius: var(--ds-radius-md); overflow: hidden; background: var(--ds-media-bg); cursor: zoom-in; }
+.kv-ref-open > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.kv-ref-open:focus-visible { outline: var(--ds-focus-width) solid var(--ds-ring); outline-offset: var(--ds-space-2); }
+.kv-ref-hint { position: absolute; right: var(--ds-space-8); bottom: var(--ds-space-8); display: inline-flex; align-items: center; gap: var(--ds-space-4); padding: var(--ds-space-4) var(--ds-space-8); border-radius: var(--ds-radius-pill); background: var(--ds-media-shade); color: var(--ds-on-media); font-size: var(--ds-text-xs); line-height: var(--ds-leading-xs); }
+.kv-ref-hint > svg { width: var(--ds-space-12); height: var(--ds-space-12); flex: none; }
+.kv-ref-meta { display: flex; flex-direction: column; gap: var(--ds-space-2); min-width: 0; font-size: var(--ds-text-sm); }
+.kv-ref-actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-8); }
+.kv-ref .ds-help { margin: 0; }
+
+/* Quality: the lock sits before a tier that isn't on the plan. */
+.kv-tier-name { display: inline-flex; align-items: center; gap: var(--ds-space-4); font-weight: var(--ds-weight-semibold); }
+.kv-tier-name > svg { width: var(--ds-space-12); height: var(--ds-space-12); flex: none; }
+
+/* The result: the picture is a button that opens it full screen, and its own
+   actions sit right under it in one row of real buttons (never faint links). */
+.kv-result { position: relative; }
+.kv-result-open { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: var(--ds-radius); background: none; cursor: zoom-in; line-height: 0; }
+.kv-result-open > img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--ds-radius); border: var(--ds-border-width) solid var(--ds-border); background: var(--ds-media-bg); display: block; }
+.kv-result-open:focus-visible { outline: var(--ds-focus-width) solid var(--ds-ring); outline-offset: var(--ds-space-2); }
+.kv-result-open > .kv-ref-hint { line-height: var(--ds-leading-xs); opacity: 0; transition: opacity var(--ds-dur-fast) var(--ds-ease); }
+.kv-result-open:hover > .kv-ref-hint, .kv-result-open:focus-visible > .kv-ref-hint { opacity: 1; }
+@media (hover: none) { .kv-result-open > .kv-ref-hint { opacity: 1; } }
+.kv-result-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-8); padding: var(--ds-space-8); border: var(--ds-border-width) solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-panel); }
+/* Quiet buttons here (Area edit is another screen's line) read as the others do. */
+.kv-result-actions .ds-btn.quiet { background: var(--ds-btn-bg); border-color: var(--ds-btn-edge); color: var(--ds-btn-text); }
+.kv-result-actions .ds-btn.quiet:hover { background: var(--ds-btn-bg-hover); border-color: var(--ds-btn-edge-hover); }
+.kv-result-actions .ds-btn.quiet:is(:disabled, [aria-disabled="true"]) { background: var(--ds-btn-disabled-bg); border-color: var(--ds-btn-disabled-edge); color: var(--ds-btn-disabled-text); }
+.kv-result-actions .ds-btn[aria-pressed="true"] { background: var(--ds-selected-bg); border-color: var(--ds-ring); color: var(--ds-selected-text); }
+.kv-result-actions > .ds-row { gap: var(--ds-space-4); font-size: var(--ds-text-sm); color: var(--ds-text); }
+.kv-result-actions-end { margin-left: auto; display: inline-flex; gap: var(--ds-space-8); }
+.editor-visuals-result .editor-result figcaption { flex-wrap: wrap; }
+/* Desktop: the picture is the largest 16:9 that leaves room for its caption and its actions. */
+@media (min-width: 769px) {
+  .editor-stage-main .editor-visuals-result .editor-result { width: min(100cqw, 1040px, calc((100cqh - var(--ds-space-64) * 2) * 16 / 9)); }
+  /* The versions strip only takes room when there are versions to show. */
+  .ds-canvas-stage > .editor-stage > .editor-stage-history.editor-stage-history:has(> .kv-history:not([data-reserve])) { min-height: 0; }
+}
+@media (max-width: 768px) {
+  /* Phone: one full-width row per action, Edit and Download side by side, so the stack reads as a list. */
+  .kv-result-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .kv-result-actions-end { margin-left: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kv-result-actions .ds-btn { min-height: var(--ds-tap-phone); width: 100%; }
+}
+
+/* Generation progress (components/editor/kv-progress.tsx): the real steps, in
+   place of the picture or over it. No percentage: the generation reports none. */
+.editor-visuals-car { position: relative; }
+.kv-progress { position: relative; display: grid; place-items: center; width: min(100%, 1040px); aspect-ratio: 16 / 9; border-radius: var(--ds-radius); overflow: hidden; background: var(--ds-media-bg); border: var(--ds-border-width) solid var(--ds-border); }
+.kv-progress[data-overlay] { position: absolute; inset: 0; width: auto; aspect-ratio: auto; border: 0; background: var(--ds-scrim); z-index: var(--ds-z-raised); }
+.kv-progress-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.35; filter: saturate(0.6); }
+.kv-progress-shimmer { position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, var(--ds-skeleton-shine) 50%, transparent 70%); background-size: 250% 100%; animation: kv-shimmer calc(var(--ds-dur-loop) * 3) linear infinite; }
+@keyframes kv-shimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+.kv-progress-card { position: relative; display: flex; flex-direction: column; gap: var(--ds-space-8); width: min(calc(100% - var(--ds-space-32)), calc(var(--ds-space-64) * 6)); padding: var(--ds-space-16); border: var(--ds-border-width) solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-panel); color: var(--ds-text); box-shadow: var(--ds-shadow-2); }
+.kv-progress-head { display: flex; align-items: center; gap: var(--ds-space-8); font-size: var(--ds-text-md); }
+.kv-progress-head > b { flex: 1 1 auto; min-width: 0; font-weight: var(--ds-weight-semibold); }
+.kv-progress-time { flex: none; font-variant-numeric: tabular-nums; color: var(--ds-muted); font-size: var(--ds-text-sm); }
+.kv-progress-note { color: var(--ds-muted); font-size: var(--ds-text-sm); line-height: var(--ds-leading-sm); }
+.kv-progress-steps { display: flex; flex-wrap: wrap; gap: var(--ds-space-4) var(--ds-space-12); margin: 0; padding: 0; list-style: none; font-size: var(--ds-text-xs); color: var(--ds-muted); }
+.kv-progress-steps > li { display: inline-flex; align-items: center; gap: var(--ds-space-4); }
+.kv-progress-steps > li[data-state="current"] { color: var(--ds-text); font-weight: var(--ds-weight-semibold); }
+.kv-progress-steps > li[data-state="done"] { color: var(--ds-text); }
+.kv-progress-dot { display: inline-grid; place-items: center; width: var(--ds-space-12); height: var(--ds-space-12); border-radius: var(--ds-radius-round); border: var(--ds-border-width) solid var(--ds-border-strong); }
+.kv-progress-dot > svg { width: var(--ds-space-8); height: var(--ds-space-8); }
+.kv-progress-steps > li[data-state="done"] > .kv-progress-dot { background: var(--ds-success); border-color: var(--ds-success); color: var(--ds-on-media); }
+.kv-progress-steps > li[data-state="current"] > .kv-progress-dot { border-color: var(--ds-ring); box-shadow: inset 0 0 0 var(--ds-space-2) var(--ds-ring); }
+@media (prefers-reduced-motion: reduce) { .kv-progress-shimmer { animation: none; opacity: 0.4; } .kv-result-open > .kv-ref-hint { transition: none; } }
+
+/* Versions (components/editor/version-strip.tsx): one row of equal 16:9 pictures,
+   newest first, the one shown ringed; a soft edge says there are more. */
+.kv-history { display: flex; flex-direction: column; gap: var(--ds-space-8); width: 100%; min-width: 0; }
+.kv-versions { display: flex; flex-direction: column; gap: var(--ds-space-8); width: min(100%, 1040px); margin-inline: auto; min-width: 0; }
+.kv-versions-title { margin: 0; font-size: var(--ds-text-sm); font-weight: var(--ds-weight-semibold); display: flex; gap: var(--ds-space-4); }
+.kv-versions-frame { position: relative; min-width: 0; }
+.kv-versions-frame::before, .kv-versions-frame::after { content: ""; position: absolute; top: 0; bottom: 0; width: var(--ds-space-24); pointer-events: none; opacity: 0; transition: opacity var(--ds-dur-fast) var(--ds-ease); z-index: var(--ds-z-raised); }
+.kv-versions-frame::before { left: 0; background: linear-gradient(to right, var(--ds-bg), transparent); }
+.kv-versions-frame::after { right: 0; background: linear-gradient(to left, var(--ds-bg), transparent); }
+.kv-versions-frame[data-more-start]::before, .kv-versions-frame[data-more-end]::after { opacity: 1; }
+.kv-versions-list { position: relative; display: flex; gap: var(--ds-space-8); margin: 0; padding: var(--ds-space-4); list-style: none; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: var(--ds-space-4); scrollbar-width: thin; }
+.kv-versions-list > li { flex: none; scroll-snap-align: start; }
+.kv-version { position: relative; display: grid; place-items: center; width: calc(var(--ds-space-64) * 2); aspect-ratio: 16 / 9; padding: 0; border: var(--ds-border-width) solid var(--ds-border); border-radius: var(--ds-radius-sm); overflow: hidden; background: var(--ds-media-bg); color: var(--ds-muted); cursor: pointer; }
+.kv-version > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.kv-version > svg { width: var(--ds-icon); height: var(--ds-icon); }
+.kv-version[data-status="failed"] { color: var(--ds-danger); }
+.kv-version:hover { border-color: var(--ds-border-strong); }
+.kv-version[aria-current="true"] { border-color: var(--ds-ring); box-shadow: 0 0 0 var(--ds-space-2) var(--ds-ring); }
+.kv-version:focus-visible { outline: var(--ds-focus-width) solid var(--ds-ring); outline-offset: var(--ds-space-2); }
+@media (max-width: 768px) { .kv-version { width: calc(var(--ds-space-64) * 1.75); } }
+@media (prefers-reduced-motion: reduce) { .kv-versions-frame::before, .kv-versions-frame::after { transition: none; } }
+
+/* Compare (components/visual-comparison.tsx), on the design system. One fixed window (owner, 2026-12-12):
+   the dialog takes most of the screen and the stage fills what is left under the bar, so changing the way
+   to look or what to compare with never resizes it. Nothing in it scrolls. */
+.ds-dialog.kv-compare-dialog { width: min(1440px, calc(100vw - var(--ds-space-32))); height: min(920px, calc(100dvh - var(--ds-space-48))); }
+.kv-compare-dialog .ds-dialog-body { overflow: hidden; }
+.kv-comparison { display: flex; flex-direction: column; gap: var(--ds-space-12); flex: 1 1 auto; min-width: 0; min-height: 0; }
+.kv-compare-bar { display: flex; flex-wrap: wrap; align-items: end; gap: var(--ds-space-8) var(--ds-space-16); flex: none; }
+.kv-compare-stage { flex: 1 1 auto; min-height: 0; min-width: 0; container-type: size; display: grid; place-items: center; }
+.kv-compare-pair { width: 100%; height: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: var(--ds-space-12); }
+.kv-compare-pair > figure { margin: 0; display: flex; flex-direction: column; gap: var(--ds-space-4); min-width: 0; min-height: 0; }
+.kv-compare-pair figcaption { flex: none; font-size: var(--ds-text-sm); color: var(--ds-text); font-weight: var(--ds-weight-medium); }
+.kv-compare-pair img, .kv-compare-single { flex: 1 1 auto; min-height: 0; width: 100%; height: 100%; object-fit: contain; border-radius: var(--ds-radius-md); background: var(--ds-media-bg); border: var(--ds-border-width) solid var(--ds-border); display: block; }
+/* The slider: a frame in the result's shape, as large as the stage allows; both pictures fill it from the
+   same corner (object-fit: cover), so the reference never sits inside the result with the result showing
+   round it. */
+.kv-compare-wipe { position: relative; width: min(100cqw, calc(100cqh * var(--kv-compare-ar, 16 / 9))); max-height: 100cqh; border-radius: var(--ds-radius-md); overflow: hidden; background: var(--ds-media-bg); touch-action: none; user-select: none; cursor: ew-resize; }
+.kv-compare-wipe > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; pointer-events: none; }
+.kv-compare-wipe > .kv-compare-tag { position: absolute; top: var(--ds-space-8); padding: var(--ds-space-2) var(--ds-space-8); border-radius: var(--ds-radius-pill); background: var(--ds-media-shade); color: var(--ds-on-media); font-size: var(--ds-text-xs); pointer-events: none; }
+.kv-compare-wipe > .kv-compare-tag[data-side="start"] { left: var(--ds-space-8); }
+.kv-compare-wipe > .kv-compare-tag[data-side="end"] { right: var(--ds-space-8); }
+.kv-compare-divider { position: absolute; top: 0; bottom: 0; width: var(--ds-space-2); background: var(--ds-on-media); box-shadow: 0 0 0 var(--ds-border-width) var(--ds-media-shade); transform: translateX(-50%); }
+.kv-compare-handle { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: var(--ds-space-40); height: var(--ds-space-40); border-radius: var(--ds-radius-pill); display: grid; place-items: center; background: var(--ds-on-media); color: var(--ds-media-bg); box-shadow: var(--ds-shadow-2); cursor: ew-resize; }
+.kv-compare-handle > svg { width: var(--ds-space-20); height: var(--ds-space-20); }
+.kv-compare-handle:focus-visible { outline: var(--ds-focus-width) solid var(--ds-ring); outline-offset: var(--ds-space-2); }
+/* A phone: the window is the whole screen and side by side stacks, each picture half the stage. */
+@media (max-width: 768px) { .kv-compare-pair { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .ds-dialog.kv-compare-dialog { width: 100vw; height: 100dvh; max-height: 100dvh; } }
+.kv-result-frame { position: relative; display: block; }
+/* The car, in the canvas bar when the company has more than one. */
+.editor-visuals-car-pick { display: inline-flex; min-width: 0; max-width: calc(var(--ds-space-64) * 3); }
+.editor-visuals-car-pick > .ds-select { min-width: 0; width: 100%; }

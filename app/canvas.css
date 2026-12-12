@@ -7,7 +7,7 @@
   display: flex; align-items: center; gap: var(--ds-space-8); min-height: var(--ds-topbar-h); padding: 0 var(--ds-space-16);
   background: var(--ds-panel); border-bottom: var(--ds-border-width) solid var(--ds-border);
 }
-.canvas-title { min-width: 0; flex: 0 1 auto; margin: 0; font-size: var(--ds-text-md); line-height: var(--ds-leading-md); font-weight: var(--ds-weight-semibold); color: var(--ds-text-strong); }
+.canvas-title { min-width: 0; flex: 0 1 auto; margin: 0; font-size: var(--ds-text-md); line-height: var(--ds-leading-md); font-weight: var(--ds-weight-semibold); color: var(--ds-text-strong); letter-spacing: normal; }
 .canvas-bar-group { display: inline-flex; gap: var(--ds-space-2); padding-left: var(--ds-space-8); border-left: var(--ds-border-width) solid var(--ds-border); }
 .canvas-bar-actions { display: inline-flex; align-items: center; gap: var(--ds-space-8); margin-left: auto; flex: none; }
 /* One row while the controls fit beside a readable title; below that the actions wrap onto a second row,
@@ -143,6 +143,11 @@
 .canvas-version-words { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--ds-space-2); }
 .canvas-versions-skeleton { height: var(--ds-space-64); border-radius: var(--ds-radius-md); background: var(--ds-skeleton); }
 
+/* Between one comfortable row and the wrapped bar, Mask edit and Duplicate design show their icons alone (their words
+   stay as the name a screen reader reads and as the tooltip), so the one row fits without running past the edge. */
+@container canvas-editor (min-width: 901px) and (max-width: 1120px) {
+  .canvas-bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: calc(var(--ds-border-width) * -1); padding: 0; border: 0; }
+}
 @media (max-width: 1024px) {
   .canvas-bar-actions .ds-btn.quiet { padding: 0 var(--ds-space-8); }
 }

@@ -9,7 +9,7 @@ import {SkeletonTile,State} from '@/components/ds/feedback';
 import {AccountNotices,hasFeature,planEnded,PLAN_ENDED_CHIP,useAccount} from '@/components/studio-account';
 import {useCredits} from '@/components/credits';
 import {COMING_SOON,toolOpen,type ToolId} from '@/lib/tools';
-import {dayDate,ownKeysLine,OWN_KEYS_ALL} from '@/lib/ds/words';
+import {dayDate} from '@/lib/ds/words';
 import {isDemoConfigurator,useConfiguratorPresets} from '@/lib/configurator-presets';
 import {FEATURE_TOOL,briefPlaceholder,toolSample} from '@/lib/tool-samples';
 import {KEY_VISUAL_HREF} from '@/components/studio-topbar';
@@ -63,12 +63,12 @@ export function HomePage(){
  const lineupCars=cars.length>=2?cars.slice(0,3).map(c=>c.picture):[undefined,undefined,undefined];
  const tools:HomeTool[]=TOOLS.map(({tool,feature,...t})=>!toolOpen(tool)?{...t,locked:COMING_SOON,soon:true}
   :{...t,sample:toolSample(FEATURE_TOOL[feature],cars).src,cars:tool==='lineup'?lineupCars:undefined,locked:hasFeature(account,feature)?undefined:planEnded(account)?PLAN_ENDED_CHIP:`On ${account?.upsell[feature]}`});
- const meter=credits&&!credits.unlimited?credits.meter:null,own=ownKeysLine(credits);
+ const meter=credits&&!credits.unlimited?credits.meter:null;
  const first=account?.user.name?.split(' ')[0];
  return <WorkspaceFrame current="home" notices={<AccountNotices variant="ds" credits={false}/>}>
   {lib.problem&&!lib.ready?<Problem text={lib.problem} onRetry={()=>void lib.reload()}/>:null}
   <HomeScreen tools={tools} greeting={account?(first?`Welcome back, ${first}`:`Welcome to ${workName(account)}`):undefined} placeholder={briefPlaceholder(cars,account?.brand?.id)}
-   credits={own===OWN_KEYS_ALL?{left:null,own,href:credits?.usage?'/usage':undefined}:meter?{left:meter.left,resetsOn:meter.resetsOn?dayDate(meter.resetsOn)||meter.resetsOn:null,href:credits?.usage?'/usage':undefined,own}:null}
+   credits={meter?{left:meter.left,resetsOn:meter.resetsOn?dayDate(meter.resetsOn)||meter.resetsOn:null,href:credits?.usage?'/usage':undefined}:null}
    recent={lib.ready?lib.items.map(i=>({...i,href:i.kind==='image'?viewerHref(i.ref):i.href})):lib.problem?[]:null}
    onStart={brief=>location.assign(brief?`${KEY_VISUAL_HREF}?brief=${encodeURIComponent(brief)}`:KEY_VISUAL_HREF)}/>
  </WorkspaceFrame>;
@@ -113,6 +113,6 @@ export function FolderPage({id}:{id:string}){
    :!folder?<State kind="empty" title="This folder isn’t here" actions={<Link className="ds-btn" href="/projects">All folders</Link>}>It may have been deleted, or belong to another company.</State>
    :<div className="workspace-folder-page"><LibraryView {...lib} hrefFor={folderHref} readOnly={!canEdit}
      create={createOptions(account,name=>lib.folderActions.onCreate(name,home?.id??null),home?.name)}
-     above={<FolderHeader folder={folder} folders={lib.folders} canEdit={canEdit} folderActions={lib.folderActions}/>}/></div>}
+     above={<FolderHeader folder={folder} folders={lib.folders}/>}/></div>}
  </WorkspaceFrame>;
 }

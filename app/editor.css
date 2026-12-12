@@ -24,7 +24,7 @@
 
 /* The result, with what it used. */
 .editor-result { margin: 0; display: flex; flex-direction: column; gap: var(--ds-space-8); width: min(100%, 1040px); }
-.editor-result > img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--ds-radius); border: var(--ds-border-width) solid var(--ds-border); background: var(--ds-media-bg); }
+.editor-result > img, .editor-result > .editor-result-open > img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--ds-radius); border: var(--ds-border-width) solid var(--ds-border); background: var(--ds-media-bg); }
 .editor-result figcaption { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-8); color: var(--ds-muted); font-size: var(--ds-text-sm); }
 
 /* The configurator in the canvas. */
@@ -87,6 +87,7 @@
 .editor-quality .ds-radio { padding: var(--ds-space-8) var(--ds-space-12); border: var(--ds-border-width) solid var(--ds-border); border-radius: var(--ds-radius-md); }
 .editor-quality .ds-radio:has(input:checked) { border-color: var(--ds-ring); background: var(--ds-selected-bg); }
 /* The credits drop under the name when the panel is narrow. */
+.editor-quality .ds-choice-text { flex: 1; min-width: 0; }
 .editor-quality-label { display: inline-flex; flex-wrap: wrap; gap: 0 var(--ds-space-8); align-items: baseline; justify-content: space-between; width: 100%; }
 .editor-upload { display: flex; align-items: center; gap: var(--ds-space-8); padding: var(--ds-space-8); border: var(--ds-border-width) dashed var(--ds-border-strong); border-radius: var(--ds-radius-md); min-width: 0; }
 .editor-upload > svg { width: var(--ds-icon-lg); height: var(--ds-icon-lg); color: var(--ds-muted); flex: none; }
@@ -115,7 +116,7 @@
 .editor-stage-main { grid-template-columns: minmax(0, 1fr); width: 100%; }
 .editor-configurator, .editor-result { width: 100%; max-width: 1040px; justify-self: center; min-width: 0; }
 .editor-configurator-frame { max-height: 56dvh; }
-.editor-result > img { max-height: 56dvh; }
+.editor-result > img, .editor-result > .editor-result-open > img { max-height: 56dvh; }
 .workspace .ds-main.bleed { padding-top: 0; }
 .editor-stage-switch > button { white-space: nowrap; }
 /* The version being made: progress, credits held, Cancel. */

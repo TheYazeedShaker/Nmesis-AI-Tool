@@ -160,7 +160,7 @@ function CarSwap(){
    history={<VersionHistory versions={versions} current={selected||null} onPick={id=>{const s=swaps.find(x=>x.id===id);if(s)chooseJob(s)}} onCancel={cancellable?id=>void act('cancel',swaps.find(s=>s.id===id)||null):undefined}/>}
    settings={settings}
    cost={quote?quote.credits:null} verb={quoted?'Replace car in video':'Get cost estimate'} busy={busy==='quote'||busy==='render'}
-   why={why} blocked={blocked} payer="higgsfield"
+   why={why} blocked={blocked}
    onGenerate={()=>void(quoted?act('render'):prepare())} note={note}/>
   <input hidden ref={adInput} type="file" accept="video/mp4,.mp4" aria-label="Reference ad" onChange={e=>{void uploadAd(e.target.files?.[0]);e.target.value=''}}/>
  </WorkspaceFrame>;

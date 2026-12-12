@@ -21,9 +21,9 @@ export function PinterestLink({value,onChange,onAdd,busy,error,disabled,status,h
  const auto=React.useId(),field=`pin${auto.replace(/[^a-zA-Z0-9]/g,'')}`,helpId=`${field}-help`,errorId=`${field}-error`;
  const off=!allowed||!!disabled;
  return <div className="ds-field">
-  <label className="ds-label" htmlFor={field}>Paste a Pinterest link</label>
+  <label className="ds-label" htmlFor={field}>Image link</label>
   <div className="editor-pin-link">
-   <Input id={field} type="url" inputMode="url" value={value} disabled={off} placeholder="https://www.pinterest.com/pin/…"
+   <Input id={field} type="url" inputMode="url" value={value} disabled={off} placeholder="Paste a picture or page link"
     aria-describedby={error&&allowed?errorId:helpId} aria-invalid={error&&allowed?true:undefined}
     onChange={e=>onChange(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!off&&value.trim()&&!busy){e.preventDefault();onAdd()}}}/>
    <Button size="sm" busy={busy} disabled={off||!value.trim()} onClick={onAdd}>Add link</Button>

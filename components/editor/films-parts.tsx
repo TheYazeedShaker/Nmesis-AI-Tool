@@ -80,7 +80,7 @@ export function FilmExportDialog({open,onClose,videoUrl,brand,tagline,onBrand,on
 
 export type VideoConnection={connected:boolean;sponsored:boolean;ownKeys?:boolean;nmesis?:boolean;available?:boolean};
 
-/** Who pays for films: Nmesis's AI (credits) or the company's own key. The
+/** Whose key makes films: Nmesis's or the company's own (credits count either way). The
  *  key is sent once to the server, stored encrypted, and never shown again. */
 export function FilmConnectionDialog({open,onClose,connection,words,busy,saving,error,onSave,onRemove}:{
  open:boolean;onClose:()=>void;connection:VideoConnection|null;words:(t:string)=>string;busy:boolean;saving:boolean;error:string;
@@ -92,7 +92,7 @@ export function FilmConnectionDialog({open,onClose,connection,words,busy,saving,
    <p className="ds-help">{words('Films, swaps and Higgsfield images use the AI Nmesis provides. Each one shows its cost in credits before it starts.')}</p>
    <NmesisProvides provider="higgsfield"/>
   </>:<>
-   <p className="ds-help">{connection?.sponsored?words('Your company’s owner manages its own Higgsfield key. Its key stays private.'):words('Your plan includes your own provider keys. With your Higgsfield key connected, videos and Higgsfield images are billed to that account and cost 0 credits; without it, Nmesis provides the AI and your company spends credits.')}</p>
+   <p className="ds-help">{connection?.sponsored?words('Your company’s owner manages its own Higgsfield key. Its key stays private.'):words('Your plan includes your own provider keys. With your Higgsfield key connected, videos and Higgsfield images are billed to that account; without it, Nmesis provides the AI. Either way, each one counts against your company’s monthly credits.')}</p>
    <Badge kind={connection?.connected?'ok':'quiet'}>{connection?.connected?'Encrypted credential saved':'No key of your own: Nmesis provides the AI'}</Badge>
    {!connection?.sponsored?<>
     <form className="ds-stack" onSubmit={e=>{e.preventDefault();void onSave(key).then(saved=>{if(saved)setKey('')})}}>
@@ -103,7 +103,7 @@ export function FilmConnectionDialog({open,onClose,connection,words,busy,saving,
     </form>
     <a className="ds-link" href="https://open.higgsfield.ai/api-keys" target="_blank" rel="noreferrer">{words('Open Higgsfield developer account')} <span aria-hidden="true">↗</span><span className="ds-sr-only"> (opens in a new tab)</span></a>
     {connection?.connected&&<span className="ds-row"><Button kind="danger-quiet" size="sm" disabled={busy} onClick={()=>{setKey('');onRemove()}}>Remove video connection</Button></span>}
-   </>:<p className="ds-help">{connection.connected?words('Your company’s own Higgsfield key is used: 0 credits.'):'Without a company key, Nmesis provides the AI and your company spends credits.'}</p>}
+   </>:<p className="ds-help">{connection.connected?words('Your company’s own Higgsfield key is used. Credits still count against your plan.'):'Without a company key, Nmesis provides the AI and your company spends credits.'}</p>}
   </>}
   {error&&<p role="alert" className="ds-error">{error}</p>}
  </Dialog>;
