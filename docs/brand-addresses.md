@@ -36,7 +36,7 @@ Choosing another company in the switcher while on a brand address goes Home (`/`
 
 ## Owner steps for the Studio's own domain
 
-Hosted settings belong to the owner (CLAUDE.md); the exact values for each environment are in the PR that introduced this page.
+Hosted settings belong to the owner (CLAUDE.md); the exact values (the address, the DNS target) are given to the owner outside the repository, since it is public.
 
 1. Vercel: add the domain to the project (Production).
 2. DNS: a CNAME record for the subdomain to the target Vercel shows for it.
