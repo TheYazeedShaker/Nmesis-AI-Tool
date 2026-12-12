@@ -9,8 +9,9 @@ no tab capture and no crop any more, in Key visual, Line-up, Swap and Storyboard
 1. The live frame loads the configurator with `?studio=1` (`studioFrameUrl`, `lib/configurators.ts`).
    The configurator then posts `studio:ready` (once) and answers every `studio:getState` with
    `studio:state`, to the Studio's origin only.
-2. "Use this view" (and Generate in Key visual's live mode) asks the frame for its state, waits up to
-   1.5 s, and takes the last state **that frame** sent (`components/editor/iframe-configurator.ts`).
+2. "Use this view" (Swap, Line-up, Story) and Generate in Key visual (which has no "Use this view": it takes the
+   view itself) ask the frame for its state, wait up to
+   1.5 s, and take the last state **that frame** sent (`components/editor/iframe-configurator.ts`).
    Messages from another origin or another window are ignored.
 3. The page sends that state to `POST /api/frames/current` (`app/api/frames/current/route.ts`):
    - sign-in, company and plan first (`context`; viewers are read-only);

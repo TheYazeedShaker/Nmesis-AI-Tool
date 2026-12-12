@@ -153,15 +153,18 @@ test('every tool adds pictures through the drop zone (the car itself comes from 
     assert.match(s, /<DropZone /, f);
     assert.doesNotMatch(s, /clipboard-image-input|ClipboardImageInput/, f);
   }
-  // Key visual's references and Car lineup's inspiration: the one reference list
-  // (components/editor/reference-list.tsx, tests/reference-list.test.mjs), through the same drop zone.
+  // Car lineup's inspiration: the one reference list (components/editor/reference-list.tsx,
+  // tests/reference-list.test.mjs); Key visual's one reference slot: the same drop zone.
   assert.match(read('app/lineup/page.tsx'), /<ReferenceList /, 'app/lineup/page.tsx');
-  assert.match(read('app/key-visual/page.tsx'), /<ReferenceList /, 'app/key-visual/page.tsx');
+  assert.match(read('app/key-visual/page.tsx'), /<KeyVisualReference /, 'app/key-visual/page.tsx');
+  assert.match(read('components/editor/kv-reference.tsx'), /<DropZone /, 'components/editor/kv-reference.tsx');
 });
 
 test('the settings say what happens in plain words; no tool asks to share a tab', () => {
   const kv = read('app/key-visual/page.tsx');
-  assert.match(kv, /'Turn the car in the configurator. Use this view, or Generate, takes that exact frame from the configurator.'/);
+  // Generate takes the configurator's view itself, and says so while it does (owner item 4).
+  assert.doesNotMatch(kv, /UseThisView|Use this view/);
+  assert.match(read('components/editor/kv-progress.tsx'), /view:\{title:'Taking your view'/);
   for (const f of ['app/key-visual/page.tsx', 'app/lineup/page.tsx', 'app/swap/page.tsx', 'app/films/page.tsx', 'app/storyboard/page.tsx', 'components/editor/lineup-capture.tsx', 'components/editor/storyboard-car.tsx', 'components/editor/swap-parts.tsx']) {
     assert.doesNotMatch(read(f), /isolated capture|share this tab|choose this tab|getDisplayMedia|screenshot/i, f);
   }

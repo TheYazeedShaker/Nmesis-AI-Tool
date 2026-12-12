@@ -29,15 +29,15 @@ test('the configurator\'s screenshot paths and their words are gone from the fou
  }
  // References and Uploads keep their normal photo uploads.
  assert.match(read('components/editor/reference-list.tsx'),/<DropZone /);
- assert.match(read('app/key-visual/page.tsx'),/<ReferenceList /);
+ assert.match(read('components/editor/kv-reference.tsx'),/<DropZone /);assert.match(read('app/key-visual/page.tsx'),/<KeyVisualReference /);
  assert.match(read('app/api/assets/route.ts'),/export async function POST/);
 });
 
 test('every tool\'s Use this view stores the configurator\'s frame and uses the stored file',()=>{
  const kv=read('app/key-visual/page.tsx'),line=read('components/editor/lineup-capture.tsx'),story=read('components/editor/storyboard-car.tsx'),swap=read('app/swap/page.tsx');
- // Key visual: the frame becomes the chosen view (its stored address), for Use this view and for Generate.
+ // Key visual: Generate takes the frame itself (owner item 4, 2026-12-12: no Use this view); it becomes the chosen view (its stored address).
  assert.match(kv,/const shot=await a\.capture\(\)/);assert.match(kv,/src:shot\.url/);
- assert.match(kv,/<UseThisView [^>]*onClick=\{\(\)=>void captureView\(\)\}\/>/);// Live mode: the frame already taken while the configurator still shows it (sameState), else a new one (owner, 2026-12-06).
+ assert.doesNotMatch(kv,/<UseThisView |captureView/);// Live mode: the frame already taken while the configurator still shows it (sameState), else a new one (owner, 2026-12-06).
  assert.match(kv,/if\(mode==='live'\)\{const a=adapter\.current;if\(view\.frame&&view\.stateKey&&a\?\.sameState&&await a\.sameState\(view\.stateKey\)\)chosen=view;else\{chosen=await takeFrame\(\);setView\(chosen\)\}\}/);
  // Line-up, Story and Swap: the stored frame's id is the car view, uncropped.
  // Line-up also keeps the frame's reference with its view, so an expired file can be taken again before generating.

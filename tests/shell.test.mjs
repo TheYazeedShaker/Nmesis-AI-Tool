@@ -140,27 +140,22 @@ test('theme: light, dark or the system’s, kept in this browser', async () => {
   assert.equal(themeAttribute('dark'), 'dark');
 });
 
-test('Key visual settings: the panel’s order (inputs, prompt, format, the tool’s own), then Advanced, folded', () => {
+test('Key visual settings: only the reference and the quality; Generate takes the view, says why it can’t run, and shows its cost', () => {
   const kv = read('app/key-visual/page.tsx');
   const block = kv.slice(kv.indexOf(' const settings=<>'), kv.indexOf('\n const notices=<>'));
-  // docs/right-panel-rules.md, tool pages: Inputs, Prompt, Format, the tool's own section, Advanced (folded).
-  const order = ['<CarSettings title="Car and view"', '<ReferenceList title="References" ', '<PromptSettings label="Your idea (optional)"', '{quality}', '<SettingsSection title="How many" section="format">', '<SettingsSection title="Art direction" section="tool">', '<SettingsSection title="Advanced" section="advanced" fold="closed">'];
+  // docs/right-panel-rules.md, tool pages, Key visual (owner items 7 and 12): Inputs (the one reference), then Format (Quality).
+  const order = ['<KeyVisualReference item={reference}', '<OutputQuality value={tier}'];
   let at = -1;
   for (const piece of order) { const next = block.indexOf(piece); assert.ok(next > at, `${piece} comes next`); at = next; }
-  // Advanced holds the pin link and (staff, own keys) the engine; it is folded until opened.
-  const advanced = block.slice(block.indexOf('<SettingsSection title="Advanced"'));
-  for (const piece of ['label="Pinterest pin link"', '{showProvider&&<SettingsSection title="Image generator">']) assert.ok(advanced.includes(piece), piece);
-  // "Use this view" sits with the car while the configurator is on the canvas.
-  // The shared piece (components/editor/parts.tsx UseThisView), with what stopped it right under it.
-  assert.match(block, /\{mode==='live'&&stage==='car'&&<UseThisView busy=\{capturing\} disabled=\{lock\|\|preparing\} error=\{captureError\} onClick=\{\(\)=>void captureView\(\)\}\/>\}/);
-  // Generate says why it can't run instead of being disabled; what it will use is its note.
+  // Nothing else: no car, prompt, engine, reference mode, how many or Advanced; no "Use this view" (owner item 4).
+  assert.doesNotMatch(block, /<CarSettings|<PromptSettings|title="How many"|title="Art direction"|title="Advanced"|<UseThisView|Pinterest pin link/);
+  // Generate says why it can't run instead of being disabled; its cost is the chosen quality's.
   assert.match(kv, /why=\{whyNot\}/);
-  assert.match(kv, /note=\{<>\{costLine\} /);
-  // Smart pick is on by default and picks one photo (still adjustable); the cost line follows the price live.
-  assert.match(kv, /const \[smartPick,setSmartPick\]=useState\(true\);const \[pickCount,setPickCount\]=useState\(1\);/);
-  assert.match(kv, /const costLine=[\s\S]*This will use <b>\{creditWords\(cost\)\}<\/b>/);
-  // Several references: visual i takes reference i, unless a smart prompt plans one picture.
-  assert.match(kv, /moodId:moodIds\[i%moodIds\.length\]/);
+  assert.match(kv, /const cost=tierCosts\[tier\];/);
+  // 8K costs the 4K image and the enlargement together, shown on the option before it starts.
+  assert.match(kv, /if\(t!=='8k'\|\|image===null\)return image;const up=priceOf\(creditInfo,topazCost\(TIER_EDGE\['8k'\]\),'topaz'\);return up===null\?null:image\+up/);
+  // One reference: the request's moodId is that picture.
+  assert.match(kv, /moodId:inspiration\.id,referenceMode:REFERENCE_MODE/);
 });
 
 test('no band under the page: the editor fills the window, the old dark body never shows, no room held for a phone bar', () => {
@@ -239,8 +234,9 @@ test('accessibility of the shell (check:ui on PR 42): references point only at w
   assert.match(shell, /\.editor-stage > \.editor-stage-main \{ flex: 0 0 auto; \}/);
   assert.match(shell, /\.editor-stage > \.editor-stage-history \{ flex: 1 0 auto; \}/);
   assert.doesNotMatch(shell, /height: auto; min-height: 100dvh; overflow: visible/);
-  // Smart pick asks the photo library only for someone who can make work now.
-  assert.match(read('app/key-visual/page.tsx'), /if\(!smartPick\|\|!car\|\|!mayChange\|\|handAdded/);
+  // Key visual picks no photos itself (owner, 2026-12-12), and only someone who can make work now adds a reference.
+  assert.doesNotMatch(read('app/key-visual/page.tsx'), /smartPick|\/api\/references\?q=/);
+  assert.match(read('app/key-visual/page.tsx'), /disabled=\{working8k\|\|!mayChange\}/);
 });
 
 test('design pass: what is shown uses the stage, the versions sit right under it, the panel’s body scrolls above Generate (fix/studio-editor-fixes)', () => {

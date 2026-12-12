@@ -126,8 +126,17 @@ What official access would be needed:
   Pinterest's own attribution rules, and switch it on. Until then, do not set
   the variable: it has no effect.
 
-The existing "paste a pin link" import (`lib/pinterest.ts`, `/api/pinterest`) is
-separate and unchanged.
+The "paste a link" import (`/api/pinterest`) is separate. A Pinterest pin link
+goes through `lib/pinterest.ts` (the pin's largest image). Any other link goes
+through `lib/link-image.ts`: a direct image address, or a page whose sharing
+picture (`og:image`, then `twitter:image`, then `image_src`) is used, for
+example a Behance project. It opens only `https` addresses on the standard port
+without a user name; every address it connects to, each redirect included, must
+be public (the check runs in the connection's own DNS lookup, so a name cannot
+resolve differently for the check and the request); each request has a 15 s
+timeout and the import a 45 s deadline; a page is read up to 2 MB and a picture
+up to 40 MB, PNG, JPEG or WebP only (read from its bytes). The route stays on the
+plan's `studio.pinterest` feature.
 
 ---
 
