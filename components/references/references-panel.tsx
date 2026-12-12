@@ -91,6 +91,8 @@ export function ReferencesPanel({ tool }: { tool?: ToolId | null }) {
   const tray = useReferenceTray();
   const { toast } = useToast();
   const limit = referenceLimit(tool);
+  // One picture: Car lineup calls it the inspiration, Key visual the reference.
+  const one = tool === 'lineup' ? 'inspiration' : 'reference';
   const suggested = suggestedFor(tool);
   const [typed, setTyped] = React.useState('');
   const [search, setSearch] = React.useState({ q: '', n: 0 });
@@ -171,7 +173,7 @@ export function ReferencesPanel({ tool }: { tool?: ToolId | null }) {
     const item: TrayItem = { key: k, provider: photo.provider, src: photo.src, thumb: photo.thumb, name: photoName(photo), credit: photo.credit };
     const done = addAsReference(item);
     if (done === 'full') { toast({ message: `You can choose up to ${limit} references. Remove one to add another.` }); return; }
-    if (done === 'replaced') toast({ message: 'This photo is now your inspiration.' });
+    if (done === 'replaced') toast({ message: `This photo is now your ${one}.` });
     void bringIn(photo, k);
   }
 
@@ -234,7 +236,7 @@ export function ReferencesPanel({ tool }: { tool?: ToolId | null }) {
         <IconButton type="submit" label="Search" kind="secondary"><ArrowRight aria-hidden="true" /></IconButton>
       </form>
       <p className="refs-count" data-full={full || undefined} aria-live="polite">
-        {limit === 1 ? (tray.length ? 'Your inspiration is chosen. Click another photo to use it instead.' : 'Click a photo to use it as your inspiration.')
+        {limit === 1 ? (tray.length ? `Your ${one} is chosen. Click another photo to use it instead.` : `Click a photo to use it as your ${one}.`)
           : full ? `Your references are full (${limit} of ${limit}). Remove one to add another.` : `${used} of ${limit} references chosen. Click a photo to add it.`}
       </p>
       {body}
