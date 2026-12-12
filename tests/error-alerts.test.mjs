@@ -123,3 +123,33 @@ test('a credit settlement that cannot be written is reported as a failed credit 
  const line=logged.find(l=>l.startsWith('[studio-alert] '));assert.match(line,/"kind":"credit-settlement"/);assert.match(line,/"hold":"hold-test"/);
  assert.equal(mails.length,1);assert.match(mails[0].subject,/A credit charge was not written/);assert.match(mails[0].text,/usage ledger/);
 });
+
+test('admin bell: on Production, one row per group per hour, of the Studio\'s own kinds; never on Preview; a failed write never throws',async()=>{
+ const rows=[];ea.setBellWriter(async r=>{rows.push(r);return true});
+ const before=process.env.VERCEL_ENV;
+ try{
+  process.env.VERCEL_ENV='preview';
+  const preview=await ea.reportProblem({kind:'server-error',where:'GET /api/x',status:500,error:new Error('boom')},1_000);
+  assert.equal(preview.bell,false);assert.equal(rows.length,0,'Preview shares the database and stays out of the bell');
+  ea.resetErrorAlertsForTests();
+  process.env.VERCEL_ENV='production';
+  const t0=10*3_600_000;
+  const one=await ea.reportProblem({kind:'server-error',where:'GET /api/x',status:500,error:new Error('boom for jane@example.test')},t0);
+  assert.equal(one.bell,true);
+  const [row]=rows;
+  assert.equal(row.kind,'studio_error');assert.equal(row.level,'bad');
+  assert.equal(row.title,'Studio: Server error (500) at GET /api/x');
+  assert.equal(row.dedupeKey,`studio:${one.group}:10`);
+  assert.doesNotMatch(JSON.stringify(row),/jane/);
+  assert.equal(row.detail.source,'studio');assert.equal(row.detail.group,one.group);
+  await ea.reportProblem({kind:'server-error',where:'GET /api/x',status:500,error:new Error('boom for jane@example.test')},t0+60_000);
+  assert.equal(rows.length,1,'a repeat within the hour adds nothing');
+  await ea.reportProblem({kind:'server-error',where:'GET /api/x',status:500,error:new Error('boom for jane@example.test')},t0+3_600_000);
+  assert.equal(rows.length,2);assert.equal(rows[1].dedupeKey,`studio:${one.group}:11`);
+  await ea.reportProblem({kind:'credit-settlement',error:new Error('ledger down'),org:'org-1'},t0);
+  assert.equal(rows.at(-1).kind,'studio_credit');assert.match(rows.at(-1).body,/Company: org-1/);
+  ea.setBellWriter(async()=>{throw new Error('permission denied for schema ops')});
+  const failed=await ea.reportProblem({kind:'request-error',where:'GET /api/y',status:500,error:new Error('other')},t0);
+  assert.equal(failed.bell,false);assert.ok(failed.group);
+ }finally{ea.setBellWriter(null);if(before===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=before}
+});

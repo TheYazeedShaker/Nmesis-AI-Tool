@@ -72,6 +72,11 @@ async function checkDatabase(){
    coalesce(has_function_privilege(current_user,to_regprocedure('accounts.studio_accept_membership(uuid)'),'execute'),false) as accept`;
   if(!acc.views||!acc.ent||!acc.accept)issues.push('Database: the accounts views and grants are missing. Run section 5 of docs/supabase-setup.sql.');
   else console.log('Database: accounts views and grants present');
+  // The admin's bell (docs/supabase-setup.sql, section 8): where ops.alerts exists.
+  const [bell]=await sql`select to_regclass('ops.alerts') is not null as present,
+   case when to_regclass('ops.alerts') is null then false else has_table_privilege(current_user,'ops.alerts','insert') end as insert`;
+  if(bell.present&&!bell.insert)issues.push('Database: Studio errors cannot reach the admin bell. Run section 8 of docs/supabase-setup.sql.');
+  else if(bell.present)console.log('Database: admin bell grant present');
  }catch(e){issues.push('Database: '+(e instanceof Error?e.message:'connection failed'))}
  finally{await sql.end({timeout:5})}
 }

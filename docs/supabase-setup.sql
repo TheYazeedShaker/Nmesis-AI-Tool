@@ -608,3 +608,49 @@ select has_function_privilege('studio_app', 'accounts.studio_team_invite(uuid, u
        has_table_privilege('studio_app', 'accounts.studio_team_changes', 'select');
 select not has_function_privilege('studio_app', 'accounts.studio_team_check(uuid, uuid)', 'execute'),
        not has_table_privilege('studio_app', 'accounts.studio_team_log', 'select');
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- 8. Studio problems in the admin's bell (error alerts). Run in the main
+--    project, where the Nmesis admin's ops.alerts table is (the bell in the
+--    admin's top bar reads it). Re-running is safe. Where ops.alerts does not
+--    exist, this section does nothing.
+--
+--    The Studio adds one row per kind of server error or failed credit
+--    settlement at most once an hour (lib/error-alerts.ts, Production only).
+--    studio_app may insert rows of its own two kinds and nothing else: it
+--    cannot read, change or delete any alert, and the admin's own kinds stay
+--    the admin's.
+--
+--    The kind check below is the admin's list as it stands in the database,
+--    plus the Studio's two kinds. When the admin next changes its list of
+--    kinds, that list must keep 'studio_error' and 'studio_credit'; otherwise
+--    adding the check fails on the Studio's rows already there.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+do $$
+begin
+  if to_regclass('ops.alerts') is null then
+    raise notice 'ops.alerts does not exist here: section 8 skipped';
+    return;
+  end if;
+  alter table ops.alerts drop constraint if exists alerts_kind_check;
+  alter table ops.alerts add constraint alerts_kind_check check (kind in (
+    'pictures_down', 'pictures_up', 'unusual', 'budget_80', 'budget_100',
+    'contract_soon', 'contract_ended', 'invoice_overdue', 'invoice_past_due', 'test',
+    'studio_error',    -- a Studio server error (answer 500 or more)
+    'studio_credit'    -- a Studio credit charge that could not be written
+  ));
+  alter table ops.alerts enable row level security;
+  drop policy if exists studio_app_adds_studio_alerts on ops.alerts;
+  create policy studio_app_adds_studio_alerts on ops.alerts for insert to studio_app
+    with check (kind in ('studio_error', 'studio_credit') and not digest and read_at is null and emailed_at is null);
+  grant usage on schema ops to studio_app;
+  grant insert on ops.alerts to studio_app;
+end
+$$;
+
+-- Check (expect `t`, `t` and `t` where ops.alerts exists; nothing otherwise):
+select has_table_privilege('studio_app', 'ops.alerts', 'insert'),
+       not has_table_privilege('studio_app', 'ops.alerts', 'select'),
+       not has_table_privilege('studio_app', 'ops.alerts', 'update')
+ where to_regclass('ops.alerts') is not null;

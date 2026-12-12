@@ -1,5 +1,6 @@
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {sendMail} from './credits/alerts';
+import {getDatabase} from './portable/database';
 // Error tracking and alerts for the Studio's server, with no third-party SDK
 // (docs/error-alerts.md). Every report of a problem:
 //  1. logs one line, at once, that starts "[studio-alert] <group>": the group id is
@@ -8,7 +9,10 @@ import {sendMail} from './credits/alerts';
 //  2. emails Nmesis (NMESIS_ALERT_EMAIL, through the credit emails' sender) at most
 //     once per group per 30 minutes and 20 times an hour per server instance, with
 //     how often it happened since the last email for that group;
-//  3. when SENTRY_DSN is set, sends the event to Sentry too, grouped there by the
+//  3. on Production, puts it in the bell in the Nmesis admin's top bar (a row in
+//     the admin's ops.alerts) at most once per group per hour, across every server
+//     instance (the row's dedupe key is the group and the hour);
+//  4. when SENTRY_DSN is set, sends the event to Sentry too, grouped there by the
 //     same id.
 // What is reported: an answer of 500 or more from an API route (fail() and the
 // few routes with their own catch), an error Next.js caught itself
@@ -17,9 +21,9 @@ import {sendMail} from './credits/alerts';
 // answer. Messages are cleaned first: no email addresses, keys, tokens or links.
 export type ProblemKind='server-error'|'request-error'|'credit-settlement';
 export type Problem={kind:ProblemKind;where?:string;status?:number;error?:unknown;message?:string;org?:string;extra?:Record<string,string|number|boolean|null|undefined>};
-export type Reported={group:string;line:string;mailed:boolean;sentry:boolean};
+export type Reported={group:string;line:string;mailed:boolean;bell:boolean;sentry:boolean};
 
-const MAIL_EVERY=30*60_000,MAILS_PER_HOUR=20,SENTRY_PER_MINUTE=30,MAX_GROUPS=500;
+const MAIL_EVERY=30*60_000,MAILS_PER_HOUR=20,BELL_EVERY=60*60_000,BELLS_PER_HOUR=30,SENTRY_PER_MINUTE=30,MAX_GROUPS=500;
 const TITLES:Record<ProblemKind,string>={'server-error':'Server error','request-error':'Unhandled server error','credit-settlement':'A credit charge was not written'};
 const MEANING:Record<ProblemKind,string>={
  'server-error':'A person in the Studio got an error answer from the server.',
@@ -74,14 +78,14 @@ function described(problem:Problem){
 const environment=()=>{const v=(process.env.VERCEL_ENV||'').trim();return v==='production'?'Production':v==='preview'?'Preview':v==='development'?'Development':'Local'};
 
 // ── Delivery ─────────────────────────────────────────────────────────────────
-type Group={count:number;first:number;lastMail:number};
+type Group={count:number;first:number;lastMail:number;lastBell:number};
 const groups=new Map<string,Group>();
-let mails:number[]=[],sentryTimes:number[]=[];
+let mails:number[]=[],bells:number[]=[],sentryTimes:number[]=[];
 type Transport=(url:string,init:RequestInit)=>Promise<{ok:boolean;status:number}>;
 let sentryTransport:Transport|null=null;
 // Tests replace Sentry's transport and clear the counters.
 export function setSentryTransport(t:Transport|null){sentryTransport=t}
-export function resetErrorAlertsForTests(){groups.clear();mails=[];sentryTimes=[]}
+export function resetErrorAlertsForTests(){groups.clear();mails=[];bells=[];sentryTimes=[]}
 
 // https://<key>@<host>[/<path>]/<project> → its envelope address and public key.
 export function sentryTarget(dsn=process.env.SENTRY_DSN):{url:string;key:string}|null{
@@ -109,14 +113,38 @@ async function toSentry(group:string,problem:Problem,d:ReturnType<typeof describ
  }catch(e){console.warn('Error report not sent to Sentry',JSON.stringify({group,reason:e instanceof Error?e.name:'unknown'}));return false}
 }
 
-// Logs at once, then emails and forwards. Never throws.
+// ── The admin's bell ─────────────────────────────────────────────────────────
+// The admin reads ops.alerts for the bell in its top bar (title, body, level).
+// The Studio may only add rows of its own two kinds: docs/supabase-setup.sql,
+// section 8, lets studio_app insert those and nothing else, and read nothing.
+// Production only: Preview shares the database, and its errors are not the
+// owner's to see in the admin. ON CONFLICT DO NOTHING: another instance already
+// wrote this group's row for this hour.
+export const BELL_KINDS:Record<ProblemKind,'studio_error'|'studio_credit'>={'server-error':'studio_error','request-error':'studio_error','credit-settlement':'studio_credit'};
+export const BELL_SQL='INSERT INTO ops.alerts (at, kind, level, title, body, detail, dedupe_key, digest) VALUES (CAST(? AS TIMESTAMPTZ), ?, ?, ?, ?, CAST(? AS JSONB), ?, false) ON CONFLICT DO NOTHING';
+export type BellRow={at:string;kind:'studio_error'|'studio_credit';level:'bad';title:string;body:string;detail:Record<string,unknown>;dedupeKey:string};
+type BellWriter=(row:BellRow)=>Promise<boolean>;
+let bellWriter:BellWriter|null=null;
+// Tests replace the writer.
+export function setBellWriter(w:BellWriter|null){bellWriter=w}
+const writeBell:BellWriter=async row=>{
+ const db=getDatabase();if(!db)return false;
+ await db.prepare(BELL_SQL).bind(row.at,row.kind,row.level,row.title,row.body,JSON.stringify(row.detail),row.dedupeKey).run();
+ return true;
+};
+async function toBell(row:BellRow):Promise<boolean>{
+ try{return await (bellWriter??writeBell)(row)}
+ catch(e){console.warn('Error report not added to the admin bell',JSON.stringify({kind:row.kind,reason:e instanceof Error?scrub(e.message,120):'unknown'}));return false}
+}
+
+// Logs at once, then emails, adds to the admin's bell and forwards. Never throws.
 export async function reportProblem(problem:Problem,now=Date.now()):Promise<Reported>{
  try{
   const note=requests.getStore(),where=scrub(problem.where||note?.route||'server',160),org=problem.org||note?.org;
   const d=described({...problem,org});
   const top=d.frames[0]?.filename.replace(/:\d+/g,'')||'';
   const group=hash([problem.kind,where,d.name,shape(d.message),d.message?'':top].join('|'));
-  const seen=groups.get(group)??{count:0,first:now,lastMail:0};
+  const seen=groups.get(group)??{count:0,first:now,lastMail:0,lastBell:0};
   if(!seen.count)seen.first=now;seen.count++;
   if(!groups.has(group)&&groups.size>=MAX_GROUPS)groups.clear();
   groups.set(group,seen);
@@ -141,11 +169,21 @@ export async function reportProblem(problem:Problem,now=Date.now()):Promise<Repo
    mailed=await sendMail({to,subject:`Studio ${environment()}: ${TITLES[problem.kind]}${problem.status?` (${problem.status})`:''} at ${where}`.slice(0,180),
     text:[MEANING[problem.kind],facts,`Group ${group}. In Vercel, open the project's Logs and search for "[studio-alert] ${group}" to see every time it happened. You get at most one email for this group every 30 minutes.`].join('\n\n')},'studio-alert-'+problem.kind);
   }
+  let bell=false;
+  bells=bells.filter(t=>now-t<3_600_000);
+  if(environment()==='Production'&&now-seen.lastBell>=BELL_EVERY&&bells.length<BELLS_PER_HOUR){
+   seen.lastBell=now;bells.push(now);
+   const detail=Object.fromEntries(Object.entries({source:'studio',group,kind:problem.kind,where,status:problem.status,error:d.name||undefined,message:d.message||undefined,digest:d.digest,company:org,...extra}).filter(([,v])=>v!==undefined&&v!==''));
+   bell=await toBell({at:new Date(now).toISOString(),kind:BELL_KINDS[problem.kind],level:'bad',
+    title:`Studio: ${TITLES[problem.kind]}${problem.status?` (${problem.status})`:''} at ${where}`.slice(0,300),
+    body:[MEANING[problem.kind],d.name||d.message?`Error: ${[d.name,d.message].filter(Boolean).join(': ')}`:'',org?`Company: ${org}`:'',`Group ${group}: search "[studio-alert] ${group}" in the Studio's Vercel logs.`].filter(Boolean).join(' ').slice(0,2000),
+    detail,dedupeKey:`studio:${group}:${Math.floor(now/BELL_EVERY)}`});
+  }
   const sentry=await toSentry(group,{...problem,org},d,where,now);
-  return {group,line,mailed,sentry};
+  return {group,line,mailed,bell,sentry};
  }catch(e){
   try{console.error('[studio-alert] report failed',e instanceof Error?e.name:'unknown')}catch{/* logging itself failed: nothing more to do */}
-  return {group:'',line:'',mailed:false,sentry:false};
+  return {group:'',line:'',mailed:false,bell:false,sentry:false};
  }
 }
 
