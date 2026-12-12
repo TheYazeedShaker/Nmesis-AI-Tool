@@ -16,7 +16,10 @@
 /* A file is over the zone: a solid ring and the accent wash, not colour alone (the border style changes too). */
 .ds-drop-zone[data-drag="true"] { border-style: solid; border-color: var(--ds-ring); background: var(--ds-selected-bg); box-shadow: var(--ds-shadow-focus); }
 .ds-drop-zone[data-invalid="true"] { border-color: var(--ds-danger); }
-.ds-drop-zone[data-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+/* Disabled reads as quieter, not faded: its words keep their contrast (WCAG 1.4.3); the buttons show their own disabled state. */
+.ds-drop-zone[data-disabled="true"] { cursor: not-allowed; border-style: dashed; background: var(--ds-panel); }
+.ds-drop-zone[data-disabled="true"] .ds-drop-label { color: var(--ds-muted); }
+.ds-drop-zone[data-disabled="true"] .ds-drop-icon, .ds-drop-zone[data-disabled="true"] svg { opacity: 0.55; }
 .ds-drop-zone[data-disabled="true"]:hover { border-color: var(--ds-border-strong); background: var(--ds-panel); }
 .ds-drop-icon { width: var(--ds-icon-lg); height: var(--ds-icon-lg); color: var(--ds-muted); flex: none; }
 .ds-drop-label { margin: 0; max-width: var(--ds-measure); font-size: var(--ds-text-base); line-height: var(--ds-leading-base); font-weight: var(--ds-weight-medium); }
