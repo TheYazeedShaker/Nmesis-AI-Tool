@@ -120,6 +120,16 @@ test('compare: on the design system, side by side first, with what the result wa
   assert.doesNotMatch(read('components/visual-comparison.tsx'), /className="secondary"|#[0-9a-f]{3,6}\b/);
 });
 
+test('compare: one fixed window, and the slider is the handle on the pictures, both lined up', () => {
+  const src = read('components/visual-comparison.tsx'), css = read('app/key-visual/editor-visuals.css');
+  assert.doesNotMatch(src, /type="range"|kv-compare-range/, 'no second slider under the pictures');
+  assert.match(src, /role="slider"[^>]*tabIndex=\{0\}[^>]*aria-valuenow=\{position\}[^>]*onKeyDown=\{key\}/, 'the handle is the slider, keyboard included');
+  assert.match(src, /onPointerDown=\{grab\} onPointerMove=\{drag\}/, 'dragging on the pictures moves it');
+  assert.match(css, /\.ds-dialog\.kv-compare-dialog \{ width: [^;]+; height: [^;]+; \}/, 'the window has a fixed size');
+  assert.match(css, /\.kv-compare-wipe > img \{[^}]*object-fit: cover;/, 'both pictures fill the same frame from the same corner');
+  assert.match(read('app/key-visual/page.tsx'), /title="Compare" wide className="kv-compare-dialog"/);
+});
+
 test('the page: no engine or reference mode shown, Generate takes the view, paste anywhere, results full screen', () => {
   const kv = read('app/key-visual/page.tsx');
   // Items 8 and 9: fixed, never shown.

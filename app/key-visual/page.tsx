@@ -469,7 +469,7 @@ export default function Studio(){
    </div>}
   </Dialog>
 
-  <Dialog open={!!compareOpen&&!!ready} onClose={()=>setCompareOpen(false)} title="Compare" wide>
+  <Dialog open={!!compareOpen&&!!ready} onClose={()=>setCompareOpen(false)} title="Compare" wide className="kv-compare-dialog">
    {ready&&compareOpen&&<VisualComparison key={ready.id+compareOpen} visual={ready} start={compareOpen}/>}
   </Dialog>
 

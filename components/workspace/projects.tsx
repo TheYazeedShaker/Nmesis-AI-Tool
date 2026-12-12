@@ -10,6 +10,8 @@ import {PageHeader} from '@/components/ds/layout';
 import {Menu,MenuItem,MenuSeparator} from '@/components/ds/menu';
 import {LibraryScreen,type LibraryActions,type Place} from './library';
 import type {Folder,WorkItem} from './items';
+import {FolderLink,FolderTiles} from './folder-art';
+export {FolderArt} from './folder-art';
 
 // Projects and folders (Phase 3 group 1, the approved wireframe). Folders are
 // the company's, one level of sub-folders deep; owners and creators change
@@ -29,38 +31,9 @@ function NameDialog({open,title,verb,initial,onClose,onSave}:{open:boolean;title
  </Dialog>;
 }
 
-/** One picture standing in a folder, on its paper; a picture that doesn't load leaves the plain paper. */
-function FolderPaper({src,slot}:{src:string|null;slot:number}){
- const [failed,setFailed]=React.useState(false);
- return <span className="workspace-folder-paper" data-slot={slot}>
-  {/* eslint-disable-next-line @next/next/no-img-element -- private media on signed URLs */}
-  {src&&!failed&&<img src={src} alt="" loading="lazy" decoding="async" onError={()=>setFailed(true)}/>}
- </span>;
-}
-
-/**
- * A folder drawn as one (owner item 3): its back with the tab, up to three of its newest pictures
- * standing in it (the newest in front), and its front. Work with no picture yet (a film, a story)
- * shows a plain sheet; an empty folder is the folder alone. Decorative: the link's words name it.
- */
-export function FolderArt({covers,count}:{covers:string[];count:number}){
- const papers:(string|null)[]=covers.length?covers.slice(0,3):count>0?[null]:[];
- return <span className="workspace-folder-art" data-papers={papers.length} aria-hidden="true">
-  <svg className="workspace-folder-back" viewBox="0 0 160 120" preserveAspectRatio="none" focusable="false"><path d="M0 12Q0 4 8 4H50Q55 4 58 8L61 12Q64 16 69 16H152Q160 16 160 24V112Q160 120 152 120H8Q0 120 0 112Z"/></svg>
-  {/* Back to front: the newest is drawn last, in front of the others. */}
-  {papers.map((src,slot)=>({src,slot})).reverse().map(p=><FolderPaper key={`${p.slot}:${p.src??''}`} src={p.src} slot={p.slot}/>)}
-  <svg className="workspace-folder-front" viewBox="0 0 160 120" preserveAspectRatio="none" focusable="false"><path d="M0 60Q0 52 8 52H152Q160 52 160 60V112Q160 120 152 120H8Q0 120 0 112Z"/><path className="workspace-folder-shine" d="M8 52.5H152"/></svg>
- </span>;
-}
-
 function FolderCard({folder,subs,canEdit,onRename,onDelete}:{folder:Folder;subs:number;canEdit:boolean;onRename:()=>void;onDelete:()=>void}){
- const countWords=`${folder.count.toLocaleString('en-US')} ${folder.count===1?'item':'items'}${subs?` · ${subs} ${subs===1?'folder':'folders'}`:''}`;
  return <div className="workspace-folder" role="listitem" data-menu={canEdit||undefined}>
-  <Link className="workspace-folder-link" href={`/projects/${folder.id}`}>
-   <FolderArt covers={folder.covers} count={folder.count}/>
-   <span className="workspace-folder-meta"><span className="ds-tile-name ds-truncate" title={folder.name}>{folder.name}</span>
-    <span className="ds-tile-sub ds-truncate" title={countWords}>{countWords}</span></span>
-  </Link>
+  <FolderLink folder={folder} subs={subs}/>
   {canEdit&&<div className="workspace-folder-menu"><Menu label={`More for ${folder.name}`} trigger={<MoreHorizontal aria-hidden="true"/>} size="sm">
    <MenuItem icon={<Pencil/>} onSelect={onRename}>Rename</MenuItem><MenuSeparator/>
    <MenuItem icon={<Trash2/>} danger onSelect={onDelete}>Delete folder</MenuItem>
@@ -107,8 +80,8 @@ export function FolderHeader({folder,folders,canEdit,folderActions}:{folder:Fold
    <li aria-current="page"><ChevronRight aria-hidden="true"/><span className="ds-truncate" title={folder.name}>{folder.name}</span></li>
   </ol></nav>
   {(subs.length>0||(canEdit&&!folder.parentId))&&<div className="workspace-subfolders">
-   {subs.map(s=><Link key={s.id} className="ds-chip" href={`/projects/${s.id}`}><FolderIcon aria-hidden="true"/>{s.name}<span className="ds-folder-count">{s.count}</span></Link>)}
-   {canEdit&&!folder.parentId&&<Button size="sm" kind="quiet" icon={<FolderPlus aria-hidden="true"/>} onClick={()=>setCreating(true)}>New sub-folder</Button>}
+   {subs.length>0&&<FolderTiles folders={subs} all={folders} label={`Folders in ${folder.name}`}/>}
+   {canEdit&&!folder.parentId&&<div><Button size="sm" kind="quiet" icon={<FolderPlus aria-hidden="true"/>} onClick={()=>setCreating(true)}>New sub-folder</Button></div>}
   </div>}
   <NameDialog key={creating?'sub-open':'sub'} open={creating} title={`New folder in ${folder.name}`} verb="Create folder" onClose={()=>setCreating(false)} onSave={n=>{folderActions.onCreate(n,folder.id);setCreating(false)}}/>
  </>;

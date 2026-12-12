@@ -123,21 +123,33 @@
 @media (max-width: 768px) { .kv-version { width: calc(var(--ds-space-64) * 1.75); } }
 @media (prefers-reduced-motion: reduce) { .kv-versions-frame::before, .kv-versions-frame::after { transition: none; } }
 
-/* Compare (components/visual-comparison.tsx), on the design system. */
-.kv-comparison { display: flex; flex-direction: column; gap: var(--ds-space-16); min-width: 0; }
-.kv-compare-bar { display: flex; flex-wrap: wrap; align-items: end; gap: var(--ds-space-8) var(--ds-space-16); }
-.kv-compare-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ds-space-12); }
-.kv-compare-pair > figure { margin: 0; display: flex; flex-direction: column; gap: var(--ds-space-4); min-width: 0; }
-.kv-compare-pair figcaption { font-size: var(--ds-text-sm); color: var(--ds-text); font-weight: var(--ds-weight-medium); }
-.kv-compare-pair img, .kv-compare-single { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; border-radius: var(--ds-radius-md); background: var(--ds-media-bg); border: var(--ds-border-width) solid var(--ds-border); display: block; }
-.kv-compare-wipe { position: relative; width: 100%; border-radius: var(--ds-radius-md); overflow: hidden; background: var(--ds-media-bg); }
-.kv-compare-wipe > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.kv-compare-wipe > .kv-compare-tag { position: absolute; top: var(--ds-space-8); padding: var(--ds-space-2) var(--ds-space-8); border-radius: var(--ds-radius-pill); background: var(--ds-media-shade); color: var(--ds-on-media); font-size: var(--ds-text-xs); }
+/* Compare (components/visual-comparison.tsx), on the design system. One fixed window (owner, 2026-12-12):
+   the dialog takes most of the screen and the stage fills what is left under the bar, so changing the way
+   to look or what to compare with never resizes it. Nothing in it scrolls. */
+.ds-dialog.kv-compare-dialog { width: min(1440px, calc(100vw - var(--ds-space-32))); height: min(920px, calc(100dvh - var(--ds-space-48))); }
+.kv-compare-dialog .ds-dialog-body { overflow: hidden; }
+.kv-comparison { display: flex; flex-direction: column; gap: var(--ds-space-12); flex: 1 1 auto; min-width: 0; min-height: 0; }
+.kv-compare-bar { display: flex; flex-wrap: wrap; align-items: end; gap: var(--ds-space-8) var(--ds-space-16); flex: none; }
+.kv-compare-stage { flex: 1 1 auto; min-height: 0; min-width: 0; container-type: size; display: grid; place-items: center; }
+.kv-compare-pair { width: 100%; height: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: var(--ds-space-12); }
+.kv-compare-pair > figure { margin: 0; display: flex; flex-direction: column; gap: var(--ds-space-4); min-width: 0; min-height: 0; }
+.kv-compare-pair figcaption { flex: none; font-size: var(--ds-text-sm); color: var(--ds-text); font-weight: var(--ds-weight-medium); }
+.kv-compare-pair img, .kv-compare-single { flex: 1 1 auto; min-height: 0; width: 100%; height: 100%; object-fit: contain; border-radius: var(--ds-radius-md); background: var(--ds-media-bg); border: var(--ds-border-width) solid var(--ds-border); display: block; }
+/* The slider: a frame in the result's shape, as large as the stage allows; both pictures fill it from the
+   same corner (object-fit: cover), so the reference never sits inside the result with the result showing
+   round it. */
+.kv-compare-wipe { position: relative; width: min(100cqw, calc(100cqh * var(--kv-compare-ar, 16 / 9))); max-height: 100cqh; border-radius: var(--ds-radius-md); overflow: hidden; background: var(--ds-media-bg); touch-action: none; user-select: none; cursor: ew-resize; }
+.kv-compare-wipe > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; pointer-events: none; }
+.kv-compare-wipe > .kv-compare-tag { position: absolute; top: var(--ds-space-8); padding: var(--ds-space-2) var(--ds-space-8); border-radius: var(--ds-radius-pill); background: var(--ds-media-shade); color: var(--ds-on-media); font-size: var(--ds-text-xs); pointer-events: none; }
 .kv-compare-wipe > .kv-compare-tag[data-side="start"] { left: var(--ds-space-8); }
 .kv-compare-wipe > .kv-compare-tag[data-side="end"] { right: var(--ds-space-8); }
-.kv-compare-divider { position: absolute; top: 0; bottom: 0; width: var(--ds-space-2); background: var(--ds-on-media); box-shadow: 0 0 0 var(--ds-border-width) var(--ds-media-shade); transform: translateX(-50%); pointer-events: none; }
-.kv-compare-range { width: 100%; }
-@media (max-width: 768px) { .kv-compare-pair { grid-template-columns: minmax(0, 1fr); } }
+.kv-compare-divider { position: absolute; top: 0; bottom: 0; width: var(--ds-space-2); background: var(--ds-on-media); box-shadow: 0 0 0 var(--ds-border-width) var(--ds-media-shade); transform: translateX(-50%); display: grid; place-items: center; }
+.kv-compare-handle { width: var(--ds-space-40); height: var(--ds-space-40); border-radius: var(--ds-radius-pill); display: grid; place-items: center; background: var(--ds-on-media); color: var(--ds-media-bg); box-shadow: var(--ds-shadow-2); cursor: ew-resize; }
+.kv-compare-handle > svg { width: var(--ds-space-20); height: var(--ds-space-20); }
+.kv-compare-handle:focus-visible { outline: var(--ds-focus-width) solid var(--ds-ring); outline-offset: var(--ds-space-2); }
+/* A phone: the window is the whole screen and side by side stacks, each picture half the stage. */
+@media (max-width: 768px) { .kv-compare-pair { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .ds-dialog.kv-compare-dialog { width: 100vw; height: 100dvh; max-height: 100dvh; } }
 .kv-result-frame { position: relative; display: block; }
 /* The car, in the canvas bar when the company has more than one. */
 .editor-visuals-car-pick { display: inline-flex; min-width: 0; max-width: calc(var(--ds-space-64) * 3); }
