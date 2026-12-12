@@ -10,7 +10,7 @@ import { EDITOR_JOURNEYS, TOAST_SIZES, TOOL_TOAST_SIZES, TOOL_TOAST_PAGES } from
 import { EDITOR_RULES, RATCHETED } from '../scripts/ui/ratchet.mjs';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const TOOLS = { workspace: 'app/key-visual/page.tsx', lineup: 'app/lineup/page.tsx', films: 'app/films/page.tsx', swap: 'app/swap/page.tsx', storyboard: 'app/storyboard/page.tsx' };
+const TOOLS = { workspace: 'app/key-visual/page.tsx', lineup: 'app/lineup/page.tsx' };
 
 test('the rule is written once, in the toast component, with its corners and the primary actions it keeps clear', () => {
   const toast = read('components/ds/toast.tsx');
@@ -91,7 +91,7 @@ test('one region at the root, placed in the part of its slot on screen, never wi
   assert.match(css, /@media \(max-width: 768px\) \{\n  \.ds-toasts \{ right: var\(--ds-space-16\); left: var\(--ds-space-16\); width: auto; bottom: calc\(var\(--ds-phone-nav-h\) \+ var\(--ds-space-12\)\); \}\n\}/);
 });
 
-test('check:ui counts a toast over a panel, a primary action or the page strip on every page, and on every tool page with four shown', () => {
+test('check:ui counts a toast over a panel, a primary action or the page strip on every page, and on every tool page with four shown', async () => {
   assert.ok(EDITOR_RULES.includes('editorToastOverPanels'));
   assert.ok(RATCHETED.includes('editorToastOverPanels'));
   const baseline = JSON.parse(read('scripts/ui-baseline.json'));
@@ -112,8 +112,9 @@ test('check:ui counts a toast over a panel, a primary action or the page strip o
   // Every tool page (the five tools' own addresses), the phone too, each a rule state under its own screen.
   assert.ok(EDITOR_JOURNEYS.some((j) => j.id === 'tool-toasts' && j.role === 'owner'));
   assert.deepEqual(TOOL_TOAST_SIZES, [[1440, 900], [1280, 800], [1024, 768], [390, 844]]);
-  const paths = Object.fromEntries([...read('lib/tools.ts').matchAll(/(\w+):'(\/[\w-]+)'/g)].map((m) => [m[1], m[2]]));
-  assert.deepEqual(TOOL_TOAST_PAGES.map((p) => p.path).sort(), Object.values(paths).sort());
+  // The open tools' pages (Film, Swap and Story are Coming soon and have no pages).
+  const { OPEN_TOOLS, TOOL_PATHS } = await import('../lib/tools.ts');
+  assert.deepEqual(TOOL_TOAST_PAGES.map((p) => p.path).sort(), OPEN_TOOLS.map((t) => TOOL_PATHS[t]).sort());
   assert.deepEqual(TOOL_TOAST_PAGES.map((p) => p.screen).sort(), Object.keys(TOOLS).sort());
   assert.match(ui, /if \(tool\) await page\.locator\('\.ds-toasts\[data-placed="top"\]'\)/);
   assert.match(ui, /run\.ruleStates\.push\(\{ screen, state: tool \? state : `\$\{state\}-home`, role: 'owner', w, h, theme: 'light', editorRules: await page\.evaluate\(editorRules\) \}\);/);

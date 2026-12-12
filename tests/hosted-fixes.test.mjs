@@ -1,7 +1,7 @@
 // S2.1, fixes from the first hosted run: where sign-in links return to, the
 // KEY_ENCRYPTION_SECRET rule, a provider account with no credit, and the staff
-// six-digit code helpers. Route-level checks are in tests/accounts-access.test.mjs
-// and tests/image-server.test.mjs; the setup SQL as a non-superuser is in
+// six-digit code helpers. Route-level checks are in tests/accounts-access.test.mjs;
+// the setup SQL as a non-superuser is in
 // tests/postgres.test.mjs.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -81,13 +81,7 @@ test('no credit: each provider\'s own billing codes, and plain rate limits stay 
  assert.equal(google(400,{status:'FAILED_PRECONDITION',message:'Billing is not enabled for this project.'}),true);
  assert.equal(google(403,{status:'PERMISSION_DENIED',details:[{reason:'BILLING_DISABLED'}],message:'This API method requires billing to be enabled.'}),true);
  assert.equal(google(429,{status:'RESOURCE_EXHAUSTED',message:'You exceeded your current quota, please check your plan and billing details.'}),false,'a per-minute quota is not "no credit"');
- assert.equal(outOfCredit('higgsfield',{status:402}),true);
- assert.equal(outOfCredit('higgsfield',{status:429,...readProviderError({code:'insufficient_credits'})}),true);
- assert.equal(outOfCredit('higgsfield',{status:429,...readProviderError({detail:'Too many requests'})}),false);
- assert.equal(outOfCredit('topaz',{status:402}),true);
- assert.equal(outOfCredit('topaz',{status:403,...readProviderError({message:'Insufficient credits balance'})}),true);
- assert.equal(outOfCredit('topaz',{status:401,...readProviderError({message:'Invalid API key'})}),false);
- for(const p of ['google','higgsfield','topaz'])assert.match(noCreditMessage(p),/^Your .+ account has no credit left\. Add credit .+, then try again\. Nothing was charged here\.$/);
+ for(const p of ['google'])assert.match(noCreditMessage(p),/^Your .+ account has no credit left\. Add credit .+, then try again\. Nothing was charged here\.$/);
 });
 
 test('six-digit code: the QR code becomes an encoded data URL; the key can be typed instead',()=>{

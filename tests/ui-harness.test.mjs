@@ -126,13 +126,13 @@ test('affected: on this repository, the tools and the workspace map as expected'
   assert.deepEqual(on('app/signin/forgot/page.tsx').screens, ['forgot-password']);
   assert.deepEqual(on('app/projects/[id]/page.tsx').screens, ['folder']);
   const editor = on('components/editor/editor-screen.tsx').screens;
-  for (const id of ['workspace', 'settings', 'lineup', 'films', 'swap', 'storyboard']) assert.ok(editor.includes(id), id);
+  for (const id of ['workspace', 'settings', 'lineup']) assert.ok(editor.includes(id), id);
   assert.ok(!editor.includes('usage') && !editor.includes('signin'));
-  const films = on('components/editor/films-parts.tsx').screens;
-  assert.ok(films.includes('films') && !films.includes('lineup'));
+  const lineup = on('components/editor/lineup-parts.tsx').screens;
+  assert.ok(lineup.includes('lineup') && !lineup.includes('workspace'));
   const home = on('components/workspace/home.tsx').screens;
   for (const id of ['home', 'library', 'projects', 'folder', 'viewer']) assert.ok(home.includes(id), id);
-  assert.ok(!home.includes('films') && !home.includes('usage'));
+  assert.ok(!home.includes('lineup') && !home.includes('usage'));
   assert.equal(on('app/tokens.css').full, true);
   assert.equal(on('components/ds/button.tsx').full, true);
   assert.deepEqual(on('docs/design-audit/harness.md').screens, []);
@@ -166,7 +166,7 @@ test('screens: shards cut the checks by screen and person, completely, once each
 
 test('screens: --only selects screens by id, and an unknown id is an error', () => {
   assert.equal(selectScreens('').length, SCREENS.length);
-  assert.deepEqual(selectScreens('usage,films').map((s) => s.id), ['films', 'usage']);
+  assert.deepEqual(selectScreens('usage,lineup').map((s) => s.id), ['lineup', 'usage']);
   assert.throws(() => selectScreens('usage,nope'), /Unknown screen id: nope/);
   // The quick matrix is 1440 and 390 only.
   assert.ok(pageJobs(selectScreens('usage'), { quick: true }).every((j) => [1440, 390].includes(j.w)));

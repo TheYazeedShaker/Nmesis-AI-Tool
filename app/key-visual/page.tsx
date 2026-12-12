@@ -2,7 +2,7 @@
 import {LiveFrame} from '@/components/editor/live-frame';
 import {useState,useRef,useEffect,useCallback,useId} from 'react';
 import {useRouter} from 'next/navigation';
-import {Camera,Download,Film,FileJson,FolderSync,ImagePlus,KeyRound,MoreHorizontal,RefreshCw,RotateCw,Scissors,Sparkles,Trash2,Wand2,X,ZoomIn,Columns2,Info,LogIn,ChartNoAxesColumn,Share2} from 'lucide-react';
+import {Camera,Download,Film,FileJson,FolderSync,ImagePlus,KeyRound,MoreHorizontal,RefreshCw,RotateCw,Scissors,Sparkles,Trash2,Wand2,X,Columns2,Info,LogIn,ChartNoAxesColumn,Share2} from 'lucide-react';
 import {useBackoffPoll} from '@/lib/use-backoff-poll';
 import {studioFetch} from '@/lib/studio-fetch';
 import {importPinterestReference} from '@/lib/pinterest-client';
@@ -28,9 +28,7 @@ import {openPanel} from '@/components/shell/shell-state';
 import {liveConfiguratorUrl} from '@/lib/configurators';
 import {toolOpen} from '@/lib/tools';
 import {SharePanel} from '@/components/share/share-panel';
-import {UpscalePanel} from '@/components/upscale-panel';
-import {upscaleModel} from '@/lib/upscale-models';
-import {OPENAI_IMAGE_MODEL,OPENAI_IMAGE_MODELS,higgsImageModel,HIGGSFIELD_IMAGE_MODELS,HIGGSFIELD_IMAGE_MODEL,imageSettings,refinementReferenceLimit,type ImageProvider,type HiggsBudget} from '@/lib/image-models';
+import {OPENAI_IMAGE_MODEL,OPENAI_IMAGE_MODELS,MAX_REFINEMENT_REFERENCES,imageSettings,type ImageProvider} from '@/lib/image-models';
 import {costLabel,refreshCredits,useCredits} from '@/components/credits';
 import {googleImageCost,openaiImageCost} from '@/lib/credits/words';
 import {credits as creditWords,OWN_KEY} from '@/lib/ds/words';
@@ -52,7 +50,7 @@ import {CarSettings,ChoiceChips,ConfiguratorStage,UseThisView,CostBadge,PromptSe
 import {iframeConfigurator,restoreFrames} from '@/components/editor/iframe-configurator';
 import type {ConfiguratorAdapter} from '@/components/editor/configurator';
 import {useProject} from '@/components/editor/use-project';
-import {QUALITY_SIZE,VisualsEngine,VisualsQuality,imageCostKey,priceOf,qualityOfSize,supportsHigh,upscalePrices} from '@/components/editor/visuals-engine';
+import {QUALITY_SIZE,VisualsEngine,VisualsQuality,imageCostKey,priceOf,qualityOfSize} from '@/components/editor/visuals-engine';
 import './editor-visuals.css';
 
 // Key visual in the one editor (Phase 3 group 2): the car (the live
@@ -70,7 +68,6 @@ async function responseJson(r:Response):Promise<any>{const d:any=await r.json().
 const startView=(c:Configurator):View=>c.template==='choose-view'?VIEWS[0]:{id:'empty',src:'',title:'Your chosen view',finish:'Colour and trim from the configurator'};
 function downloadJson(data:unknown,name:string){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 const when=(iso:string)=>{const d=new Date(iso);if(Number.isNaN(d.getTime()))return '';return d.toDateString()===new Date().toDateString()?d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})};
-const higgsDraft=(r:Visual)=>['draft','quoted'].includes(r.jobStatus||''),higgsUnknown=(r:Visual)=>['unknown','submitting'].includes(r.jobStatus||''),higgsRunning=(r:Visual)=>['queued','in_progress','archiving'].includes(r.jobStatus||'');
 
 export default function Studio(){
  const router=useRouter();const toaster=useToast();const say=useCallback((message:string,kind:ToastKind='info')=>toaster.toast({message,kind}),[toaster]);
@@ -87,14 +84,14 @@ export default function Studio(){
  useEffect(()=>{if(!moodUpload)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=''};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[moodUpload]);
  const [directions,setDirections]=useState<Direction[]>(localDirections(DEFAULT_BRIEF,VIEWS[0].title));const [direction,setDirection]=useState(0);
  const [googleConnection,setGoogleConnection]=useState<GoogleConnectionStatus|null>(null),[googleOpen,setGoogleOpen]=useState(false);const googleReady=!!(googleConnection?.connected||googleConnection?.available);
- const [provider,setProvider]=useState<ImageProvider>('openai');const [imageModel,setImageModel]=useState<string>(OPENAI_IMAGE_MODEL);const [higgsConnection,setHiggsConnection]=useState<HiggsBudget|null>(null);const higgsConnected=!!(higgsConnection?.connected||higgsConnection?.available);const creditInfo=useCredits();const [cleaningEmpty,setCleaningEmpty]=useState(false);const [size,setSize]=useState('2048x1152'),[sizeNote,setSizeNote]=useState('');const [results,setResults]=useState<Visual[]>([]);const [busy,setBusy]=useState(false);const [completed,setCompleted]=useState(0);const [jobCount,setJobCount]=useState(3);const [historyError,setHistoryError]=useState('');const [historyLoading,setHistoryLoading]=useState(false);
+ const [provider,setProvider]=useState<ImageProvider>('openai');const [imageModel,setImageModel]=useState<string>(OPENAI_IMAGE_MODEL);const creditInfo=useCredits();const [cleaningEmpty,setCleaningEmpty]=useState(false);const [size,setSize]=useState('2048x1152'),[sizeNote,setSizeNote]=useState('');const [results,setResults]=useState<Visual[]>([]);const [busy,setBusy]=useState(false);const [completed,setCompleted]=useState(0);const [jobCount,setJobCount]=useState(3);const [historyError,setHistoryError]=useState('');const [historyLoading,setHistoryLoading]=useState(false);
  const [capturing,setCapturing]=useState(false);
  // What stopped "Use this view" (the company's views used up, not connected…), shown right under it; the button stays.
  const [captureError,setCaptureError]=useState('');
  const [trashOpen,setTrashOpen]=useState(false),[deletedVisuals,setDeletedVisuals]=useState<Visual[]>([]),[trashLoading,setTrashLoading]=useState(false),[trashError,setTrashError]=useState(''),[managingVisual,setManagingVisual]=useState('');
  // The editor: what the canvas shows, the version in it, and the result's own dialogs.
  const [stage,setStage]=useState<Stage>('car');const [currentId,setCurrentId]=useState<string|null>(null);const [refineOpen,setRefineOpen]=useState(false);const [compareOpen,setCompareOpen]=useState<false|'references'|'original'>(false);
- const [creatingFilm,setCreatingFilm]=useState(false);const [shareOpen,setShareOpen]=useState(false);const [refinement,setRefinement]=useState('');const [refinementImages,setRefinementImages]=useState<RefinementReference[]>([]);const [readingReferences,setReadingReferences]=useState(false);const refinementOwner=useRef('');const imagePollIndex=useRef(0);const [upscaleOpen,setUpscaleOpen]=useState(false);const [areaOpen,setAreaOpen]=useState(false);const [areaBusy,setAreaBusy]=useState(false);
+ const [creatingFilm,setCreatingFilm]=useState(false);const [shareOpen,setShareOpen]=useState(false);const [refinement,setRefinement]=useState('');const [refinementImages,setRefinementImages]=useState<RefinementReference[]>([]);const [readingReferences,setReadingReferences]=useState(false);const refinementOwner=useRef('');const [areaOpen,setAreaOpen]=useState(false);const [areaBusy,setAreaBusy]=useState(false);
  const iframeRef=useRef<HTMLIFrameElement>(null);const assets=useRef(new Map<string,Asset>());const originals=useRef(new Map<string,string>());const pendingAssets=useRef(new Map<string,Promise<Asset>>());const working=useRef(false);
  useEffect(()=>{setSmartPlan(null)},[view.src,mood?.src,brief,provider,imageModel,size,smartPriority]);
  const current=useRef({view,brief,results,configurator,visualCount});current.current={view,brief,results,configurator,visualCount};
@@ -115,7 +112,7 @@ export default function Studio(){
  useEffect(()=>{if(!pin.trim()||!status?.storage)return;const timer=setTimeout(()=>{void importPin(pin).catch(()=>undefined)},650);return()=>clearTimeout(timer)},[pin,status?.storage]);
  async function autoGenerate(){
   if(preparingRef.current||working.current||moodUpload||moodUploadError)return;
-  if(provider==='openai'&&!status?.generation){setConnectionOpen(true);return}if(provider==='google'&&!googleReady){if(googleConnection?.ownKeys)setGoogleOpen(true);else setError(w('Nano Banana isn’t available in your Studio right now. Ask Nmesis.'));return}if(provider==='higgsfield'&&!higgsConnected){setError(w('Connect Higgsfield in Film studio first.'));return}if(!pin.trim()&&!mood&&!tray.length){setError('Add a reference first: a photo that shows the look you want.');return}
+  if(provider==='openai'&&!status?.generation){setConnectionOpen(true);return}if(provider==='google'&&!googleReady){if(googleConnection?.ownKeys)setGoogleOpen(true);else setError(w('Nano Banana isn’t available in your Studio right now. Ask Nmesis.'));return}if(!pin.trim()&&!mood&&!tray.length){setError('Add a reference first: a photo that shows the look you want.');return}
   preparingRef.current=true;setPreparing(true);setError('');const version=captureVersion.current;
   try{
    let chosen=view;
@@ -187,7 +184,7 @@ export default function Studio(){
  async function takeFrame(){const a=adapter.current;if(!a)throw new Error(NOT_CONNECTED);const version=captureVersion.current;const shot=await a.capture();if(version!==captureVersion.current)throw new Error('The vehicle changed. Choose its angle and generate again.');setCaptureError('');
   const chosen:View={id:shot.id,src:shot.url,title:shot.view||'Your chosen angle',finish:shot.finish||'Exact colour and trim from the configurator',...shot.frame?{frame:shot.frame}:{},...shot.stateKey?{stateKey:shot.stateKey}:{}};savedViews.current[configurator.id]=[chosen,...(savedViews.current[configurator.id]||[]).filter(v=>v.id!==chosen.id)].slice(0,6);return chosen}
  async function captureView(){if(capturing||preparing)return;setCapturing(true);setCaptureError('');try{const chosen=await takeFrame();setView(chosen);setMode('live');say('This view is ready: the exact frame from the configurator.','ok')}catch(e){setCaptureError((e as Error).message)}finally{setCapturing(false)}}
- async function generate(parent?:Visual,prepared?:{view:View;mood:{src:string;name:string};moods?:{src:string;name:string}[]}){const productView=prepared?.view||view;const moodReference=prepared?.mood||mood;if(working.current)return;if(!parent&&!productView.src){setError('Add a picture of the car before generating.');return}if(provider==='google'&&!googleReady){if(googleConnection?.ownKeys)setGoogleOpen(true);else setError(w('Nano Banana isn’t available in your Studio right now. Ask Nmesis.'));return}if(!(provider==='openai'?status?.generation:provider==='google'?googleConnection?.connected:higgsConnected)){setError(provider==='openai'?w('Connect OpenAI to generate with ChatGPT.'):w('Connect Higgsfield in Film studio to use this generator.'));return}if(!parent&&!moodReference){setError('Add an inspiration image or Pinterest pin link first.');return}if(parent&&!refinement.trim()){say('Describe what you would like to change.','bad');return}if(parent&&(readingReferences||refinementImages.length>refinementReferenceLimit(provider,imageModel))){say('Wait for your references to load, or choose a model that supports them.','bad');return}
+ async function generate(parent?:Visual,prepared?:{view:View;mood:{src:string;name:string};moods?:{src:string;name:string}[]}){const productView=prepared?.view||view;const moodReference=prepared?.mood||mood;if(working.current)return;if(!parent&&!productView.src){setError('Add a picture of the car before generating.');return}if(provider==='google'&&!googleReady){if(googleConnection?.ownKeys)setGoogleOpen(true);else setError(w('Nano Banana isn’t available in your Studio right now. Ask Nmesis.'));return}if(!(provider==='openai'?status?.generation:googleConnection?.connected)){setError(w('Connect OpenAI to generate with ChatGPT.'));return}if(!parent&&!moodReference){setError('Add an inspiration image or Pinterest pin link first.');return}if(parent&&!refinement.trim()){say('Describe what you would like to change.','bad');return}if(parent&&(readingReferences||refinementImages.length>MAX_REFINEMENT_REFERENCES)){say('Wait for your references to load, or use fewer references.','bad');return}
  working.current=true;setBusy(true);setCompleted(0);setError('');const originalRefinement=refinement;const originalReferences=parent?[...refinementImages]:[];const count=generationCount(visualCount,!!parent);setJobCount(count);
  try{
   // A configurator frame whose file has expired (regenerate, a variation, a saved angle) is taken again from its
@@ -195,48 +192,43 @@ export default function Studio(){
   await restoreFrames(parent?parent.frames||[]:[productView.frame],studioFetch);
   const product=parent?.sourceId?{id:parent.sourceId}:await ensureAsset(productView.src);const inspiration=parent?.moodId?{id:parent.moodId}:await ensureAsset(moodReference!.src);
   const refinementReferenceIds:string[]=[];for(const reference of originalReferences)refinementReferenceIds.push((await ensureAsset(reference.src)).id);
-  const generationBrief=!parent&&smartPriority&&provider!=='higgsfield'?(brief===DEFAULT_BRIEF?'Create a premium automotive photograph using the supplied car and inspiration.':brief):referenceMode==='match-inspiration'?(parent?.brief||(brief===DEFAULT_BRIEF?'Match the inspiration faithfully.':brief)):parent?.brief||(brief===DEFAULT_BRIEF?brief:DEFAULT_BRIEF+' Additional direction: '+brief);
+  const generationBrief=!parent&&smartPriority?(brief===DEFAULT_BRIEF?'Create a premium automotive photograph using the supplied car and inspiration.':brief):referenceMode==='match-inspiration'?(parent?.brief||(brief===DEFAULT_BRIEF?'Match the inspiration faithfully.':brief)):parent?.brief||(brief===DEFAULT_BRIEF?brief:DEFAULT_BRIEF+' Additional direction: '+brief);
   // With several references and no smart prompt (which plans one picture), visual i takes reference i (in turn).
-  const moodIds=parent||(smartPriority&&provider!=='higgsfield')||!prepared?.moods||prepared.moods.length<2?[inspiration.id]:await Promise.all(prepared.moods.map(async m=>(await ensureAsset(m.src)).id));
-  let planned:SmartPlan|undefined;if(!parent&&smartPriority&&provider!=='higgsfield'){setSmartStatus('Analyzing references and preparing your prompt…');const d=await responseJson(await studioFetch('/api/smart-prompts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sourceId:product.id,moodId:inspiration.id,brief:generationBrief,provider,model:imageModel,size,priority:smartPriority})}));planned=d.plan;setSmartPlan(d.plan);setSmartStatus('Generating with your tailored prompt…')}
+  const moodIds=parent||smartPriority||!prepared?.moods||prepared.moods.length<2?[inspiration.id]:await Promise.all(prepared.moods.map(async m=>(await ensureAsset(m.src)).id));
+  let planned:SmartPlan|undefined;if(!parent&&smartPriority){setSmartStatus('Analyzing references and preparing your prompt…');const d=await responseJson(await studioFetch('/api/smart-prompts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sourceId:product.id,moodId:inspiration.id,brief:generationBrief,provider,model:imageModel,size,priority:smartPriority})}));planned=d.plan;setSmartPlan(d.plan);setSmartStatus('Generating with your tailored prompt…')}
   const requests=Array.from({length:count},(_,i)=>({id:crypto.randomUUID(),title:parent?parent.title+' · refined':configurator.name+' · '+String(i+1).padStart(2,'0'),src:'',status:'pending' as const,createdAt:new Date().toISOString()}));
   // The new versions go to the front of the history; the first is shown while it is made.
   setResults(prev=>[...requests,...prev]);setCurrentId(requests[0].id);setStage('result');setAreaOpen(false);
-  await Promise.all(requests.map(async(job,i)=>{try{const payload={...job,smartPlanId:planned?.id,vehicle:parent?.vehicle||configurator.name,configurator:parent?.configurator||configurator.url,sourceId:product.id,moodId:moodIds[i%moodIds.length],referenceMode,brief:generationBrief,finish:parent?.finish||productView.finish,angle:parent?.angle||productView.title,scene:brief,variant:i,size,provider,generate:provider==='higgsfield',model:imageModel,pin:parent?.pin||safePinterest(pin)||'',parentId:parent?.id,refinementReferenceIds:parent?refinementReferenceIds:undefined,refinement:parent?originalRefinement:undefined};const data=provider!=='higgsfield'?await submitSmartImage(provider==='google'?'/api/google/generate':'/api/generate',payload):await responseJson(await studioFetch(provider==='higgsfield'?'/api/image-jobs':provider==='google'?'/api/google/generate':'/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}));setResults(prev=>prev.map(x=>x.id===job.id?data.visual:x));if(planned&&data.visual.status==='ready'){setSmartStatus('Image saved. Checking car details and inspiration…');try{const checked=await responseJson(await studioFetch('/api/smart-review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:job.id})}));setResults(prev=>prev.map(x=>x.id===job.id?checked.visual:x))}catch(e){setResults(prev=>prev.map(x=>x.id===job.id?{...x,smartReview:{status:'failed',error:(e as Error).message}}:x))}}}catch(e){setResults(prev=>prev.map(x=>x.id===job.id?{...x,status:'failed',error:(e as Error).message}:x))}finally{setCompleted(n=>n+1)}}));
+  await Promise.all(requests.map(async(job,i)=>{try{const payload={...job,smartPlanId:planned?.id,vehicle:parent?.vehicle||configurator.name,configurator:parent?.configurator||configurator.url,sourceId:product.id,moodId:moodIds[i%moodIds.length],referenceMode,brief:generationBrief,finish:parent?.finish||productView.finish,angle:parent?.angle||productView.title,scene:brief,variant:i,size,provider,model:imageModel,pin:parent?.pin||safePinterest(pin)||'',parentId:parent?.id,refinementReferenceIds:parent?refinementReferenceIds:undefined,refinement:parent?originalRefinement:undefined};const data=await submitSmartImage(provider==='google'?'/api/google/generate':'/api/generate',payload);setResults(prev=>prev.map(x=>x.id===job.id?data.visual:x));if(planned&&data.visual.status==='ready'){setSmartStatus('Image saved. Checking car details and inspiration…');try{const checked=await responseJson(await studioFetch('/api/smart-review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:job.id})}));setResults(prev=>prev.map(x=>x.id===job.id?checked.visual:x))}catch(e){setResults(prev=>prev.map(x=>x.id===job.id?{...x,smartReview:{status:'failed',error:(e as Error).message}}:x))}}}catch(e){setResults(prev=>prev.map(x=>x.id===job.id?{...x,status:'failed',error:(e as Error).message}:x))}finally{setCompleted(n=>n+1)}}));
  }catch(e){setError((e as Error).message)}finally{working.current=false;setBusy(false);setSmartStatus('');refreshCredits()}}
  function applyAsInspiration(visual:Visual){
   if(working.current||busy||areaBusy||preparing||readingReferences||managingVisual)return;
   const assetId=/^\/api\/assets\/([a-z0-9-]{8,80})/.exec(visual.src)?.[1];
   if(!assetId||!addReference({key:'visual:'+visual.id,src:visual.src,name:visual.title||'Your visual',provider:'upload',assetId})){say('Remove a reference first, then use this one.','bad');return}
-  setAreaOpen(false);setUpscaleOpen(false);setRefineOpen(false);setStage('car');setError('');
+  setAreaOpen(false);setRefineOpen(false);setStage('car');setError('');
   say('Added to your references. Choose your car and generate when ready.','ok');
   requestAnimationFrame(()=>document.getElementById('kv-references-title')?.scrollIntoView({behavior:'smooth',block:'start'}));
  }
  async function openDeleted(){setTrashOpen(true);setTrashLoading(true);setTrashError('');try{const d=await responseJson(await studioFetch('/api/visuals?deleted=1'));setDeletedVisuals(d.visuals);setTrashError(d.warning||'')}catch(e){setTrashError((e as Error).message)}finally{setTrashLoading(false)}}
  async function restoreDeleted(visual:Visual){if(working.current)return;working.current=true;setManagingVisual(visual.id);setTrashError('');try{await responseJson(await studioFetch('/api/visuals/'+visual.id,{method:'POST'}));setDeletedVisuals(prev=>prev.filter(v=>v.id!==visual.id));await refreshResults();say('Image restored.','ok')}catch(e){setTrashError((e as Error).message);say((e as Error).message,'bad')}finally{working.current=false;setManagingVisual('')}}
- async function removeVisual(visual:Visual){if(working.current||areaBusy||readingReferences||preparing||creatingFilm)return;working.current=true;setManagingVisual(visual.id);try{await responseJson(await studioFetch('/api/visuals/'+visual.id,{method:'DELETE'}));setResults(prev=>prev.filter(v=>v.id!==visual.id));if(currentId===visual.id){setCurrentId(null);setAreaOpen(false)}if(shown?.id===visual.id){setAreaOpen(false);setRefineOpen(false);setUpscaleOpen(false)}toaster.toast({message:'Moved to Deleted images.',kind:'ok',action:{label:'Undo',run:()=>void restoreDeleted(visual)}})}catch(e){say((e as Error).message,'bad')}finally{working.current=false;setManagingVisual('')}}
+ async function removeVisual(visual:Visual){if(working.current||areaBusy||readingReferences||preparing||creatingFilm)return;working.current=true;setManagingVisual(visual.id);try{await responseJson(await studioFetch('/api/visuals/'+visual.id,{method:'DELETE'}));setResults(prev=>prev.filter(v=>v.id!==visual.id));if(currentId===visual.id){setCurrentId(null);setAreaOpen(false)}if(shown?.id===visual.id){setAreaOpen(false);setRefineOpen(false)}toaster.toast({message:'Moved to Deleted images.',kind:'ok',action:{label:'Undo',run:()=>void restoreDeleted(visual)}})}catch(e){say((e as Error).message,'bad')}finally{working.current=false;setManagingVisual('')}}
  async function cleanEmpty(){if(working.current)return;working.current=true;setCleaningEmpty(true);try{const d=await responseJson(await studioFetch('/api/visuals/cleanup',{method:'POST'}));await refreshResults();say(d.removed?d.removed+' empty entries removed. Finished images are preserved.':'No empty drafts to remove.','ok')}catch(e){setHistoryError((e as Error).message)}finally{working.current=false;setCleaningEmpty(false)}}
  function exportBrief(){downloadJson({vehicle:configurator.name,configurator:configurator.url,visualCount,view:{title:view.title,finish:view.finish},brief,direction:directions[direction],pinterest:safePinterest(pin),output:size,provider,model:imageModel,referenceMode,referenceStatus:mood?'Inspiration image selected':'No inspiration image',notes:referenceMode==='match-inspiration'?'The car capture defines product identity. Inspiration defines camera, lens, composition, light and mood.':'The car capture defines product identity and angle. Inspiration defines atmosphere.'},'nmesis-creative-brief.json')}
 
- const engineFallback=!showProvider&&provider!=='openai'&&!!status?.generation&&(provider==='google'?!googleReady:!higgsConnected);
+ const engineFallback=!showProvider&&provider==='google'&&!!status?.generation&&!googleReady;
  useEffect(()=>{if(engineFallback&&!busy)chooseImageProvider('openai')/* eslint-disable-line react-hooks/exhaustive-deps -- chooseImageProvider is a plain function of this render */},[engineFallback,busy]);
- const generationReady=provider==='openai'?!!status?.generation:provider==='google'?googleReady&&(!googleConnection?.connected||googleConnection.models.includes(imageModel)):higgsConnected;
+ const generationReady=provider==='openai'?!!status?.generation:googleReady&&(!googleConnection?.connected||googleConnection.models.includes(imageModel));
  // Switching the generator or its model keeps every other choice; a size it can't make goes to 2K and says so (rule 21).
  function fitSize(p:ImageProvider,m:string){try{imageSettings(p,size,m);setSizeNote('')}catch{setSize('2048x1152');setSizeNote('This generator doesn’t make that size, so it is set to 2K.')}}
- function chooseImageProvider(next:ImageProvider){const nextModel=next==='openai'?OPENAI_IMAGE_MODEL:next==='google'?GEMINI_IMAGE_MODELS[0].id:HIGGSFIELD_IMAGE_MODELS[0].id;setProvider(next);setImageModel(nextModel);fitSize(next,nextModel)}
+ function chooseImageProvider(next:ImageProvider){const nextModel=next==='openai'?OPENAI_IMAGE_MODEL:GEMINI_IMAGE_MODELS[0].id;setProvider(next);setImageModel(nextModel);fitSize(next,nextModel)}
  function chooseImageModel(next:string){setImageModel(next);fitSize(provider,next)}
  function chooseSize(next:string){setSize(next);setSizeNote('')}
  const putImage=(visual:Visual)=>setResults(prev=>[visual,...prev.filter(x=>x.id!==visual.id)]);
- async function imageAction(visual:Visual,action:string){if(working.current)return;working.current=true;setBusy(true);setError('');try{const data=await responseJson(await studioFetch(`/api/image-jobs/${visual.id}/${action}`,{method:'POST'}));putImage(data.visual)}catch(e){setError((e as Error).message)}finally{working.current=false;setBusy(false)}}
- const refreshHiggsConnection=useCallback(async()=>{try{setHiggsConnection(await responseJson(await studioFetch('/api/video-connection')))}catch{setHiggsConnection(null)}},[]);
- useEffect(()=>{void refreshHiggsConnection();const onFocus=()=>void refreshHiggsConnection();window.addEventListener('focus',onFocus);return()=>window.removeEventListener('focus',onFocus)},[refreshHiggsConnection]);
- // Only the person who started a job checks on it, and only while they may change work: a viewer, staff viewing a client or an ended plan would be refused (check:ui).
+ // Only someone who may change work acts on it: a viewer, staff viewing a client or an ended plan would be refused (check:ui).
  const mayChange=!!account&&account.workspace.open&&account.role!=='viewer'&&!account.viewingAs;
- const imageWaiting=(v:Visual)=>v.provider==='higgsfield'&&higgsRunning(v)&&v.mine!==false&&mayChange;
- useBackoffPoll(async()=>{if(working.current)return 'same';const pending=results.filter(imageWaiting);if(!pending.length)return 'idle';const visual=pending[imagePollIndex.current++%pending.length];working.current=true;try{const d=await responseJson(await studioFetch(`/api/image-jobs/${visual.id}/refresh`,{method:'POST'}));putImage(d.visual);return d.visual.jobStatus!==visual.jobStatus?'changed':'same'}catch(e){setHistoryError((e as Error).message);return 'same'}finally{working.current=false}},{base:8000,max:48000,enabled:results.some(imageWaiting)});
  // Read saved status even after the original request/tab disconnects. Never resubmit.
  useEffect(()=>{
-  const pending=results.filter(v=>v.status==='pending'&&v.provider!=='higgsfield');if(!pending.length)return;
+  const pending=results.filter(v=>v.status==='pending');if(!pending.length)return;
   let canceled=false,checking=false,index=0;const controller=new AbortController();
   const check=async()=>{if(document.hidden||checking)return;checking=true;const visual=pending[index++%pending.length];
    try{const r=await studioFetch('/api/visuals/'+encodeURIComponent(visual.id),{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])});if(!r.ok)return;const d=await r.json() as {visual?:Visual},updated=d.visual;if(!canceled&&updated?.id===visual.id&&['ready','failed'].includes(updated.status))setResults(prev=>prev.map(v=>v.id===visual.id&&v.status==='pending'?updated:v))}catch(e){if(!canceled&&(e as Error).name!=='AbortError')setHistoryError('Could not check this render yet. Refresh the gallery to check again.')} finally{checking=false}
@@ -249,12 +241,12 @@ export default function Studio(){
  // Picking a version shows it and, like opening it did, takes its engine for a refinement.
  function adoptVersion(r:Visual){
   if(refinementOwner.current!==r.id){setRefinement('');setRefinementImages([]);refinementOwner.current=r.id}
-  setReferenceMode(r.referenceMode||'creative');setProvider(r.provider||'openai');setImageModel(r.provider==='google'?(r.model||GEMINI_IMAGE_MODELS[0].id):r.provider==='higgsfield'?(r.model||HIGGSFIELD_IMAGE_MODEL):(OPENAI_IMAGE_MODELS.find(m=>m.id===r.model)?.id||OPENAI_IMAGE_MODEL));setSize(r.upscale?'2048x1152':r.size||'2048x1152');
+  setReferenceMode(r.referenceMode||'creative');setProvider(r.provider||'openai');setImageModel(r.provider==='google'?(r.model||GEMINI_IMAGE_MODELS[0].id):(OPENAI_IMAGE_MODELS.find(m=>m.id===r.model)?.id||OPENAI_IMAGE_MODEL));setSize(r.upscale?'2048x1152':r.size||'2048x1152');
  }
  function pickVersion(id:string){
   if(areaBusy)return;const r=results.find(v=>v.id===id);if(!r)return;
   if(r.lineup){router.push('/lineup?visual='+r.id);return}
-  setCurrentId(r.id);setStage('result');setUpscaleOpen(false);setAreaOpen(false);setCompareOpen(false);
+  setCurrentId(r.id);setStage('result');setAreaOpen(false);setCompareOpen(false);
   if(r.status==='ready')adoptVersion(r);
  }
  function openRefine(){if(!shown)return;if(refinementOwner.current!==shown.id)adoptVersion(shown);setAreaOpen(false);setRefineOpen(true)}
@@ -262,34 +254,29 @@ export default function Studio(){
  const unit=priceOf(creditInfo,imageCostKey(provider,imageModel,size),provider);
  const cost=unit===null?null:unit*visualCount;
  const billing=creditInfo?.billing[provider];
- const costNote=provider==='higgsfield'&&unit===null?w('Higgsfield prices it in credits as it starts'):billing==='own key'||billing==='internal'?costLabel(creditInfo,cost,provider):'';
+ const costNote=billing==='own key'||billing==='internal'?costLabel(creditInfo,cost,provider):'';
  const qualityCosts:Record<Quality,number|null>={standard:null,high:null};
  for(const q of ['standard','high'] as Quality[]){const n=priceOf(creditInfo,imageCostKey(provider,imageModel,QUALITY_SIZE[q]),provider);qualityCosts[q]=n===null?null:n*visualCount}
- const highAllowed=supportsHigh(provider,imageModel);
+ const highAllowed=true;
  const chooseQuality=(q:Quality)=>{if(!lock)setSize(QUALITY_SIZE[q])};
  const ready=shown?.status==='ready'&&!shown.example?shown:null;
  const areaProvider=ready?.provider==='google'?'google':'openai';
  const areaCost=priceOf(creditInfo,areaProvider==='google'?googleImageCost(ready?.model&&GEMINI_IMAGE_MODELS.some(m=>m.id===ready.model)?ready.model:GEMINI_IMAGE_MODELS[0].id,'2048x1152'):openaiImageCost('2048x1152'),areaProvider);
- const upscaleCosts=upscalePrices(creditInfo,account?.maxEdge||7680);const upscaleFrom=upscaleCosts.find(c=>c.credits!==null)?.credits??null;
  const refineUnit=unit;
  const resultBusy=busy||areaBusy||readingReferences||!!managingVisual||creatingFilm;
  const meta=(n:number|null,from?:boolean)=>n===null?null:<span className="ds-btn-meta">· {from?'from ':''}{creditWords(n)}</span>;
  const versions:Version[]=results.map((r,i)=>({id:r.id,n:results.length-i,src:r.status==='ready'?r.src:undefined,quality:visualQualityLabel(r)==='High detail'?'high':'standard',used:typeof r.credits==='number'?r.credits:null,provider:r.provider||'openai',at:when(r.createdAt),label:r.title,
   status:r.status==='ready'?'ready':r.status==='failed'?'failed':'working',
-  stage:r.provider==='higgsfield'&&higgsDraft(r)?'Not started':r.provider==='higgsfield'&&higgsUnknown(r)?'Check original request':r.mine===false?'Started by someone in your company':'Creating your visual'}));
+  stage:r.mine===false?'Started by someone in your company':'Creating your visual'}));
  const generateVerb=moodUpload?'Saving inspiration…':preparing&&!busy?(mode==='live'?'Taking the picture…':'Preparing your visual…'):busy?completed+' / '+jobCount+' completed':'Generate '+visualCount+' key visual'+(visualCount===1?'':'s');
- const madeWith=(r:Visual)=>r.provider==='higgsfield'?'Higgsfield · '+higgsImageModel(r.model).label:r.provider==='google'?'Google · '+geminiImageModel(r.model).label:(OPENAI_IMAGE_MODELS.find(m=>m.id===r.model)?'OpenAI · '+OPENAI_IMAGE_MODELS.find(m=>m.id===r.model)!.label:'OpenAI');
+ const madeWith=(r:Visual)=>r.provider==='google'?'Google · '+geminiImageModel(r.model).label:(OPENAI_IMAGE_MODELS.find(m=>m.id===r.model)?'OpenAI · '+OPENAI_IMAGE_MODELS.find(m=>m.id===r.model)!.label:'OpenAI');
  // The result's line names the tool and, at most, a plain quality (F-050); "Made with …" only for staff and companies with their own keys.
  const resultLine=(r:Visual)=><>
-  {r.upscale?<span className="ds-muted">Upscale · {visualQualityLabel(r)}{showProvider?<> · {r.upscale.method==='topaz-api'?'API upscale':'Imported upscale'} · {upscaleModel(r.upscale.modelId).label}</>:null}</span>
+  {r.upscale?<span className="ds-muted">Upscale · {visualQualityLabel(r)}</span>
    :<span className="ds-muted">{visualToolLabel(r)} · {visualQualityLabel(r)}{r.width?<> · {r.width} × {r.height}</>:null}</span>}
   {r.provider&&showProvider&&<span className="ds-muted">Made with {madeWith(r)}</span>}
  </>;
- const placeholder=(r:Visual)=>r.provider==='higgsfield'
-  ?<State kind={r.status==='failed'?'error':'empty'} icon={<Sparkles aria-hidden="true"/>} title={higgsDraft(r)?'Not started':higgsUnknown(r)?'Check original request':r.status==='failed'?'Generation could not finish':'Creating your visual'}
-    actions={<>{higgsDraft(r)&&<Button disabled={busy} onClick={()=>void imageAction(r,'generate')}>Generate image</Button>}{higgsUnknown(r)&&<Button disabled={busy} onClick={()=>void imageAction(r,'recover')}>Recover original request</Button>}{higgsRunning(r)&&<Button disabled={busy} icon={<RefreshCw aria-hidden="true"/>} onClick={()=>void imageAction(r,'refresh')}>Refresh image</Button>}</>}>
-    {r.error?w(r.error):higgsDraft(r)?'This draft has not generated an image.':'Your request is saved. Open the Studio within seven days so the finished image can be saved to your library.'}</State>
-  :r.status==='pending'?<State kind="empty" icon={<RotateCw className="ds-spin-icon" aria-hidden="true"/>} title="Creating your visual"><span role="status">{r.mine===false?<>Someone in your company started this visual.<br/>It appears here when it is ready.</>:<>Lighting, materials and atmosphere.<br/>Keep this page open while it renders.</>}</span></State>
+ const placeholder=(r:Visual)=>r.status==='pending'?<State kind="empty" icon={<RotateCw className="ds-spin-icon" aria-hidden="true"/>} title="Creating your visual"><span role="status">{r.mine===false?<>Someone in your company started this visual.<br/>It appears here when it is ready.</>:<>Lighting, materials and atmosphere.<br/>Keep this page open while it renders.</>}</span></State>
   :<State kind="error" title={r.jobStatus==='interrupted'?'Generation interrupted':'Generation could not finish'}>{r.error?w(r.error):'Try again after checking your connection.'}</State>;
 
  const carStage=<>
@@ -315,8 +302,7 @@ export default function Studio(){
  </div>;
 
  const resultActions=ready&&<>
-  {can('studio.area_edit')?<Button size="sm" kind="quiet" aria-pressed={areaOpen} icon={<Scissors aria-hidden="true"/>} disabled={areaBusy||readingReferences||busy} onClick={()=>{setAreaOpen(!areaOpen);setUpscaleOpen(false)}}>Area edit {meta(areaCost)}</Button>:<span className="ds-row">Area edit <UpsellChip feature="studio.area_edit" account={account}/></span>}
-  {can('studio.upscale')?<Button size="sm" kind="quiet" icon={<ZoomIn aria-hidden="true"/>} disabled={areaBusy||readingReferences||busy} onClick={()=>{setUpscaleOpen(true);setAreaOpen(false)}}>Upscale {meta(upscaleFrom,true)}</Button>:<span className="ds-row">Upscale <UpsellChip feature="studio.upscale" account={account}/></span>}
+  {can('studio.area_edit')?<Button size="sm" kind="quiet" aria-pressed={areaOpen} icon={<Scissors aria-hidden="true"/>} disabled={areaBusy||readingReferences||busy} onClick={()=>{setAreaOpen(!areaOpen)}}>Area edit {meta(areaCost)}</Button>:<span className="ds-row">Area edit <UpsellChip feature="studio.area_edit" account={account}/></span>}
   <Button size="sm" kind="quiet" icon={<Wand2 aria-hidden="true"/>} disabled={busy||areaBusy} onClick={openRefine}>Refine {meta(refineUnit)}</Button>
   {/* Film is Coming soon (lib/tools.ts): its button shows again when the tool opens. */}
   {toolOpen('films')&&<Button size="sm" kind="quiet" icon={<Film aria-hidden="true"/>} busy={creatingFilm} disabled={areaBusy||readingReferences||busy} onClick={()=>void createLaunchFilm()}>Launch film</Button>}
@@ -353,7 +339,6 @@ export default function Studio(){
  const saved=savedViews.current[configurator.id]||[];
  // Staff and companies with their own keys: the engine, its model and exact size, and who pays for it.
  const paidBy=provider==='google'?(googleConnection?.connected?OWN_KEY+'.':googleReady?'Nano Banana is provided by Nmesis; each image costs credits.':'')
-  :provider==='higgsfield'?(higgsConnection?.connected?OWN_KEY+'.':higgsConnected?'Higgsfield is provided by Nmesis; each image costs credits.':'')
   :status?.generation?(status.personalKey?OWN_KEY+'.':'Provided by Nmesis; each image costs credits.'):'';
  // Why Generate cannot run here (the account and credits are checked by the editor).
  const blocked:GenerateBlocker|null=status?.signedOut?{title:'Sign in to generate',body:'Your draft stays here.'}
@@ -396,8 +381,8 @@ export default function Studio(){
    <div className="ds-segmented editor-count" role="group" aria-label="How many visuals">{[1,3].map(n=><button key={n} type="button" aria-pressed={visualCount===n} disabled={lock} onClick={()=>setVisualCount(n)}>{n} {n===1?'visual':'visuals'}</button>)}</div>
   </SettingsSection>
   <SettingsSection title="Art direction" section="tool">
-   {provider!=='higgsfield'&&(can('studio.smart_reference')?<SmartControls value={smartPriority} onChange={setSmartPriority} disabled={lock}/>:<p className="ds-help">Smart references <UpsellChip feature="studio.smart_reference" account={account}/></p>)}
-   <InspirationMatch nanoBanana={provider==='google'} value={referenceMode} onChange={setReferenceMode} disabled={lock||provider!=='higgsfield'&&!!smartPriority}/>
+   {can('studio.smart_reference')?<SmartControls value={smartPriority} onChange={setSmartPriority} disabled={lock}/>:<p className="ds-help">Smart references <UpsellChip feature="studio.smart_reference" account={account}/></p>}
+   <InspirationMatch nanoBanana={provider==='google'} value={referenceMode} onChange={setReferenceMode} disabled={lock||!!smartPriority}/>
    {smartStatus&&<p className="ds-help" role="status">{smartStatus}</p>}{smartPlan&&<SmartPlanView plan={smartPlan}/>}
   </SettingsSection>
   {(can('studio.pinterest')||showProvider)&&<SettingsSection title="Advanced" section="advanced" fold="closed">
@@ -460,23 +445,17 @@ export default function Studio(){
   {ready&&<SharePanel open={shareOpen} onClose={()=>setShareOpen(false)} item={{kind:'visual',id:ready.id,title:ready.title,src:ready.src,mine:ready.mine!==false}}/>}
   <GoogleConnection open={googleOpen} onOpenChange={setGoogleOpen} status={googleConnection} onUpdate={refreshGoogle}/>
   <ConnectionSettings open={connectionOpen} onOpenChange={setConnectionOpen} status={status} onUpdate={refreshStatus}/>
-  <Dialog open={upscaleOpen&&!!ready} onClose={()=>setUpscaleOpen(false)} title="Upscale" wide>
-   {ready&&<div className="ds-stack">
-    <p className="ds-help">{upscaleCosts.map(c=>c.credits===null?null:`${c.label} · ${creditWords(c.credits)}`).filter(Boolean).join(' · ')||'The cost shows before the upscale starts.'}</p>
-    <UpscalePanel key={ready.id} visual={ready} onSaved={v=>{putImage(v);setCurrentId(v.id);setRefinementImages([]);setRefinement('');refinementOwner.current=v.id;setUpscaleOpen(false);setCompareOpen('original');say('Enlarged version saved. Your original is preserved.','ok')}}/>
-   </div>}
-  </Dialog>
 
   <Dialog open={!!compareOpen&&!!ready} onClose={()=>setCompareOpen(false)} title="Compare" wide>
    {ready&&<VisualComparison key={ready.id+String(compareOpen)} visual={ready} showOriginal={compareOpen==='original'}/>}
   </Dialog>
 
   <Dialog open={refineOpen&&!!ready} onClose={()=>{if(!readingReferences)setRefineOpen(false)}} title="Refine this version" wide
-   footer={<Button kind="primary" icon={<Sparkles aria-hidden="true"/>} busy={busy} disabled={readingReferences||refinementImages.length>refinementReferenceLimit(provider,imageModel)||!generationReady||!refinement.trim()} onClick={()=>{const parent=ready;if(!parent)return;setRefineOpen(false);void generate(parent)}}>Create refined version{meta(refineUnit)}</Button>}>
+   footer={<Button kind="primary" icon={<Sparkles aria-hidden="true"/>} busy={busy} disabled={readingReferences||refinementImages.length>MAX_REFINEMENT_REFERENCES||!generationReady||!refinement.trim()} onClick={()=>{const parent=ready;if(!parent)return;setRefineOpen(false);void generate(parent)}}>Create refined version{meta(refineUnit)}</Button>}>
    {ready&&<div className="ds-stack">
     <InspirationMatch refining nanoBanana={provider==='google'} value={referenceMode} onChange={setReferenceMode} disabled={busy}/>
-    {can('studio.area_edit')&&<div><Button size="sm" icon={<Scissors aria-hidden="true"/>} disabled={busy||readingReferences} onClick={()=>{setRefineOpen(false);setStage('result');setAreaOpen(true);setUpscaleOpen(false)}}>Paint an area to refine {meta(areaCost)}</Button></div>}
-    <RefinementReferences value={refinementImages} onChange={setRefinementImages} disabled={busy} limit={refinementReferenceLimit(provider,imageModel)} onPreparingChange={setReadingReferences}/>
+    {can('studio.area_edit')&&<div><Button size="sm" icon={<Scissors aria-hidden="true"/>} disabled={busy||readingReferences} onClick={()=>{setRefineOpen(false);setStage('result');setAreaOpen(true)}}>Paint an area to refine {meta(areaCost)}</Button></div>}
+    <RefinementReferences value={refinementImages} onChange={setRefinementImages} disabled={busy} limit={MAX_REFINEMENT_REFERENCES} onPreparingChange={setReadingReferences}/>
     <Field label="What would you like to change?" count={{value:refinement.length,max:1000}}><Textarea rows={4} placeholder={refinementImages.length?'Use Reference 1 for the wheel details and Reference 2 for the material finish. Keep everything else unchanged…':referenceMode==='match-inspiration'?'Match the reference shadows more closely, correct wheel details…':'Warmer sunlight, simpler scenery, softer reflections…'} value={refinement} onChange={e=>setRefinement(e.target.value)} maxLength={1000}/></Field>
     <Advanced level={3}><VisualsEngine provider={provider} model={imageModel} size={size} onProvider={chooseImageProvider} onModel={chooseImageModel} onSize={chooseSize} disabled={busy}/>{sizeNote&&<p className="ds-help" role="status">{sizeNote}</p>}</Advanced>
     {provider==='google'&&googleConnection?.ownKeys&&<div><Button size="sm" kind="quiet" icon={<KeyRound aria-hidden="true"/>} onClick={()=>{setRefineOpen(false);setGoogleOpen(true)}}>{googleConnection?.connected?'Manage Google connection':'Connect your Google key'}</Button></div>}

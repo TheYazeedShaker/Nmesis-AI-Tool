@@ -192,7 +192,7 @@ test('the job card: a progress bar only while live, Cancel only where allowed, m
   const running = html(h(JobCard, { job: { title: 'Film', state: 'running', stage: 'Rendering', progress: 0.5, credits: 120, cancellable: true }, onCancel: () => {} }));
   assert.match(running, /role="progressbar"[^>]*aria-valuenow="50"/);
   assert.match(running, />Cancel</);
-  const unknown = html(h(JobCard, { job: { title: 'Upscale', state: 'running', cancellable: false }, onCancel: () => {} }));
+  const unknown = html(h(JobCard, { job: { title: 'Area edit', state: 'running', cancellable: false }, onCancel: () => {} }));
   assert.match(unknown, /data-indeterminate="true"/);
   assert.doesNotMatch(unknown, /aria-valuenow/);
   assert.doesNotMatch(unknown, />Cancel</, 'no Cancel where the provider does not allow it');

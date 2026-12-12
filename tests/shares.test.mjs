@@ -30,7 +30,7 @@ const B1={id:id(0x821),email:'b.owner@example.test'},T={id:id(0x71),email:'staff
 const prefix=(org,user)=>`orgs/${org}/users/${user.id}/`;
 const pA1=prefix(ORG_A,A1),pA2=prefix(ORG_A,A2),pB1=prefix(ORG_B,B1);
 const ORIGIN='http://studio.test',DAY=86_400_000;
-const flags=['studio.key_visuals','studio.lineups','studio.area_edit','studio.object_select','studio.pinterest','studio.smart_reference','studio.upscale','studio.film','studio.swap','studio.storyboards','studio.own_keys'];
+const flags=['studio.key_visuals','studio.lineups','studio.area_edit','studio.object_select','studio.pinterest','studio.smart_reference','studio.film','studio.swap','studio.storyboards','studio.own_keys'];
 const FULL={legacy:false,status:'active',planId:'enterprise',planName:'Enterprise',endsOn:null,features:{'studio.enabled':true,'studio.max_output':'8k',...Object.fromEntries(flags.map(k=>[k,true]))}};
 const SHARES='app/api/shares/[kind]/[id]/route.ts',LINK='app/api/shares/[kind]/[id]/link/route.ts',LIBRARY='app/api/library/route.ts',VISUAL='app/api/visuals/[id]/route.ts',ASSET='app/api/assets/[id]/route.ts';
 let s3,store,shares,View,routes={};const realFetch=globalThis.fetch;

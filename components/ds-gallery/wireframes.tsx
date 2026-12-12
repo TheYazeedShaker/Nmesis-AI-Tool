@@ -2,7 +2,7 @@
 import * as React from 'react';
 import {
   ArrowDownUp, Brush, Car, Clapperboard, Download, Film, Folder, FolderInput, FolderPlus, Grid2x2, Image as ImageIcon,
-  LayoutList, Layers, Plus, Repeat, Search, Shapes, Sparkles, Square, Trash2, Wand2, ZoomIn,
+  LayoutList, Layers, Plus, Repeat, Search, Shapes, Sparkles, Square, Trash2, Wand2,
 } from 'lucide-react';
 import { AppShell, Banner, CompanySwitcher, CreditMeter, DEFAULT_NAV, SupportStatus } from '@/components/ds/shell';
 import { Button } from '@/components/ds/button';
@@ -26,7 +26,7 @@ import type { Screen } from './screens';
 
 
 const TOOL_ICONS: Record<string, React.ReactNode> = {
-  kv: <ImageIcon />, lineup: <Layers />, area: <Brush />, film: <Film />, swap: <Repeat />, story: <Clapperboard />, upscale: <ZoomIn />, smart: <Wand2 />,
+  kv: <ImageIcon />, lineup: <Layers />, area: <Brush />, film: <Film />, swap: <Repeat />, story: <Clapperboard />, smart: <Wand2 />,
 };
 // The wireframes link to each other, so the navigation can be tried.
 export const WIRE_HREFS = { home: '/design-system/wireframes/home', library: '/design-system/wireframes/library', projects: '/design-system/wireframes/folders', tools: '/design-system/wireframes/editor' };

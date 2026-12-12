@@ -2,12 +2,10 @@
 // lists models, which is free, so the first sign is a refused generation. That
 // refusal is final: the job fails at once with one plain sentence, nothing is
 // left running, and no Studio budget stays reserved for it. Pure, no imports.
-export type CreditProvider='openai'|'google'|'higgsfield'|'topaz';
+export type CreditProvider='openai'|'google';
 const NAMES:Record<CreditProvider,{account:string;where:string}>={
  openai:{account:'OpenAI',where:'at OpenAI'},
  google:{account:'Google AI Studio',where:'or turn on billing in Google AI Studio'},
- higgsfield:{account:'Higgsfield',where:'in your Higgsfield developer account'},
- topaz:{account:'Topaz',where:'in your Topaz account'},
 };
 export const noCreditMessage=(provider:CreditProvider)=>`Your ${NAMES[provider].account} account has no credit left. Add credit ${NAMES[provider].where}, then try again. Nothing was charged here.`;
 // The answer the Studio gives its own browser for this case.
@@ -16,8 +14,6 @@ export const NO_CREDIT_STATUS=402;
 const CODES:Record<CreditProvider,RegExp>={
  openai:/^(insufficient_quota|billing_hard_limit_reached|billing_not_active|billing_limit_user_error|account_deactivated_billing)$/i,
  google:/^(billing_disabled|billing_not_enabled|prepayment_credits_depleted|insufficient_credits)$/i,
- higgsfield:/^(insufficient_credits|not_enough_credits|insufficient_balance|insufficient_funds|payment_required|no_credits)$/i,
- topaz:/^(insufficient_credits|not_enough_credits|insufficient_balance|payment_required|no_credits)$/i,
 };
 // Words that only appear in billing refusals, not in a plain rate limit. Google's
 // per-minute "You exceeded your current quota, please check your plan and billing
@@ -26,8 +22,6 @@ const MONEY=/\b(billing|credits?|prepay(ment)?|balance|insufficient[_ ]quota|pay
 const WORDS:Record<CreditProvider,RegExp>={
  openai:MONEY,
  google:/prepayment credits|credits (are|have been) (depleted|exhausted)|billing (is )?not (enabled|active)|enable billing|no billing account|billing account .*(disabled|closed)/i,
- higgsfield:MONEY,
- topaz:MONEY,
 };
 export type ProviderAnswer={status:number;code?:unknown;type?:unknown;reason?:unknown;message?:unknown};
 export function outOfCredit(provider:CreditProvider,answer:ProviderAnswer):boolean{

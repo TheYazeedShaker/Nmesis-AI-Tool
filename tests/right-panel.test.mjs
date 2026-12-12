@@ -171,7 +171,7 @@ test('Design and Layers each keep their own place in the panel body, never the o
 // ── The tool pages (feat/right-panel-tools) ────────────────────────────────
 // Each tool's settings in the panel's shared order (docs/right-panel-rules.md, tool pages): the inputs, the prompt,
 // the few choices (format), the style, the tool's own, then Advanced, folded. Read in the order the page writes them.
-test('the five tools: inputs, prompt, format, the tool’s own, then Advanced folded, each from the shared pieces', () => {
+test('the tools: inputs, prompt, format, the tool’s own, then Advanced folded, each from the shared pieces', () => {
   const SECTION = ['inputs', 'prompt', 'format', 'style', 'tool', 'advanced'];
   const inOrder = (file, pieces) => {
     const src = read(file);
@@ -185,23 +185,15 @@ test('the five tools: inputs, prompt, format, the tool’s own, then Advanced fo
   };
   inOrder('app/key-visual/page.tsx', [['<CarSettings title="Car and view"', 'inputs'], ['<ReferenceList title="References"', 'inputs'], ['<PromptSettings label="Your idea (optional)"', 'prompt'], ['{quality}\n', 'format'], ['<SettingsSection title="How many" section="format">', 'format'], ['<SettingsSection title="Art direction" section="tool">', 'tool'], ['<SettingsSection title="Advanced" section="advanced" fold="closed">', 'advanced']]);
   inOrder('app/lineup/page.tsx', [['<LineupCars ', 'inputs'], ['<ReferenceList title="Inspiration"', 'inputs'], ['<PromptSettings label="Anything else? (optional)"', 'prompt'], ['<LineupQuality ', 'format'], ['<LineupLayout ', 'tool'], ['<Advanced><SettingsSection title="Image generator">', 'advanced']]);
-  inOrder('app/films/page.tsx', [['<SettingsSection title="Starting frame" section="inputs">', 'inputs'], ['<SettingsSection title="Prompt" section="prompt">', 'prompt'], ['<FilmQualitySettings ', 'format'], ['<SettingsSection title="Film" section="tool">', 'tool'], ['<SettingsSection title="Estimate" section="tool">', 'tool'], ['<Advanced>', 'advanced']]);
-  inOrder('app/swap/page.tsx', [['<SwapAdSection ', 'inputs'], ['<CarSettings ', 'inputs'], ['<SwapCarViews ', 'inputs'], ['<PromptSettings label="Anything to keep?"', 'prompt'], ['<SwapQuality ', 'format'], ['<SwapCostSection ', 'tool'], ['<Advanced>', 'advanced']]);
-  inOrder('components/editor/storyboard-settings.tsx', [['<CarSettings ', 'inputs'], ['<SettingsSection title="Your car" section="inputs">', 'inputs'], ['<PromptSettings label="Your idea"', 'prompt'], ['<SettingsSection title="Quality" section="format">', 'format'], ['<SettingsSection title="Atmosphere" section="style">', 'style'], ['<SettingsSection title="Story" section="tool">', 'tool'], ['<Advanced>', 'advanced']]);
   // The shared pieces say where they sit.
-  const parts = ['parts', 'lineup-parts', 'swap-parts', 'films-parts', 'reference-list', 'visuals-engine'].map((f) => read(`components/editor/${f}.tsx`)).join('\n');
-  for (const [title, section] of [['Cars', 'inputs'], ['Layout', 'tool'], ['Reference ad', 'inputs'], ['Car views', 'inputs'], ['Cost', 'tool']]) assert.match(parts, new RegExp(`<SettingsSection title="${title}" section="${section}">`), title);
-  assert.ok((parts.match(/<SettingsSection title="Quality" section="format">/g) || []).length >= 5, 'every Quality is the Format section');
+  const parts = ['parts', 'lineup-parts', 'reference-list', 'visuals-engine'].map((f) => read(`components/editor/${f}.tsx`)).join('\n');
+  for (const [title, section] of [['Cars', 'inputs'], ['Layout', 'tool']]) assert.match(parts, new RegExp(`<SettingsSection title="${title}" section="${section}">`), title);
+  assert.ok((parts.match(/<SettingsSection title="Quality" section="format">/g) || []).length >= 3, 'every Quality is the Format section');
   assert.doesNotMatch(parts, /<SettingsSection title="Quality" (id|section="(?!format))/);
   assert.match(parts, /return <SettingsSection title=\{title\} section="inputs">/, 'the references are inputs');
   // Sections are never nested: without a section a SettingsSection is a group with its own heading.
   assert.match(read('components/editor/parts.tsx'), /if\(section\)return <InspectorSection section=\{section\} title=\{title\} fold=\{fold\}>\{children\}<\/InspectorSection>;\n return <div className="editor-group" role="group" aria-labelledby=\{id\}><h3 className="editor-group-title" id=\{id\}>\{title\}<\/h3>\{children\}<\/div>;/);
   assert.match(read('components/editor/editor-screen.tsx'), /<InspectorSection section="advanced" title="Advanced" fold="closed" level=\{level\}>/);
-  // Story's sample ideas are the prompt's "Try an example" (rule 17).
-  assert.match(read('components/editor/storyboard-settings.tsx'), /role="group" aria-label="Try an example"/);
-  // "Use this view" sits with the car in Swap too, while the configurator is on the canvas.
-  // The shared piece (components/editor/parts.tsx UseThisView): the same button, and what stopped it right under it.
-  assert.match(read('app/swap/page.tsx'), /\{stage==='car'&&<UseThisView busy=\{busy==='capture'\} disabled=\{\(!!busy&&busy!=='capture'\)\|\|refs\.length>=8\} error=\{captureError\} onClick=\{\(\)=>void capture\(\)\}\/>\}/);
 });
 
 test('Generate on a tool page is never a dead disabled button: it says why, in words (rule 19)', async () => {
@@ -215,24 +207,16 @@ test('Generate on a tool page is never a dead disabled button: it says why, in w
   assert.match(html, /Choose a view first/);
   assert.match(html, /Generate<span class="ds-btn-meta">· 12 credits<\/span>/);
   // No tool page hands EditorScreen a bare "disabled": each gives its reason.
-  for (const f of ['app/key-visual/page.tsx', 'app/lineup/page.tsx', 'app/films/page.tsx', 'app/swap/page.tsx', 'app/storyboard/page.tsx']) {
+  for (const f of ['app/key-visual/page.tsx', 'app/lineup/page.tsx']) {
     const src = read(f), from = src.indexOf('<EditorScreen '), screen = src.slice(from, src.indexOf('/>', src.indexOf('onGenerate', from)));
     assert.doesNotMatch(screen, /\sdisabled=\{/, f);
     assert.match(screen, /\swhy=\{/, f);
   }
   assert.match(read('app/lineup/page.tsx'), /issue\?say\(issue\):!hasInspiration\(tray,pin\)\?NEED_INSPIRATION:null/);
-  assert.match(read('app/swap/page.tsx'), /!source\?'Choose a reference ad first\.':!refs\.length\?'Add at least one view of your car\.':null/);
 });
 
 test('switching the generator keeps the choices it can keep (rule 21)', () => {
-  const lineup = read('app/lineup/page.tsx');
-  // The prompt, the references and the cars are never touched by the switch; the size stays when the new one makes it.
-  const from = lineup.indexOf(' function chooseProvider('), choose = lineup.slice(from, lineup.indexOf('\n', from));
-  assert.match(choose, /if\(!sizes\.includes\(size\)\)\{setSize\('2048x1152'\);setSizeNote\('This generator doesn’t make that size, so it is set to 2K\.'\)\}else setSizeNote\(''\)/);
-  assert.doesNotMatch(choose, /setBrief|setPin|setCars|removeReference/);
-  assert.match(lineup, /onProvider=\{chooseProvider\}/);
-  assert.match(lineup, /size==='3840x2160'\)\{setSize\('2048x1152'\);setSizeNote\('This generator doesn’t make that size, so it is set to 2K\.'\)\}else setSizeNote\(''\)/);
-  // Key visual: the same for its generator and model, the note under the generator in the panel and in the refine dialog.
+  // Key visual: switching keeps the size when the new generator makes it, for its generator and model, the note under the generator in the panel and in the refine dialog.
   const kv = read('app/key-visual/page.tsx');
   assert.match(kv, /function fitSize\(p:ImageProvider,m:string\)\{try\{imageSettings\(p,size,m\);setSizeNote\(''\)\}catch\{setSize\('2048x1152'\);setSizeNote\('This generator doesn’t make that size, so it is set to 2K\.'\)\}\}/);
   assert.match(kv, /setProvider\(next\);setImageModel\(nextModel\);fitSize\(next,nextModel\)\}/);
@@ -297,14 +281,14 @@ test('the plan upsell’s gap is the spacing token (rule 4)', () => {
   assert.match(read('app/globals.css'), /\.upsell\{display:inline-flex;align-items:center;gap:var\(--ds-space-8\);flex-wrap:wrap\}/);
 });
 
-test('Use this view once on Key visual and Swap: in the panel’s car inputs, not under the car view', async () => {
-  for (const f of ['app/key-visual/page.tsx', 'app/swap/page.tsx']) {
+test('Use this view once on Key visual: in the panel’s car inputs, not under the car view', async () => {
+  for (const f of ['app/key-visual/page.tsx']) {
     const src = read(f);
     assert.equal((src.match(/<UseThisView /g) || []).length, 1, f);
     assert.doesNotMatch(src, />Use this view<\/Button>/, f + ': only the shared piece draws it');
     assert.match(src, /<ConfiguratorStage frame=\{0\} frames=\{0\} onFrame=\{\(\)=>undefined\}>/, f);
   }
-  // The stage draws its own only where it is given onCapture (Line-up's car dialog, Story's car).
+  // The stage draws its own only where it is given onCapture (Line-up's car dialog).
   const { tsxLoader } = await import('./support/load-tsx.mjs');
   const React = (await import('react')).default;
   const { renderToStaticMarkup } = await import('react-dom/server');
@@ -323,7 +307,7 @@ test('Use this view once on Key visual and Swap: in the panel’s car inputs, no
   const refused = inPanel({ error: LIMIT });
   assert.match(refused, /^<div class="editor-row"><button[^>]*aria-describedby="([^"]+)"[^>]*>.*Use this view<\/button><\/div><p class="ds-error" role="alert" id="\1" data-use-view-error="">.*Your company has used today’s 200 views/);
   assert.doesNotMatch(/<button[^>]*>/.exec(refused)[0], /disabled/, 'a refusal never disables or removes the button');
-  for (const f of ['components/editor/lineup-capture.tsx', 'components/editor/storyboard-car.tsx']) assert.match(read(f), /onCapture=\{\(\)=>void capture\(\)\}/, f);
+  assert.match(read('components/editor/lineup-capture.tsx'), /onCapture=\{\(\)=>void capture\(\)\}/);
 });
 
 // The PR's own check:ui on 35e2db8: every shard passed, but the merge refused the report, "A rule state is in two

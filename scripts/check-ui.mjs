@@ -16,7 +16,7 @@
 //
 //   npm run check:ui                        the full matrix (TEST_DATABASE_URL required)
 //   npm run check:ui -- --quick             1440 and 390 only (not compared: other viewports)
-//   npm run check:ui -- --only=usage,films  some screens (each compared with its own counts)
+//   npm run check:ui -- --only=usage,lineup some screens (each compared with its own counts)
 //   npm run check:ui -- --shard=2/4         one of four balanced parts (by screen and person);
 //                                           compared after scripts/ui/merge.mjs joins the parts
 //   npm run check:ui -- --shots             also save screenshots (1440, 1280, 1024 and 390)

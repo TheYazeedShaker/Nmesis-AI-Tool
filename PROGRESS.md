@@ -2,9 +2,17 @@
 
 > Read at session start; update at every stop. Refresh _Status_, append _Decisions_ and _Known issues_, rewrite _Next session_. **The repository is public: write this as if a customer will read it.** No credentials, no infrastructure identifiers, nothing about vendors or prospects.
 
-**Last updated:** 2026-12-06 (frame views counted once, `fix/frame-views-counted-once` → `development`)
+**Last updated:** 2026-12-12 (Higgsfield and Topaz removed, `feat/remove-higgsfield-topaz` → `development`)
 
-**Latest (2026-12-06, `fix/frame-views-counted-once` → `development`, a small PR before S4 PR B):**
+**Latest (2026-12-12, `feat/remove-higgsfield-topaz` → `development`):**
+- **The Studio generates with OpenAI and Google only** (owner decision, 2026-12-12: Higgsfield and Topaz are not needed). Removed: the Higgsfield image engine (Key visual and Line-up offer OpenAI and Google), Higgsfield video (Film, Swap and Story), the Topaz Upscale tool and its import, their pricing, credit lines, own-key rows, plan key `studio.upscale` and environment variables (`HIGGSFIELD_API_KEY`, `TOPAZ_API_KEY`).
+- **Film, Swap and Story stay Coming soon** (`lib/tools.ts`); their pages, editors and video routes went with the engine. Their saved work stays readable in Projects and the Library, and the API keeps `restore` only.
+- **Past work stays:** pictures already made with Higgsfield still show; an image job that never finished now reads failed ("This image engine is no longer available.") and can be deleted in any state. Past Upscale usage is still labelled in Usage.
+- **No migration.** The tables `films`, `swap_jobs`, `image_jobs` and `topaz_jobs` are untouched; companies' saved own keys for the two providers stay stored, unused.
+- **Baselines lowered:** `scripts/ui-baseline.json` (the Film, Swap and Story screens are gone) and `scripts/design-baseline.json`.
+- **Owner steps:** delete `HIGGSFIELD_API_KEY` and `TOPAZ_API_KEY` in Vercel (Production and Preview) after the merge; drop `studio.upscale` from plans in the admin's Plans page if it is set.
+
+**Earlier (2026-12-06, `fix/frame-views-counted-once` → `development`, a small PR before S4 PR B):**
 - **The day's allowance counts distinct views, not requests** (owner decision, docs/real-frames.md). A view is its reference (car, trim, colour, lighting, view, frame; the interior's look angle and size), hashed to 32 characters. Each view the Studio kept is recorded for the day in `studio.frame_views` (migration 0015, one row per company, day, environment and view; row level security as 0014). The same view again that day is free for the day and still counts towards the minute (60 a minute on every request). A new view is counted, then recorded once kept; two requests for the same new view at once each hold one of the day's views until one is recorded, the other gives its back. Until 0015 runs, every request counts, as before (said once in the log).
 - **An allowance of 0 refuses the day's first view in the statement itself** (`COUNT_FRAME_SQL`'s insert is guarded); `countFrame` already refused it before the statement.
 - **Generate reuses the view** in Key visual's live mode: it asks the configurator for its state (`sameState`, the adapter) and uses the frame already taken while the state is unchanged; any change takes the view again. `Capture.stateKey` and `View.stateKey` carry the state a frame was taken of.
@@ -425,10 +433,13 @@ Grow Nmesis Studio from a single-team creative tool into a full platform. The pl
 - **Branch model:** `main` = Production, `development` = staging, `moaz-playground` = sandbox; feature PRs into `development` (owner, 2026-10-14). ADR 0001.
 - **Frame limits (owner, 2026-12-03):** per company, not per person or network; 60 a minute; a day's allowance by plan (Starter 50, Growth 200, Enterprise 1,000) unless the plan's entitlements carry `studio.frames_per_day`; staff inside a client count against it, staff in their own workspace are unlimited; counted in the request (no timers, no jobs). The configurator server's own 60 a minute per network stays as the Studio-wide ceiling. Day = UTC (agent's choice).
 - **Frame storage (owner, 2026-12-03):** keep the reference, expire the file: frames under their own top-level `frames/` prefix (a lifecycle prefix matches key starts only, and `orgs/` never expires), 7-day bucket rule set by the owner; a gone frame is taken again from its reference through the same route and limits. Existing frames stay where they are; no backfill.
+- **Generation providers (owner, 2026-12-12):** OpenAI and Google only; Higgsfield and Topaz removed, Film, Swap and Story stay closed until a video engine is chosen.
 
 ## Known issues / TODOs
 
 _Waiting on owner_
+
+- Higgsfield and Topaz removed (`feat/remove-higgsfield-topaz`): after the merge, delete `HIGGSFIELD_API_KEY` and `TOPAZ_API_KEY` in Vercel (Production and Preview). No migration.
 
 - Real frames (`feat/real-frames`): done for the branch Preview. For Production: `STUDIO_FRAME_SECRET` in Vercel (Sensitive, the same value as the configurator's) and the configurator's `STUDIO_ORIGIN` pointed at the Production Studio (one origin at a time); redeploy both. Until then "Use this view" there says the configurator isn't connected. The configurator follow-up for the interior is in docs/real-frames.md.
 

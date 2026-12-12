@@ -61,7 +61,7 @@ test('every API route is in the single route → feature table',()=>{
 test('checkRoute: viewer read-only, plan features, closed subscriptions, plain sentences',()=>{
  const starter={role:'creator',entitlements:managed({'studio.key_visuals':true})};
  assert.throws(()=>plan.checkRoute(starter,'/api/films','GET'),e=>e.status===403&&e.message==='Film Studio is not on your company\'s plan. It is available on Enterprise; ask Nmesis to add it.');
- assert.throws(()=>plan.checkRoute(starter,'/api/topaz/jobs','POST'),/Upscale is not on your company's plan\. It is available on Growth/);
+ assert.throws(()=>plan.checkRoute(starter,'/api/area-edits','POST'),/Area edit is not on your company's plan\. It is available on Growth/);
  assert.doesNotThrow(()=>plan.checkRoute(starter,'/api/generate','POST'));
  assert.throws(()=>plan.checkRoute({...starter,role:'viewer'},'/api/generate','POST'),/Your role is viewer/);
  assert.doesNotThrow(()=>plan.checkRoute({...starter,role:'viewer'},'/api/visuals','GET'));

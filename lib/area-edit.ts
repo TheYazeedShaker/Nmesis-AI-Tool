@@ -4,7 +4,7 @@ import {boundaryCorrection} from './boundary-blend';
 import {imageDimensions} from './image-dimensions';
 export const AREA_MAX_PIXELS=8_900_000;
 export function areaSize(width:number,height:number){
- if(!Number.isInteger(width)||!Number.isInteger(height)||width<16||height<16||width*height>AREA_MAX_PIXELS||Math.max(width,height)>4096)throw new Error('Area edits support images up to 4K. Use the original visual before an 8K upscale.');
+ if(!Number.isInteger(width)||!Number.isInteger(height)||width<16||height<16||width*height>AREA_MAX_PIXELS||Math.max(width,height)>4096)throw new Error('Area edits support images up to 4K.');
  if(width/height<1/3||width/height>3)throw new Error('This image shape is not supported for area edits.');
  const scale=Math.min(1,2048/Math.max(width,height));return{width:Math.max(16,Math.round(width*scale/16)*16),height:Math.max(16,Math.round(height*scale/16)*16)};
 }

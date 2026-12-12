@@ -30,7 +30,7 @@ const dbUrl=(key,port)=>{if(!env[key])return;try{const u=new URL(env[key]);if(!/
 dbUrl('DATABASE_URL','6543');dbUrl('DATABASE_URL_DIRECT','5432');
 // S3: Nmesis's own provider keys (server-only). Without one, that provider works only
 // for companies that connected their own key (studio.own_keys). Never print a value.
-for(const key of ['OPENAI_API_KEY','GOOGLE_AI_API_KEY','HIGGSFIELD_API_KEY','TOPAZ_API_KEY'])if(!env[key]?.trim())notes.push(key+' is not set: companies without their own key cannot use that provider here.');
+for(const key of ['OPENAI_API_KEY','GOOGLE_AI_API_KEY'])if(!env[key]?.trim())notes.push(key+' is not set: companies without their own key cannot use that provider here.');
 if(!(env.EMAIL_API_URL?.trim()&&env.EMAIL_API_KEY?.trim()&&env.EMAIL_FROM?.trim()))notes.push('EMAIL_API_URL, EMAIL_API_KEY and EMAIL_FROM are not all set: the 80% / 100% credit emails and the Nmesis provider alerts are logged, not sent.');
 else{try{if(new URL(env.EMAIL_API_URL).protocol!=='https:')issues.push('EMAIL_API_URL must be an https address.')}catch{issues.push('EMAIL_API_URL is not a valid address.')}}
 if(!env.NMESIS_ALERT_EMAIL?.trim())notes.push('NMESIS_ALERT_EMAIL is not set: a Nmesis provider account with no credit is only logged.');

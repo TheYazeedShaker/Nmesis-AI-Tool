@@ -16,7 +16,7 @@ const GUARD = fileURLToPath(new URL('./no-network.mjs', import.meta.url));
 // Pixabay's API and pictures, answered on this machine (editor Phase 5's Photos panel).
 const PHOTOS = fileURLToPath(new URL('./photo-standin.mjs', import.meta.url));
 // Provider and email settings a developer may have locally: never passed on.
-const DROP = /^(OPENAI_|GOOGLE_AI_|HIGGSFIELD_|TOPAZ_|UNSPLASH_|PIXABAY_|PEXELS_|EMAIL_|NMESIS_ALERT|SUPABASE_|S3_|DATABASE_URL|KEY_ENCRYPTION|STUDIO_PUBLIC_ORIGIN|VERCEL)/;
+const DROP = /^(OPENAI_|GOOGLE_AI_|UNSPLASH_|PIXABAY_|PEXELS_|EMAIL_|NMESIS_ALERT|SUPABASE_|S3_|DATABASE_URL|KEY_ENCRYPTION|STUDIO_PUBLIC_ORIGIN|VERCEL)/;
 
 export async function startStack({ adminUrl, port = 3940, log = () => {} }) {
   if (!adminUrl) throw new Error('Set TEST_DATABASE_URL to a disposable Postgres (superuser), as CI does.');

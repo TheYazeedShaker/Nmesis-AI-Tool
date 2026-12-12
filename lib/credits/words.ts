@@ -9,7 +9,6 @@ export function sizeTier(size:string):'1k'|'2k'|'4k'{
 }
 export const openaiImageCost=(size:string):CostKey=>`openai.image.${sizeTier(size)}` as CostKey;
 export const googleImageCost=(model:string,size:string):CostKey=>`google.image.${/pro/.test(model)?'pro':'fast'}.${sizeTier(size)}` as CostKey;
-export const topazCost=(edge:number):CostKey=>edge>=7680?'topaz.upscale.8k':edge>=3840?'topaz.upscale.4k':'topaz.upscale.2k';
 export const CREDITS_USED='Your credits for this month are used. Ask Nmesis to add a pack.';
 export const notEnoughCredits=(needed:number,left:number)=>left<=0?CREDITS_USED:`This needs ${needed} ${needed===1?'credit':'credits'} and your company has ${left} left this month. Ask Nmesis to add a pack.`;
 export const creditsLabel=(n:number)=>`${n.toLocaleString('en-US')} ${n===1?'credit':'credits'}`;

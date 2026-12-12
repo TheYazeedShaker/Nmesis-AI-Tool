@@ -35,7 +35,7 @@ export async function deleteVisual(ctx:Context,id:string){
  const store=bucket(ctx.BUCKET),record=await store.get(owner+'visuals/'+id+'.json');
  const row=await database(ctx).prepare('SELECT * FROM image_jobs WHERE id=? AND owner=?').bind(id,owner).first<ImageRow>();
  if(!record&&!row)throw new StudioError('Image not found.',404);
- if(row&&(['queued','in_progress','archiving','unknown','submitting'].includes(row.status)||row.lock_until>Date.now()))throw new StudioError('Wait for this generation to finish before deleting it.',409);
+ // A past image job (made with an engine that was removed) can no longer finish, so it may be deleted in any state.
  if(record){const visual=await record.json<Visual>();if(visual.status==='pending'&&!stalledGeneration(visual))throw new StudioError('Wait for this generation to finish before deleting it.',409)}
  // A library tombstone preserves source assets, dependent edits and billing rows.
  await store.put(owner+'deleted-visuals/'+id+'.json',JSON.stringify({id,deletedAt:new Date().toISOString()}),{httpMetadata:{contentType:'application/json'}});
@@ -49,10 +49,9 @@ export async function restoreVisual(ctx:Context,id:string){
 }
 export async function resolveVisual(ctx:Context,visual:Visual):Promise<Visual>{
  const store=bucket(ctx.BUCKET);
- if(visual.status!=='ready'&&visual.provider==='higgsfield')return visual;
  const exists=await store.head(imageKey(ctx.prefix,visual.id));
  if(exists){if(visual.status!=='ready'){const image=await store.get(imageKey(ctx.prefix,visual.id));let dimensions={};try{dimensions=imageDimensions(new Uint8Array(await image!.arrayBuffer()))}catch{console.warn('Saved image dimensions could not be recovered.')}return{...visual,...dimensions,status:'ready',error:undefined}}return visual}
- if(visual.status==='ready')return{...visual,status:visual.provider==='higgsfield'?'pending':'failed',jobStatus:visual.provider==='higgsfield'?'archiving':visual.jobStatus,error:visual.provider==='higgsfield'?'Restoring the completed image from Higgsfield…':'The saved image file is missing. Its record is preserved; this is not an empty draft.'};
+ if(visual.status==='ready')return{...visual,status:'failed',error:'The saved image file is missing. Its record is preserved; this is not an empty draft.'};
  if(stalledGeneration(visual))return{...visual,status:'failed',jobStatus:'interrupted',error:interruptedGenerationMessage};
  return visual;
 }

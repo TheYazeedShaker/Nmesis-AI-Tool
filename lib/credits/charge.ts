@@ -97,7 +97,7 @@ export async function warnIfNeeded(ctx:Ctx,store:CreditStore=storeOf(ctx)){
  return meter.level;
 }
 
-// Provider jobs (Higgsfield films, swaps and images; Topaz upscales) are quoted,
+// Provider jobs (asynchronous films, swaps and images) are quoted,
 // reserved, submitted and later refreshed across several requests. The job row
 // keeps the hold's id (hold_id) and its credits; these rebuild the hold from it.
 export const JOB_TTL=7*86_400_000;

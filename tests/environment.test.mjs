@@ -47,7 +47,7 @@ test('the environment is set in the database layer, not by routes', () => {
   // No route or library module names the column or the setting: the policies
   // and the column default do the work.
   const offenders = [];
-  for (const file of ['lib/credits/store.ts', 'lib/film-server.ts', 'lib/swap-server.ts', 'lib/image-server.ts', 'lib/topaz-server.ts', 'lib/storyboard-server.ts']) {
+  for (const file of ['lib/credits/store.ts', 'lib/film-server.ts', 'lib/swap-server.ts', 'lib/image-server.ts', 'lib/storyboard-server.ts']) {
     // (Prompts may say "environment" about a scene; SQL may not name the column.)
     if (/(WHERE|AND|SET|,|\()\s*environment\s*(=|,|\))|studio\.env/i.test(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'))) offenders.push(file);
   }

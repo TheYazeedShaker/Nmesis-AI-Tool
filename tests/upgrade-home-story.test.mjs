@@ -112,36 +112,7 @@ test('the upgrade page: what the tool does, a picture, the plan that has it and 
  assert.doesNotMatch(ended,PROVIDERS,'F-050');
 });
 
-// ── Story ──────────────────────────────────────────────────────────────────
-test('Story: Generate ("Plan the shots") is the one primary action; the canvas has no second one', () => {
- const page=read('app/storyboard/page.tsx'),car=read('components/editor/storyboard-car.tsx');
- assert.match(page,/verb:'Plan the shots'/);
- assert.doesNotMatch(car,/Create your story/);
- assert.doesNotMatch(car,/onNext/);
- assert.doesNotMatch(page,/onNext=/);
- // StoryCar has no primary button of its own: "Use this view" is the configurator stage's, and there is no crop step any more (the frame is kept as it is).
- assert.equal(car.match(/kind="primary"/g),null);
-});
-
-test('Story’s canvas bar: name, stage switch and Save to project, the rest under one “More actions” menu', () => {
- const page=read('app/storyboard/page.tsx');
- const bar=page.slice(page.indexOf(' const bar=<>'),page.indexOf(' const stage='));
- assert.ok(bar.length>100,'the bar is found');
- assert.match(bar,/<NameField /);
- assert.match(bar,/className="ds-segmented editor-stage-switch"/);
- assert.match(bar,/<SaveToProject /);
- assert.equal((bar.match(/<Menu /g)||[]).length,1);
- assert.match(bar,/<Menu label="More actions" trigger=\{<MoreHorizontal aria-hidden="true"\/>\} size="sm">/);
- for(const item of ['Save changes','New story','Download the finished film','Deleted stories','Delete story'])assert.match(bar,new RegExp(`<MenuItem .*>${item}</MenuItem>`),item);
- assert.doesNotMatch(bar,/<Button /,'no loose buttons in the bar');
- assert.doesNotMatch(bar,/kind="primary"/);
- // Delete and Deleted keep their Undo and drawer (TrashControls), drawn as menu items.
- assert.match(bar,/<TrashControls kind="storyboards" [^\n]*>\n {4}\{trash=><Menu /);
- assert.match(read('components/trash-controls.tsx'),/\{children\?children\(\{remove:\(\)=>void remove\(\),show:\(\)=>void show\(\),busy:busy\|\|!!item\?\.busy,words\}\):<>/);
- // The phone rule stays: the bar never goes past a 360 screen.
- assert.match(read('app/editor.css'),/\.editor-bar-actions \{ flex-wrap: wrap; row-gap: var\(--ds-space-4\); min-width: 0; max-width: 100%; \}/);
-});
-
+// ── Story (Coming soon; its page went with the video engine) ───────────────
 test('Story has one car control: the free-text car field only without a configurator car; the vehicle follows the car', () => {
  const company=[{id:'demo.suv',name:'Demo SUV',url:'https://configurator.example.com/suv/'},{id:'demo.coupe',name:'Demo Coupe',url:'https://configurator.example.com/coupe/'}];
  assert.equal(isCompanyCar(company,company[1].url),true);
@@ -151,9 +122,4 @@ test('Story has one car control: the free-text car field only without a configur
  assert.equal(boardVehicle(board,company),'Demo Coupe');
  assert.equal(boardVehicle({...board,shots:[{}]},company),'typed earlier','planned: a changed vehicle would reset the images');
  assert.equal(boardVehicle({...board,configurator:DEMO_CONFIGURATOR.url},[DEMO_CONFIGURATOR]),'typed earlier');
- const settings=read('components/editor/storyboard-settings.tsx');
- assert.match(settings,/typed=!isCompanyCar\(cars,car\.url\)/);
- assert.match(settings,/\{typed&&<SettingsSection title="Your car" section="inputs">/);
- // Saved with the chosen car's name, so the planner still gets it.
- assert.match(read('app/storyboard/page.tsx'),/const body=\{\.\.\.value,vehicle:boardVehicle\(value,presets\)\};/);
 });

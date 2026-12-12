@@ -21,9 +21,9 @@ test('own-key words: plain, the same everywhere, never "0 credits", never a prov
 });
 
 test('who sees which: own-key work and companies, against credit-paying ones', () => {
-  const own = { billing: { openai: 'own key', google: 'own key', higgsfield: 'own key', topaz: 'own key' } };
-  const some = { billing: { openai: 'own key', google: 'credits', higgsfield: 'credits', topaz: 'credits' } };
-  const paying = { billing: { openai: 'credits', google: 'credits', higgsfield: 'credits', topaz: 'credits' } };
+  const own = { billing: { openai: 'own key', google: 'own key' } };
+  const some = { billing: { openai: 'own key', google: 'credits' } };
+  const paying = { billing: { openai: 'credits', google: 'credits' } };
   assert.equal(ownKeysLine(own), OWN_KEYS_ALL);
   assert.equal(ownKeysLine(some), OWN_KEYS_SOME);
   assert.equal(ownKeysLine(paying), null);
@@ -57,11 +57,11 @@ test('the shared pieces choose: Generate, the cost label, the history and result
   const parts = read('components/editor/parts.tsx');
   assert.match(parts, /if\(used&&usedOwnKey\(o,provider,credits\)\)return <Badge icon=\{<KeyRound aria-hidden="true"\/>\}>\{OWN_KEY_USED\}<\/Badge>;/);
   assert.match(parts, /<CostBadge credits=\{v\.used\} used provider=\{v\.provider\}\/>/);
-  for (const [f, p] of [['app/key-visual/page.tsx', /provider:r\.provider\|\|'openai'/], ['app/lineup/page.tsx', /provider:v\.provider\|\|'openai'/], ['components/editor/films-parts.tsx', /provider:'higgsfield'/], ['components/editor/swap-parts.tsx', /provider:'higgsfield' as const/]]) assert.match(read(f), p, f);
+  for (const [f, p] of [['app/key-visual/page.tsx', /provider:r\.provider\|\|'openai'/], ['app/lineup/page.tsx', /provider:v\.provider\|\|'openai'/]]) assert.match(read(f), p, f);
   // Home, the account page and the account menu.
   assert.match(read('components/workspace/pages.tsx'), /credits=\{own===OWN_KEYS_ALL\?\{left:null,own,/);
   assert.match(read('components/shell/account-page.tsx'), /\{own&&<Fact label="AI keys">\{own\}<\/Fact>\}/);
   assert.match(read('components/shell/side-nav.tsx'), /\{own\?<span className="ds-muted">\{OWN_KEYS_SHORT\}<\/span>/);
   // No "0 credits" left in the Studio's own-key sentences.
-  for (const f of ['app/key-visual/page.tsx', 'app/films/page.tsx', 'components/editor/lineup-parts.tsx']) assert.doesNotMatch(read(f), /key: 0 credits|Your own key: no credits/, f);
+  for (const f of ['app/key-visual/page.tsx', 'components/editor/lineup-parts.tsx']) assert.doesNotMatch(read(f), /key: 0 credits|Your own key: no credits/, f);
 });

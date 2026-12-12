@@ -7,7 +7,6 @@ import {resolveTrayReference} from '@/lib/reference-resolve';
 import {NEED_INSPIRATION,hasInspiration,lineupInspiration,lineupMoodId} from '@/lib/lineup-reference';
 import {addAsReference,openPanel} from '@/components/shell/shell-state';
 import {SharePanel} from '@/components/share/share-panel';
-import {useBackoffPoll} from '@/lib/use-backoff-poll';
 import {AccountNotices,PlanGate,hasFeature,providerNames,useAccount} from '@/components/studio-account';
 import {studioFetch} from '@/lib/studio-fetch';
 import {restoreFrames} from '@/components/editor/iframe-configurator';
@@ -19,7 +18,7 @@ import {AreaEditor} from '@/components/area-editor';
 import {CONFIGURATORS,type Configurator} from '@/lib/configurators';
 import {useConfiguratorPresets,isDemoConfigurator} from '@/lib/configurator-presets';
 import {MAX_LINEUP_CARS,arrangeCars,parseLineup,lineupCapacity,type Lineup,type LineupCar} from '@/lib/lineup';
-import {OPENAI_IMAGE_MODEL,OPENAI_IMAGE_MODELS,higgsImageModel,HIGGSFIELD_IMAGE_MODELS,type ImageProvider} from '@/lib/image-models';
+import {OPENAI_IMAGE_MODEL,OPENAI_IMAGE_MODELS,type ImageProvider} from '@/lib/image-models';
 import {plainProviderText} from '@/lib/provider-words';
 import {visualQualityLabel} from '@/lib/visual-labels';
 import {credits as creditWords} from '@/lib/ds/words';
@@ -54,10 +53,9 @@ async function api(url:string,body?:unknown):Promise<Reply>{const r=await studio
 /** A picture already in the Studio's storage (a saved setup's inspiration) as the lineup's reference. */
 const savedInspiration=(id:string,name?:unknown):TrayItem=>({key:'asset:'+id,src:asset(id),name:typeof name==='string'&&name?name:'Saved inspiration',provider:'upload',assetId:id});
 function newCar(config=CONFIGURATORS[0]):LineupCar{return{id:crypto.randomUUID(),name:config.name,configurator:config.url,finish:'',views:[],x:50,y:72,scale:35}}
-const lineupWaiting=(v:Visual)=>!!v.lineup&&v.provider==='higgsfield'&&['queued','in_progress','archiving'].includes(v.jobStatus||'');
 const STAGE:Record<string,string>={queued:'Waiting to start',in_progress:'Rendering',archiving:'Saving'};
 function when(iso:string){const d=new Date(iso);if(Number.isNaN(d.getTime()))return '';return d.toDateString()===new Date().toDateString()?d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString([],{day:'numeric',month:'short'})}
-const modelFor=(v:Visual)=>v.provider==='higgsfield'?v.model||HIGGSFIELD_IMAGE_MODELS[0].id:(OPENAI_IMAGE_MODELS.find(m=>m.id===v.model)?.id||OPENAI_IMAGE_MODEL);
+const modelFor=(v:Visual)=>OPENAI_IMAGE_MODELS.find(m=>m.id===v.model)?.id||OPENAI_IMAGE_MODEL;
 
 export default function Page(){return <PlanGate feature="studio.lineups"><LineupStudio/></PlanGate>}
 function LineupStudio(){
@@ -70,15 +68,17 @@ function LineupStudio(){
  // The inspiration is the reference tray's first item (lib/lineup-reference.ts): the
  // References panel, an upload, a brand logo or a Pinterest link all put it there.
  const tray=useReferenceTray();const inspiration=lineupInspiration(tray);
- const [pin,setPin]=useState(''),[pinAdded,setPinAdded]=useState(''),[brief,setBrief]=useState(''),[provider,setProvider]=useState<ImageProvider>('openai'),[model,setModel]=useState<string>(OPENAI_IMAGE_MODEL),[size,setSize]=useState('2048x1152');
+ const [pin,setPin]=useState(''),[pinAdded,setPinAdded]=useState(''),[brief,setBrief]=useState(''),[model,setModel]=useState<string>(OPENAI_IMAGE_MODEL),[size,setSize]=useState('2048x1152');
  const [visuals,setVisuals]=useState<Visual[]>([]),[currentId,setCurrentId]=useState<string|null>(null),[view,setView]=useState<'setup'|'result'>('setup'),[refineCar,setRefineCar]=useState(''),[refinement,setRefinement]=useState(''),[refineOpen,setRefineOpen]=useState(false),[areaOpen,setAreaOpen]=useState(false),[connected,setConnected]=useState(false),[status,setStatus]=useState<{known:boolean;ownKeys:boolean}>({known:false,ownKeys:false}),[ready,setReady]=useState(false),[busy,setBusy]=useState(''),[error,setError]=useState(''),[downloading,setDownloading]=useState(false);
- const [moodError,setMoodError]=useState(''),[pinError,setPinError]=useState(''),[sizeNote,setSizeNote]=useState('');
- const working=useRef(false),pollIndex=useRef(0),download=useRef<AbortController|null>(null);
+ const [moodError,setMoodError]=useState(''),[pinError,setPinError]=useState('');
+ // Line-ups are made with OpenAI.
+ const provider:ImageProvider='openai';
+ const working=useRef(false),download=useRef<AbortController|null>(null);
  const tell=useCallback((message:string)=>toast.toast({message:names?message:plainProviderText(message),kind:'ok'}),[toast,names]);
  const put=useCallback((v:Visual)=>setVisuals(p=>[v,...p.filter(x=>x.id!==v.id)]),[]);
  const refresh=useCallback(async()=>{const d=await api('/api/visuals');setVisuals(d.visuals);if(d.warning)setError(d.warning);return d.visuals},[]);
  /** Show one version in the canvas; a finished line-up also sets refinement and the engine it was made with. */
- const pick=useCallback((v:Visual)=>{setCurrentId(v.id);setView('result');setCompare(false);if(v.status!=='ready')return;setAreaOpen(false);setRefinement('');if(v.lineup){setRefineStrict(v.lineup.strictReference===true);setRefineCar(v.lineup.heroId)}setProvider(v.provider||'openai');setModel(modelFor(v));setSize(v.size||'2048x1152')},[setAreaOpen,setRefinement,setRefineCar]);
+ const pick=useCallback((v:Visual)=>{setCurrentId(v.id);setView('result');setCompare(false);if(v.status!=='ready')return;setAreaOpen(false);setRefinement('');if(v.lineup){setRefineStrict(v.lineup.strictReference===true);setRefineCar(v.lineup.heroId)}setModel(modelFor(v));setSize(v.size||'2048x1152')},[setAreaOpen,setRefinement,setRefineCar]);
  useEffect(()=>{try{const d=JSON.parse(localStorage.getItem('nmesis-lineup-v1')||'null');if(d?.cars?.length>=2&&d.cars.length<=MAX_LINEUP_CARS&&d.cars.every((c:LineupCar)=>c.id&&Array.isArray(c.views))){setCars(d.cars);setLayout(d.layout||'inspiration');setStrictReference(d.strictReference===true);setHeroId(d.heroId||d.cars[0].id);setPin(d.pin||'');setPinAdded(d.pin||'');if(typeof d.mood?.id==='string'&&!trayItems().length)addReference(savedInspiration(d.mood.id,d.mood.name),{replace:true});setBrief(d.brief||'')}else{const initial=[newCar(),newCar(CONFIGURATORS[1])];setCars(arrangeCars(initial,'inspiration',initial[0].id));setHeroId(initial[0].id)}}catch{const initial=[newCar(),newCar(CONFIGURATORS[1])];setCars(arrangeCars(initial,'inspiration',initial[0].id));setHeroId(initial[0].id)}setReady(true);
   // A link to one line-up (/lineup?visual=…) opens it once the versions load.
   void refresh().then(list=>{const id=new URLSearchParams(location.search).get('visual');const v=id?list.find(x=>x.id===id&&x.lineup):undefined;if(v){pick(v);window.history.replaceState(null,'','/lineup')}},e=>setError((e as Error).message));
@@ -86,7 +86,6 @@ function LineupStudio(){
  useEffect(()=>{if(ready)try{localStorage.setItem('nmesis-lineup-v1',JSON.stringify({cars,layout,heroId,pin,brief,strictReference}))}catch{/* storage full or blocked: the draft stays in this tab only */}},[cars,layout,heroId,pin,brief,strictReference,ready]);
  useEffect(()=>{if(!busy)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=''};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[busy]);
  useEffect(()=>()=>download.current?.abort(),[]);
- useBackoffPoll(async()=>{if(working.current)return 'same';const pending=visuals.filter(lineupWaiting);if(!pending.length)return 'idle';const v=pending[pollIndex.current++%pending.length];working.current=true;try{const d=await api(`/api/image-jobs/${v.id}/refresh`,{});put(d.visual);return d.visual.jobStatus!==v.jobStatus?'changed':'same'}catch(e){setError((e as Error).message);return 'same'}finally{working.current=false}},{base:9000,max:45000,enabled:visuals.some(lineupWaiting)});
  async function run(label:string,fn:()=>Promise<void>){if(working.current)return;working.current=true;setBusy(label);setError('');try{await fn()}catch(e){setError((e as Error).message)}finally{working.current=false;setBusy('')}}
  function update(id:string,patch:Partial<LineupCar>){setCars(p=>p.map(c=>c.id===id?{...c,...patch}:c))}
  function chooseLayout(value:Lineup['layout']){setLayout(value);setCars(arrangeCars(cars,value,heroId))}
@@ -94,7 +93,6 @@ function LineupStudio(){
  function moveCar(i:number,by:-1|1){const j=i+by;if(j<0||j>=cars.length)return;const next=[...cars];[next[i],next[j]]=[next[j],next[i]];setCars(arrangeCars(next,layout,heroId))}
  function removeCar(id:string){if(cars.length<=2)return;const next=cars.filter(c=>c.id!==id),hero=heroId===id?next[0].id:heroId;setHeroId(hero);setCars(arrangeCars(next,layout,hero))}
  // Rule 21: switching the generator keeps the output size when the new one makes it; otherwise 2K, said in a note.
- function chooseProvider(p:ImageProvider){setProvider(p);const m=p==='openai'?OPENAI_IMAGE_MODEL:HIGGSFIELD_IMAGE_MODELS[0].id;setModel(m);const sizes=p==='openai'?['1536x864','2048x1152','3840x2160']:['1024x576','2048x1152',...(higgsImageModel(m).max4k?['3840x2160']:[])];if(!sizes.includes(size)){setSize('2048x1152');setSizeNote('This generator doesn’t make that size, so it is set to 2K.')}else setSizeNote('')}
  function addCar(){if(cars.length>=MAX_LINEUP_CARS)return;setCars(arrangeCars([...cars,newCar(presets[0])],layout,heroId))}
  // Every way in goes through the shell's one action: in Car lineup it makes the picture the inspiration.
  async function importPin(){const d=await importPinterestReference(pin);addAsReference({key:'pinterest:'+d.id,src:asset(d.id),name:d.name||'Pinterest inspiration',provider:'pinterest',assetId:d.id});setPinAdded(pin);tell('Inspiration added. Its vehicles will be replaced by your lineup.');return d.id as string}
@@ -102,9 +100,9 @@ function LineupStudio(){
  // The inspiration card says its own problems: under the picture, or under the link.
  function addMood(file:File,label='Uploading inspiration…'){setMoodError('');return run(label,async()=>{try{await uploadMood(file)}catch(e){setMoodError(say((e as Error).message))}})}
  function addPin(){setPinError('');void run('Loading inspiration…',async()=>{try{await importPin()}catch(e){setPinError(say((e as Error).message))}})}
- let issue='';try{const l=parseLineup({cars,layout,heroId,strictReference})!;lineupCapacity(l,provider==='higgsfield'?higgsImageModel(model).maxImages:16)}catch(e){issue=(e as Error).message}
+ let issue='';try{const l=parseLineup({cars,layout,heroId,strictReference})!;lineupCapacity(l,16)}catch(e){issue=(e as Error).message}
  async function generate(parent?:Visual){await run(parent?'Refining your selected car…':'Creating your car lineup…',async()=>{
-  const lineup=parseLineup(parent?{...parent.lineup,targetCarId:refineCar,strictReference:refineStrict}:{cars,layout,heroId,strictReference})!;lineupCapacity(lineup,provider==='higgsfield'?higgsImageModel(model).maxImages:16,!!parent);
+  const lineup=parseLineup(parent?{...parent.lineup,targetCarId:refineCar,strictReference:refineStrict}:{cars,layout,heroId,strictReference})!;lineupCapacity(lineup,16,!!parent);
   // A car view that is a configurator frame whose file has expired is taken again from its reference first
   // (the view's own, or the one kept on a saved line-up), through "Use this view"'s route and its limits.
   const knownFrames=new Map(visuals.flatMap(v=>v.frames||[]).map(f=>[f.id,f]));
@@ -112,11 +110,10 @@ function LineupStudio(){
   const moodId=await lineupMoodId({parentMoodId:parent?.moodId,tray:trayItems(),pin,pinAdded,importPin,resolve:resolveTrayReference});
   const id=crypto.randomUUID(),body={id,lineup,sourceId:lineup.cars[0].views[0].id,moodId,brief:parent?.brief||brief||DEFAULT_BRIEF,vehicle:lineup.cars.map(c=>c.name).join(' + '),title:parent?parent.title.replace(/ · refined$/,'')+' · refined':lineup.cars.map(c=>c.name).join(' + ').slice(0,88)+' · lineup',pin:parent?.pin||pin,size,provider,model,parentId:parent?.id,refinement:parent?(refinement||'Restore the locked reference shot.'):undefined,generate:true};
   const pending:Visual={...body,src:'/api/assets/'+id,status:'pending',createdAt:new Date().toISOString()};put(pending);setCurrentId(id);setView('result');
-  try{const d=await api(provider==='higgsfield'?'/api/image-jobs':'/api/generate',body);put(d.visual);if(d.visual.status==='ready')pick(d.visual);else tell('Your lineup is rendering. Progress is saved and updates automatically.')}
+  try{const d=await api('/api/generate',body);put(d.visual);if(d.visual.status==='ready')pick(d.visual);else tell('Your lineup is rendering. Progress is saved and updates automatically.')}
   catch(e){await refresh().catch(()=>null/* the request's own error is the one to show */);throw e}
   finally{refreshCredits()}
  })}
- function checkOriginal(v:Visual){void run('Checking original request…',async()=>{const action=['unknown','submitting'].includes(v.jobStatus||'')?'recover':['draft','quoted'].includes(v.jobStatus||'')?'generate':'refresh';put((await api(`/api/image-jobs/${v.id}/${action}`,{})).visual)})}
  function reuse(v:Visual){const l=v.lineup;if(!l)return;setCars(l.cars);setHeroId(l.heroId);setLayout(l.layout);setStrictReference(l.strictReference===true);if(v.moodId)addAsReference(savedInspiration(v.moodId));setPin(v.pin||'');setPinAdded(v.pin||'');setBrief(v.brief||'');setView('setup')}
  async function save(v:Visual){
   if(download.current)return;const c=new AbortController();download.current=c;setDownloading(true);
@@ -134,9 +131,9 @@ function LineupStudio(){
  const savedMap=new Map<string,LineupCar>();
  for(const v of visuals){if(v.status!=='ready'||!v.sourceId)continue;const refs:LineupCar[]=v.lineup?.cars||[{id:v.id,name:v.vehicle||v.title,configurator:v.configurator||presets[0]?.url||'',finish:v.finish||'',views:[{id:v.sourceId,label:v.angle||'Saved captured view'}],x:50,y:72,scale:35}];for(const c of refs)if(!savedMap.has(c.views[0].id))savedMap.set(c.views[0].id,c)}
  const editCar=cars.find(c=>c.id===captureId),editConfig:Configurator|undefined=editCar?presets.find(c=>c.url===editCar.configurator)||{id:editCar.id,name:editCar.name,url:editCar.configurator}:undefined;
- const cost=lineupCredits(o,provider,model,size),billing=lineupBillingNote(o,provider,model,size,names);
+ const cost=lineupCredits(o,provider,size),billing=lineupBillingNote(o,provider);
  const areaCost=costLabel(o,openaiImageCost('2048x1152'),'openai'),canArea=hasFeature(account,'studio.area_edit');
- const engineWords=(v:Visual)=>names?(v.provider==='higgsfield'?'Higgsfield':'ChatGPT'):visualQualityLabel(v);
+ const engineWords=(v:Visual)=>names?'ChatGPT':visualQualityLabel(v);
  const title=showResult&&shown?shown.title:'Car line-up';
 
  const bar=<>
@@ -164,7 +161,7 @@ function LineupStudio(){
     <figcaption><span>{compare?'Original inspiration':[selected.width&&selected.height?`${selected.width} × ${selected.height}`:'',selected.lineup?.strictReference?'Reference locked':'',selected.lineup?`${selected.lineup.cars.length} cars`:'',engineWords(selected),'check each car against its references'].filter(Boolean).join(' · ')}</span><CostBadge credits={typeof selected.credits==='number'?selected.credits:null} used provider={selected.provider||'openai'}/></figcaption>
    </figure>
   :<State kind={shown.status==='failed'?'error':'empty'} icon={shown.status==='failed'?undefined:<Loader2 className="ds-spin-icon"/>} title={shown.status==='failed'?'Could not finish':'Creating your lineup…'}
-    actions={shown.provider==='higgsfield'?<Button size="sm" disabled={!!busy} onClick={()=>checkOriginal(shown)}>Check original request</Button>:undefined}>{say(shown.error||'Aligning cars, light and atmosphere.')}</State>;
+    >{say(shown.error||'Aligning cars, light and atmosphere.')}</State>;
 
  // The settings, in the panel's shared order (docs/right-panel-rules.md): the inputs (the cars, the
  // inspiration), the prompt (your words), the few choices (Quality), the tool's own (Layout), then
@@ -181,10 +178,10 @@ function LineupStudio(){
   </ReferenceList>
   </div>
   <PromptSettings label="Anything else? (optional)" value={brief} onChange={setBrief} max={2000} inspiration={false} placeholder="A mountain overlook at sunset. Keep every car visible, with warm light from the right…"/>
-  <LineupQuality o={o} provider={provider} model={model} size={size} onSize={setSize} names={names}/>
+  <LineupQuality o={o} provider={provider} size={size} onSize={setSize}/>
   <LineupLayout cars={cars} layout={layout} strict={strictReference} expert={expert} onLayout={chooseLayout} onExpert={setExpert} onPlace={update}/>
-  <Advanced><SettingsSection title="Image generator"><LineupEngine names={names} provider={provider} model={model} size={size}
-   onProvider={chooseProvider} onModel={m=>{setModel(m);if(provider==='higgsfield'&&!higgsImageModel(m).max4k&&size==='3840x2160'){setSize('2048x1152');setSizeNote('This generator doesn’t make that size, so it is set to 2K.')}else setSizeNote('')}} onSize={v=>{setSize(v);setSizeNote('')}}/></SettingsSection>{sizeNote&&<p className="ds-help" role="status">{sizeNote}</p>}</Advanced>
+  <Advanced><SettingsSection title="Image generator"><LineupEngine names={names} model={model} size={size}
+   onModel={setModel} onSize={setSize}/></SettingsSection></Advanced>
  </fieldset>;
 
  const jobs=busy||error?<div className="ds-stack">

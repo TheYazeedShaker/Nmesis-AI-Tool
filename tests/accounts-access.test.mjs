@@ -26,7 +26,7 @@ const B1={id:id(0xb1),email:'b1@example.test'},S1={id:id(0x51),email:'s1@example
 const T={id:id(0x71),email:'staff@example.test',aal:'aal2'},T0={...T,aal:'aal1'},NOBODY={id:id(0x99),email:'nobody@example.test'};
 const prefix=(org,user)=>`orgs/${org}/users/${user.id}/`;
 const legacy={legacy:true,status:null,planId:null,planName:null,endsOn:null,features:{}};
-const starterFeatures={'studio.enabled':true,'studio.max_output':'2k','studio.key_visuals':true,'studio.lineups':false,'studio.area_edit':false,'studio.object_select':false,'studio.pinterest':false,'studio.smart_reference':false,'studio.upscale':false,'studio.film':false,'studio.swap':false,'studio.storyboards':false,'studio.own_keys':false};
+const starterFeatures={'studio.enabled':true,'studio.max_output':'2k','studio.key_visuals':true,'studio.lineups':false,'studio.area_edit':false,'studio.object_select':false,'studio.pinterest':false,'studio.smart_reference':false,'studio.film':false,'studio.swap':false,'studio.storyboards':false,'studio.own_keys':false};
 const starter={legacy:false,status:'active',planId:'starter',planName:'Starter',endsOn:null,features:starterFeatures};
 // S3: a client with no plan has no Studio, so the companies these checks use are on a full plan.
 const full={legacy:false,status:'active',planId:'enterprise',planName:'Enterprise',endsOn:null,features:Object.fromEntries(Object.keys(starterFeatures).map(k=>[k,k==='studio.max_output'?'8k':true]))};
@@ -51,7 +51,7 @@ before(async()=>{
   allCars:[car('alpha','one'),car('alpha','two'),car('beta','one'),car('gamma','one')],
  });
  const load=p=>import('@/'+p);
- for(const p of ['app/api/cars/[id]/picture/route.ts','app/api/brands/[id]/logo/route.ts','app/api/visuals/route.ts','app/api/visuals/[id]/route.ts','app/api/assets/[id]/route.ts','app/api/area-edits/[id]/route.ts','app/api/swap-source/[id]/route.ts','app/api/films/route.ts','app/api/films/[id]/route.ts','app/api/films/[id]/video/route.ts','app/api/films/[id]/[action]/route.ts','app/api/swaps/route.ts','app/api/swaps/[id]/route.ts','app/api/swaps/[id]/video/route.ts','app/api/swaps/[id]/diagnostic/route.ts','app/api/swaps/[id]/[action]/route.ts','app/api/storyboards/route.ts','app/api/storyboards/[id]/route.ts','app/api/storyboards/[id]/video/route.ts','app/api/storyboards/[id]/[action]/route.ts','app/api/image-jobs/route.ts','app/api/image-jobs/[id]/[action]/route.ts','app/api/topaz/jobs/route.ts','app/api/topaz/jobs/[id]/route.ts','app/api/upscale-import/route.ts','app/api/generate/route.ts','app/api/uploads/route.ts','app/api/configurators/route.ts','app/api/me/route.ts','app/api/status/route.ts','app/api/directions/route.ts','app/api/pinterest/route.ts','app/api/smart-prompts/route.ts','app/api/connection/route.ts'])routes[p]=await load(p);
+ for(const p of ['app/api/cars/[id]/picture/route.ts','app/api/brands/[id]/logo/route.ts','app/api/visuals/route.ts','app/api/visuals/[id]/route.ts','app/api/assets/[id]/route.ts','app/api/area-edits/[id]/route.ts','app/api/swap-source/[id]/route.ts','app/api/films/route.ts','app/api/films/[id]/route.ts','app/api/films/[id]/video/route.ts','app/api/films/[id]/[action]/route.ts','app/api/swaps/route.ts','app/api/swaps/[id]/route.ts','app/api/swaps/[id]/video/route.ts','app/api/swaps/[id]/[action]/route.ts','app/api/storyboards/route.ts','app/api/storyboards/[id]/route.ts','app/api/storyboards/[id]/video/route.ts','app/api/storyboards/[id]/[action]/route.ts','app/api/generate/route.ts','app/api/uploads/route.ts','app/api/configurators/route.ts','app/api/me/route.ts','app/api/status/route.ts','app/api/directions/route.ts','app/api/pinterest/route.ts','app/api/smart-prompts/route.ts','app/api/connection/route.ts'])routes[p]=await load(p);
  store=(await load('lib/portable/storage.ts')).getStorage();
  const png=Buffer.alloc(64);png.set([137,80,78,71,13,10,26,10]);png.writeUInt32BE(13,8);png.write('IHDR',12);png.writeUInt32BE(1920,16);png.writeUInt32BE(1080,20);
  const json=v=>JSON.stringify(v),meta={httpMetadata:{contentType:'application/json'}},img={httpMetadata:{contentType:'image/png'}},now=new Date().toISOString();
@@ -71,7 +71,6 @@ before(async()=>{
  const swap=await call('POST','/api/swaps','app/api/swaps/route.ts',{body:{title:'B swap',vehicle:'Demo',configurator:'https://configurator.example.com/b/',sourceId:'bsource-001',sourceDuration:8,imageIds:['bimage-0001'],resolution:'480p'}});assert.equal(swap.status,200,JSON.stringify(swap.body));B.swap=swap.body.swap.id;
  const t=Date.now();
  state.db.raw.prepare("INSERT INTO image_jobs(id,org_id,owner,payer,status,data,created_at,updated_at) VALUES(?,?,?,?,'draft',?,?,?)").run('bjob-00001',ORG_B,pB,pB,json({visual:{id:'bjob-00001',title:'B job',src:'/api/assets/bjob-00001',status:'pending',createdAt:now,model:'xai/grok-imagine-image-2.0'}}),t,t);
- state.db.raw.prepare("INSERT INTO topaz_jobs(id,org_id,owner,parent_id,status,data,created_at,updated_at) VALUES(?,?,?,?,'queued',?,?,?)").run('btopaz-0001',ORG_B,pB,'bvisual-001',json({parent:{id:'bvisual-001'},width:1920,height:1080,fingerprint:'x'}),t,t);
 });
 after(async()=>{globalThis.fetch=realFetch;s3?.server.closeAllConnections();s3?.server.close();console.log('\n'+['| Who | Route | Expected | Got |','|---|---|---|---|',...table.map(r=>`| ${r.who} | ${r.method} ${r.path} | ${r.expected} | ${r.got} |`)].join('\n')+'\n')});
 const B={};
@@ -88,7 +87,7 @@ async function expect(method,path,file,opts,check,expected){
  const r=await call(method,path,file,opts);table.push({who:who(),method,path,expected,got:String(r.status)+(r.location?' (redirect)':'')});
  check(r);return r;
 }
-const leaks=(r)=>{for(const x of ['bvisual-001','bimage-0001','bdeleted-01','bjob-00001','btopaz-0001','bsource-001',B.film,B.swap,B.board])assert.ok(!r.text.includes(x),'leaked '+x)};
+const leaks=(r)=>{for(const x of ['bvisual-001','bimage-0001','bdeleted-01','bjob-00001','bsource-001',B.film,B.swap,B.board])assert.ok(!r.text.includes(x),'leaked '+x)};
 const denied=(r)=>{assert.ok([400,403,404].includes(r.status),'status '+r.status+' '+r.text);assert.equal(r.location,null);leaks(r)};
 
 test('V1: a member of company A cannot list, read, download, delete or reuse company B\'s work by guessing ids',async()=>{
@@ -109,27 +108,21 @@ test('V1: a member of company A cannot list, read, download, delete or reuse com
  await expect('GET','/api/films/'+B.film,'app/api/films/[id]/route.ts',{params:{id:B.film}},denied,'404');
  await expect('PATCH','/api/films/'+B.film,'app/api/films/[id]/route.ts',{params:{id:B.film},body:{title:'mine now'}},denied,'404');
  await expect('GET','/api/films/'+B.film+'/video','app/api/films/[id]/video/route.ts',{params:{id:B.film}},denied,'404');
- for(const action of ['quote','render','refresh','cancel','recover'])await expect('POST','/api/films/'+B.film+'/'+action,'app/api/films/[id]/[action]/route.ts',{params:{id:B.film,action},body:{}},denied,'404');
+ for(const action of ['restore','quote','render'])await expect('POST','/api/films/'+B.film+'/'+action,'app/api/films/[id]/[action]/route.ts',{params:{id:B.film,action},body:{}},denied,'404');
  await expect('GET','/api/swaps','app/api/swaps/route.ts',{},r=>{assert.equal(r.status,200);leaks(r)},'200, none of B');
  await expect('GET','/api/swaps/'+B.swap,'app/api/swaps/[id]/route.ts',{params:{id:B.swap}},denied,'404');
  await expect('GET','/api/swaps/'+B.swap+'/video','app/api/swaps/[id]/video/route.ts',{params:{id:B.swap}},denied,'404');
- await expect('GET','/api/swaps/'+B.swap+'/diagnostic','app/api/swaps/[id]/diagnostic/route.ts',{params:{id:B.swap}},denied,'404');
- for(const action of ['quote','render','refresh','cancel','recover'])await expect('POST','/api/swaps/'+B.swap+'/'+action,'app/api/swaps/[id]/[action]/route.ts',{params:{id:B.swap,action},body:{}},denied,'404');
+ for(const action of ['restore','quote','render'])await expect('POST','/api/swaps/'+B.swap+'/'+action,'app/api/swaps/[id]/[action]/route.ts',{params:{id:B.swap,action},body:{}},denied,'404');
  await expect('GET','/api/storyboards','app/api/storyboards/route.ts',{},r=>{assert.equal(r.status,200);leaks(r)},'200, none of B');
  await expect('GET','/api/storyboards/'+B.board,'app/api/storyboards/[id]/route.ts',{params:{id:B.board}},denied,'404');
  await expect('PATCH','/api/storyboards/'+B.board,'app/api/storyboards/[id]/route.ts',{params:{id:B.board},body:{revision:1,title:'mine now'}},denied,'404');
  await expect('GET','/api/storyboards/'+B.board+'/video','app/api/storyboards/[id]/video/route.ts',{params:{id:B.board}},denied,'404');
- for(const action of ['plan','image','render','quote','redo-video'])await expect('POST','/api/storyboards/'+B.board+'/'+action,'app/api/storyboards/[id]/[action]/route.ts',{params:{id:B.board,action},body:{revision:1}},denied,'404');
- for(const action of ['quote','render','refresh','recover','generate'])await expect('POST','/api/image-jobs/bjob-00001/'+action,'app/api/image-jobs/[id]/[action]/route.ts',{params:{id:'bjob-00001',action},body:{}},denied,'404');
- await expect('GET','/api/topaz/jobs?parentId=bvisual-001','app/api/topaz/jobs/route.ts',{},r=>{assert.equal(r.status,200);assert.deepEqual(r.body.jobs,[])},'200, empty');
- await expect('POST','/api/topaz/jobs/btopaz-0001','app/api/topaz/jobs/[id]/route.ts',{params:{id:'btopaz-0001'},body:{}},denied,'404');
- await expect('POST','/api/topaz/jobs','app/api/topaz/jobs/route.ts',{body:{id:'anew-topaz-1',parentId:'bvisual-001',edge:2048}},r=>{assert.ok(r.status>=400);leaks(r);assert.equal(state.db.raw.prepare("SELECT count(*) AS n FROM topaz_jobs WHERE id='anew-topaz-1'").get().n,0)},'refused (503 no key), no job');
+ for(const action of ['plan','image'])await expect('POST','/api/storyboards/'+B.board+'/'+action,'app/api/storyboards/[id]/[action]/route.ts',{params:{id:B.board,action},body:{revision:1}},denied,'404');
  // Reuse: B's images as references for A's new work.
  await expect('POST','/api/films','app/api/films/route.ts',{body:{sourceId:'bimage-0001'}},denied,'400 (reuse)');
  await expect('POST','/api/swaps','app/api/swaps/route.ts',{body:{title:'x',vehicle:'Demo',configurator:'https://configurator.example.com/a/',sourceId:'bsource-001',sourceDuration:8,imageIds:['bimage-0001'],resolution:'480p'}},denied,'400 (reuse)');
  await expect('POST','/api/storyboards','app/api/storyboards/route.ts',{body:{moodId:'bimage-0001'}},denied,'400 (reuse)');
  await expect('POST','/api/generate','app/api/generate/route.ts',{body:{id:'anew-visual-1',sourceId:'bimage-0001',moodId:'bimage-0001',brief:'A premium key visual of the car'}},denied,'400 (reuse)');
- await expect('POST','/api/image-jobs','app/api/image-jobs/route.ts',{body:{id:'anew-job-001',sourceId:'bimage-0001',moodId:'bimage-0001',brief:'A premium key visual of the car',size:'2048x1152'}},denied,'4xx (reuse)');
  // The company cookie cannot be pointed at another company.
  as(A1,ORG_B);
  await expect('GET','/api/visuals','app/api/visuals/route.ts',{},r=>{assert.equal(r.status,200);leaks(r)},'200, still company A');
@@ -148,7 +141,7 @@ test('V1: inside one company, a creator sees the library; deletes are the maker\
  await expect('POST','/api/visuals/avisual-002','app/api/visuals/[id]/route.ts',{params:{id:'avisual-002'}},r=>{assert.equal(r.status,200)},'200 (restore)');
  assert.deepEqual(state.directory.accepted.includes(A2.id),true,'A2\'s invitation was accepted on first arrival');
 });
-test('V2: a Starter company cannot call film, swap, storyboard or upscale routes, even with the UI bypassed',async()=>{
+test('V2: a Starter company cannot call film, swap or storyboard routes, even with the UI bypassed',async()=>{
  as(S1);
  const plain=(feature,plan)=>r=>{assert.equal(r.status,403);assert.match(r.body.error,new RegExp(`^${feature} is not on your company’s plan\\. It is available on ${plan}; ask Nmesis to add it\\.$`.replace('’','\'')))};
  await expect('GET','/api/films','app/api/films/route.ts',{},plain('Film Studio','Enterprise'),'403 plain reason');
@@ -157,8 +150,6 @@ test('V2: a Starter company cannot call film, swap, storyboard or upscale routes
  await expect('POST','/api/swaps','app/api/swaps/route.ts',{body:{}},plain('Car swap','Enterprise'),'403 plain reason');
  await expect('GET','/api/storyboards','app/api/storyboards/route.ts',{},plain('Storyboards','Enterprise'),'403 plain reason');
  await expect('POST','/api/storyboards','app/api/storyboards/route.ts',{body:{}},plain('Storyboards','Enterprise'),'403 plain reason');
- await expect('POST','/api/topaz/jobs','app/api/topaz/jobs/route.ts',{body:{id:'s-topaz-0001',parentId:'s-visual-01',edge:2048}},plain('Upscale','Growth'),'403 plain reason');
- await expect('POST','/api/upscale-import','app/api/upscale-import/route.ts',{body:{}},plain('Upscale','Growth'),'403 plain reason');
  await expect('POST','/api/pinterest','app/api/pinterest/route.ts',{body:{url:'https://example.test/pin/1'}},plain('Pinterest','Growth'),'403 plain reason');
  await expect('POST','/api/smart-prompts','app/api/smart-prompts/route.ts',{body:{}},plain('Smart references','Growth'),'403 plain reason');
  await expect('POST','/api/connection','app/api/connection/route.ts',{body:{key:'sk-'+'x'.repeat(30)}},plain('Your own provider keys','Enterprise'),'403 plain reason');
@@ -172,7 +163,6 @@ test('V3: a viewer can look but not generate, upload or change anything',async()
  as(A3);
  const viewer=r=>{assert.equal(r.status,403);assert.match(r.body.error,/Your role is viewer/)};
  await expect('POST','/api/generate','app/api/generate/route.ts',{body:{id:'v-visual-01',sourceId:'avisual-001',moodId:'avisual-001',brief:'A premium key visual of the car'}},viewer,'403 viewer');
- await expect('POST','/api/image-jobs','app/api/image-jobs/route.ts',{body:{}},viewer,'403 viewer');
  await expect('POST','/api/directions','app/api/directions/route.ts',{body:{brief:'A premium key visual'}},viewer,'403 viewer');
  await expect('POST','/api/uploads','app/api/uploads/route.ts',{body:{target:'/api/assets',type:'multipart/form-data; boundary=x',size:10}},viewer,'403 viewer');
  await expect('POST','/api/storyboards','app/api/storyboards/route.ts',{body:{}},viewer,'403 viewer');

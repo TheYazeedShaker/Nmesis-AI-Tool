@@ -68,7 +68,9 @@ async function readOverview(ctx:Ctx):Promise<CreditOverview>{
  return {unlimited:internal,meter,prices:creditPrices(book),billing,ignoredKeys:ignored?KEYS_IGNORED_NOTE:null,usage:canSeeUsage(ctx)};
 }
 export const canSeeUsage=(ctx:Pick<Ctx,'role'|'account'>)=>ctx.role==='owner'||!!ctx.account.viewingAs;
-const toolLabel=(tool:string)=>tool in FEATURE_LABELS?FEATURE_LABELS[tool as FeatureKey]:tool.replace(/^studio\./,'');
+// Tools that were removed still name their past usage.
+const PAST_TOOL_LABELS:Record<string,string>={'studio.upscale':'Upscale'};
+const toolLabel=(tool:string)=>tool in FEATURE_LABELS?FEATURE_LABELS[tool as FeatureKey]:PAST_TOOL_LABELS[tool]??tool.replace(/^studio\./,'');
 // `over`: the credits used in the period, a bar per day (per month when the
 // period is longer than two months), from the period's first day to today.
 // `canAsk`: the company's own owners may ask Nmesis for a pack from the page.

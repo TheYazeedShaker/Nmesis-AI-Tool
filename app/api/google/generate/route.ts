@@ -20,7 +20,7 @@ export async function POST(request:Request){
     if(d.provider!=='google'||!validId(d.id)||!validId(d.sourceId)||!validId(d.moodId)||d.parentId&&!validId(d.parentId))throw new StudioError('Choose a saved car view and inspiration first.');
     if(d.lineup)throw new StudioError('Nano Banana is currently connected to Single car key visuals.');
     let model:string,size:string,mode,extraIds:string[];
-    try{model=geminiImageModel(d.model).id;geminiSize(d.size);size=d.size;mode=referenceMode(d.referenceMode);extraIds=refinementReferences(d.refinementReferenceIds,!!d.parentId,'google',model)}catch(e){throw new StudioError((e as Error).message)}
+    try{model=geminiImageModel(d.model).id;geminiSize(d.size);size=d.size;mode=referenceMode(d.referenceMode);extraIds=refinementReferences(d.refinementReferenceIds,!!d.parentId)}catch(e){throw new StudioError((e as Error).message)}
     requireEdge(ctx,longEdgeOf(size));if(d.smartPlanId!==undefined)requireFeature(ctx,'studio.smart_reference');
     const brief=str(d.brief);if(brief.length<8)throw new StudioError('Describe the campaign in a little more detail.');
     const cred=await googleCredential(ctx),key=cred.key,inputs:GoogleImageInput[]=[];let totalBytes=0;

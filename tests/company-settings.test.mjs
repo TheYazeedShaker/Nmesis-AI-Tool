@@ -22,7 +22,7 @@ const ORG_A=id(0x61),ORG_B=id(0x62),ORG_N=id(0x1);
 const A1={id:id(0x611),email:'owner@example.test'},A2={id:id(0x612),email:'creator@example.test'},A3={id:id(0x613),email:'viewer@example.test'},A4={id:id(0x614),email:'second.owner@example.test'};
 const B1={id:id(0x621),email:'b.owner@example.test'},T={id:id(0x71),email:'staff@example.test',aal:'aal2'};
 const ORIGIN='http://studio.test';
-const flags=['studio.key_visuals','studio.lineups','studio.area_edit','studio.object_select','studio.pinterest','studio.smart_reference','studio.upscale','studio.film','studio.swap','studio.storyboards','studio.own_keys'];
+const flags=['studio.key_visuals','studio.lineups','studio.area_edit','studio.object_select','studio.pinterest','studio.smart_reference','studio.film','studio.swap','studio.storyboards','studio.own_keys'];
 const GROWTH={legacy:false,status:'active',planId:'growth',planName:'Growth',endsOn:null,features:{'studio.enabled':true,'studio.max_output':'4k','studio.credits_monthly':1500,'studio.seats':5,...Object.fromEntries(flags.map(k=>[k,!['studio.film','studio.swap','studio.storyboards','studio.own_keys'].includes(k)]))}};
 const legacy={legacy:true,status:null,planId:null,planName:null,endsOn:null,features:{}};
 // Loaded after the hooks are registered (it imports the Studio's TypeScript).
@@ -220,7 +220,7 @@ test('the support log names pages: "Library", "Key visual", never "/"',async()=>
 
 test('every page has its own title: "<page> · Nmesis Studio"',()=>{
  const titles={'app/page.tsx':'Home','app/library/page.tsx':'Library','app/projects/page.tsx':'Projects','app/company/layout.tsx':'Company settings','app/usage/layout.tsx':'Usage',
-  'app/storyboard/layout.tsx':'Story','app/key-visual/layout.tsx':'Key visual','app/lineup/layout.tsx':'Line-up','app/films/layout.tsx':'Film','app/swap/layout.tsx':'Swap','app/nano-lab/layout.tsx':'Reference lab',
+  'app/key-visual/layout.tsx':'Key visual','app/lineup/layout.tsx':'Line-up','app/nano-lab/layout.tsx':'Reference lab',
   'app/signin/page.tsx':'Sign in','app/signin/forgot/page.tsx':'Forgot your password?','app/auth/password/page.tsx':'Choose your password','app/auth/code/page.tsx':'Six-digit code','app/auth/no-company/page.tsx':'No company yet'};
  for(const [file,name] of Object.entries(titles)){assert.ok(existsSync(file),file);assert.ok(readFileSync(file,'utf8').includes(`title:'${name} · Nmesis Studio'`),`${file}: "${name} · Nmesis Studio"`)}
  // A folder is titled with its own name when it can be read, else "Folder".
@@ -228,13 +228,13 @@ test('every page has its own title: "<page> · Nmesis Studio"',()=>{
  assert.match(folder,/export async function generateMetadata/);assert.match(folder,/`\$\{name\|\|'Folder'\} · Nmesis Studio`/);
  assert.match(folder,/forUser\(got\.ctx\.user\.id\)/,'read as the signed-in person (RLS)');
  // Client pages get their title from a layout; the page bodies are untouched by it.
- for(const dir of ['key-visual','lineup','films','swap','storyboard','nano-lab']){assert.match(readFileSync(`app/${dir}/page.tsx`,'utf8'),/^["']use client["']/,dir);assert.doesNotMatch(readFileSync(`app/${dir}/layout.tsx`,'utf8'),/use client/,dir)}
+ for(const dir of ['key-visual','lineup','nano-lab']){assert.match(readFileSync(`app/${dir}/page.tsx`,'utf8'),/^["']use client["']/,dir);assert.doesNotMatch(readFileSync(`app/${dir}/layout.tsx`,'utf8'),/use client/,dir)}
 });
 
 test('the tools no longer carry the connection entries: they live in Company settings → Own keys',()=>{
  const kv=readFileSync('app/key-visual/page.tsx','utf8');
  assert.doesNotMatch(kv,/>Google connection</);assert.doesNotMatch(kv,/>Higgsfield connection</);assert.doesNotMatch(kv,/'AI connection'\)/);
  const keys=readFileSync('components/company/own-keys.tsx','utf8');
- for(const dialog of ['ConnectionSettings','GoogleConnection','FilmConnectionDialog'])assert.match(keys,new RegExp('<'+dialog+'\\b'),dialog);
+ for(const dialog of ['ConnectionSettings','GoogleConnection'])assert.match(keys,new RegExp('<'+dialog+'\\b'),dialog);
  assert.match(readFileSync('components/company/company-settings.tsx','utf8'),/o\.ownKeys&&!o\.internal&&<OwnKeysSection\/>/,'own-key companies only');
 });

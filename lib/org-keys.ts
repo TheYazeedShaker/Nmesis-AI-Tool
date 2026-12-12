@@ -22,14 +22,14 @@ export async function credentialContext<T extends KeyContext>(ctx:T):Promise<T|n
 // includes studio.own_keys; otherwise Nmesis's keys (server variables) make the
 // call and the company spends credits. A key saved earlier by a company that has
 // since lost the feature stays stored (never deleted) and is ignored.
-export type KeyProvider='openai'|'google'|'higgsfield'|'topaz';
+export type KeyProvider='openai'|'google';
 export const keyFile=(provider:KeyProvider)=>`credentials/${provider}.json`;
 export const NMESIS_PROVIDES='Nmesis provides the AI for your plan.';
 export const KEYS_IGNORED_NOTE='Your company saved its own provider keys earlier. Your plan no longer includes your own keys, so the Studio uses the AI Nmesis provides and your credits instead. The saved keys are kept, not deleted, and are used again if the feature comes back.';
 // Providers whose stored company key is being ignored because studio.own_keys is off.
 export async function ignoredKeys(ctx:Pick<KeyContext,'org'|'role'|'entitlements'>&{BUCKET?:{head(key:string):Promise<unknown>}}):Promise<KeyProvider[]>{
  if(keyAccess(ctx).own||!ctx.BUCKET)return [];
- const bucket=ctx.BUCKET,prefix=keysPrefix(ctx),all:KeyProvider[]=['openai','google','higgsfield','topaz'];
+ const bucket=ctx.BUCKET,prefix=keysPrefix(ctx),all:KeyProvider[]=['openai','google'];
  const found=await Promise.all(all.map(async p=>!!await bucket.head(prefix+keyFile(p)).catch(()=>null)));
  return all.filter((_,i)=>found[i]);
 }

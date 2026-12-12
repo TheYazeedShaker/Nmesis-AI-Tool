@@ -9,7 +9,7 @@ import {Menu,MenuItem,MenuSeparator} from '@/components/ds/menu';
 import {credits as creditWords,OWN_KEY} from '@/lib/ds/words';
 import {ChoiceChips,QualitySettings,SettingsSection,QUALITY_LABEL,type Quality} from './parts';
 import {LINEUP_LAYOUTS,MAX_LINEUP_CARS,MIN_LINEUP_SCALE,STRICT_LINEUP_REFERENCE_PROMPT,type Lineup,type LineupCar} from '@/lib/lineup';
-import {EXTERNAL_IMAGE_MODELS,HIGGSFIELD_IMAGE_MODELS,OPENAI_IMAGE_MODELS,higgsImageModel,openaiImageModel,type ImageProvider} from '@/lib/image-models';
+import {OPENAI_IMAGE_MODELS,openaiImageModel,type ImageProvider} from '@/lib/image-models';
 import {ENGINE_LABEL,imageModelLabel} from '@/lib/provider-words';
 import {openaiImageCost,sizeTier} from '@/lib/credits/words';
 import type {CostKey} from '@/lib/credits/pricing';
@@ -34,40 +34,29 @@ export const asset=(id:string)=>'/api/assets/'+id;
 export const QUALITY_SIZE:Record<Quality,string>={standard:'2048x1152',high:'3840x2160'};
 export const sizeQuality=(size:string):Quality=>sizeTier(size)==='4k'?'high':'standard';
 
-/** The cost-table key of one line-up image; null when the provider prices it as it starts. */
-export function lineupCostKey(provider:ImageProvider,model:string,size:string):CostKey|null{
- if(provider==='openai')return openaiImageCost(size);
- if(provider==='higgsfield'){
-  let token=false;
-  try{token=higgsImageModel(model).variableCost}catch{token=false/* not a Higgsfield model: no table price */}
-  return token?'higgsfield.image.token':null;
- }
- return null;
+/** The cost-table key of one line-up image (line-ups are made with OpenAI). */
+export function lineupCostKey(provider:ImageProvider,size:string):CostKey|null{
+ return provider==='openai'?openaiImageCost(size):null;
 }
 /** Credits for one line-up image from the company's price book; 0 on its own key; null when not known before it starts. */
-export function lineupCredits(o:CreditOverview|null,provider:ImageProvider,model:string,size:string):number|null{
- const key=lineupCostKey(provider,model,size);
+export function lineupCredits(o:CreditOverview|null,provider:ImageProvider,size:string):number|null{
+ const key=lineupCostKey(provider,size);
  if(!o||!key)return null;
  if(o.billing[provider]==='own key')return 0;
  const n=o.prices[key];
  return typeof n==='number'?n:null;
 }
 /** The words under Generate about how it is billed, when the number alone does not say it. */
-export function lineupBillingNote(o:CreditOverview|null,provider:ImageProvider,model:string,size:string,names:boolean):string{
- const key=lineupCostKey(provider,model,size);
- if(!key)return names?'Higgsfield prices it in credits as it starts.':'Its credits are set as it starts.';
+export function lineupBillingNote(o:CreditOverview|null,provider:ImageProvider):string{
  const billing=o?.billing[provider];
  if(billing==='own key')return OWN_KEY+'.';
  if(billing==='internal')return 'Not counted here.';
  return '';
 }
 
-export function LineupQuality({o,provider,model,size,onSize,names,children}:{o:CreditOverview|null;provider:ImageProvider;model:string;size:string;onSize:(s:string)=>void;names:boolean;/** The Advanced fold (staff, own keys). */children?:React.ReactNode}){
- let fourK=true;
- try{fourK=provider!=='higgsfield'||higgsImageModel(model).max4k}catch{fourK=false/* unknown model: offer only what every model makes */}
- if(!fourK)return <SettingsSection title="Quality" section="format"><p className="ds-help">{names?'Grok makes 1K or 2K. For High detail, choose another model under Advanced.':'Standard (up to 2K) for this version.'}</p>{children}</SettingsSection>;
+export function LineupQuality({o,provider,size,onSize,children}:{o:CreditOverview|null;provider:ImageProvider;size:string;onSize:(s:string)=>void;/** The Advanced fold (staff, own keys). */children?:React.ReactNode}){
  const value=sizeQuality(size);
- const costs={standard:lineupCredits(o,provider,model,QUALITY_SIZE.standard),high:lineupCredits(o,provider,model,QUALITY_SIZE.high)};
+ const costs={standard:lineupCredits(o,provider,QUALITY_SIZE.standard),high:lineupCredits(o,provider,QUALITY_SIZE.high)};
  if(costs.standard!==null&&costs.high!==null)return <QualitySettings value={value} onChange={q=>onSize(QUALITY_SIZE[q])} costs={costs as Record<Quality,number>}>{children}</QualitySettings>;
  return <SettingsSection title="Quality" section="format">
   <RadioGroup legend="Quality" className="editor-quality">
@@ -80,28 +69,19 @@ export function LineupQuality({o,provider,model,size,onSize,names,children}:{o:C
 // ── Engine (the old image generator settings) ────────────────────────────
 // Only for Nmesis staff and companies with their own keys, under Advanced in
 // the Quality section; they see the provider and the model (F-050).
-export function LineupEngine({names,provider,model,size,onProvider,onModel,onSize}:{names:boolean;provider:ImageProvider;model:string;size:string;onProvider:(p:ImageProvider)=>void;onModel:(m:string)=>void;onSize:(s:string)=>void}){
- let info:ReturnType<typeof higgsImageModel>=higgsImageModel(HIGGSFIELD_IMAGE_MODELS[0].id);
- try{if(provider==='higgsfield')info=higgsImageModel(model)}catch{info=higgsImageModel(HIGGSFIELD_IMAGE_MODELS[0].id)/* unknown model: describe the default */}
- const fourK=provider!=='higgsfield'||info.max4k;
- const engine=(p:'openai'|'higgsfield',named:string)=>names?named:ENGINE_LABEL[p];
+export function LineupEngine({names,model,size,onModel,onSize}:{names:boolean;model:string;size:string;onModel:(m:string)=>void;onSize:(s:string)=>void}){
  const modelName=(id:string,named:string)=>names?named:imageModelLabel(id);
  let named='';
- try{named=provider==='openai'?openaiImageModel(model).description+' Uses your OpenAI connection. Output dimensions are saved with each image.':''}catch{named=''/* unknown model: the general line below */}
- const about=!names
-  ?provider==='openai'?'Detailed visuals and precise area edits. Output dimensions are saved with each image.':info.max4k?'High-quality reference editing at 1K, 2K or 4K. Generate starts a paid request immediately. Each image costs the credits shown next to Generate.':'Quick works at 1K or 2K. Generate starts a paid request immediately; its credits are set as it starts. Choose High detail or Fast for 4K.'
-  :provider==='openai'?named:info.max4k?'High-quality reference editing at 1K, 2K or 4K. Generate starts a paid request immediately. Each image costs the credits shown next to Generate.':'Grok supports 1K or 2K. Generate starts a paid request immediately; Higgsfield prices it in credits as it starts. Choose Sunburst or Flare for 4K.';
- const models=provider==='openai'?OPENAI_IMAGE_MODELS.map(m=><option key={m.id} value={m.id}>{modelName(m.id,m.label)}</option>)
-  :HIGGSFIELD_IMAGE_MODELS.map(m=><option key={m.id} value={m.id}>{modelName(m.id,m.label)}{names?(m.max4k?' · up to 4K':' · up to 2K'):(m.max4k?' · up to 4K':'')}</option>);
+ try{named=openaiImageModel(model).description+' Uses your OpenAI connection. Output dimensions are saved with each image.'}catch{named=''/* unknown model: the general line below */}
+ const about=names&&named?named:'Detailed visuals and precise area edits. Output dimensions are saved with each image.';
  return <>
-  <Field label={names?'Image generator':'Image engine'}><Select value={provider} onChange={e=>onProvider(e.target.value as ImageProvider)}><option value="openai">{engine('openai','ChatGPT / OpenAI')}</option><option value="higgsfield">{engine('higgsfield','Higgsfield')}</option></Select></Field>
-  <Field label={names?'Image model':'Mode'} help={about}><Select value={model} onChange={e=>onModel(e.target.value)}>{models}</Select></Field>
+  <Field label={names?'Image generator':'Image engine'}><Select value="openai" disabled><option value="openai">{names?'ChatGPT / OpenAI':ENGINE_LABEL.openai}</option></Select></Field>
+  <Field label={names?'Image model':'Mode'} help={about}><Select value={model} onChange={e=>onModel(e.target.value)}>{OPENAI_IMAGE_MODELS.map(m=><option key={m.id} value={m.id}>{modelName(m.id,m.label)}</option>)}</Select></Field>
   <Field label="Output size"><Select value={size} onChange={e=>onSize(e.target.value)}>
-   {provider==='openai'?<option value="1536x864">Preview · 1536 × 864</option>:<option value="1024x576">1K · landscape</option>}
+   <option value="1536x864">Preview · 1536 × 864</option>
    <option value="2048x1152">2K · landscape</option>
-   {fourK&&<option value="3840x2160">{provider==='openai'?'4K · 3840 × 2160':'4K · landscape'}</option>}
+   <option value="3840x2160">4K · 3840 × 2160</option>
   </Select></Field>
-  {names&&provider==='higgsfield'&&<details className="editor-lineup-details"><summary>Nano Banana Pro &amp; Seedream</summary><p className="ds-help">Use these on Higgsfield’s website. These models are not connected through the Higgsfield API here.</p><div className="editor-row">{EXTERNAL_IMAGE_MODELS.map(m=><a key={m.label} className="ds-link" href={m.url} target="_blank" rel="noreferrer">Open {m.label} on Higgsfield</a>)}</div></details>}
  </>;
 }
 

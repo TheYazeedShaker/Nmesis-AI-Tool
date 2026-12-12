@@ -5,12 +5,11 @@
 // one credit may cost Nmesis, USD) comes from the price book (`credit_basis`);
 // 0.04 until it is read.
 export const DEFAULT_CREDIT_BASIS_USD=0.04;
-export type CreditProvider='openai'|'google'|'higgsfield'|'topaz';
-export const PROVIDERS:CreditProvider[]=['openai','google','higgsfield','topaz'];
-export const PROVIDER_LABELS:Record<CreditProvider,string>={openai:'OpenAI',google:'Google AI Studio',higgsfield:'Higgsfield',topaz:'Topaz'};
+export type CreditProvider='openai'|'google';
+export const PROVIDERS:CreditProvider[]=['openai','google'];
+export const PROVIDER_LABELS:Record<CreditProvider,string>={openai:'OpenAI',google:'Google AI Studio'};
 // Fixed-cost actions without a provider quote: what one action may cost Nmesis
 // (USD). A price-book entry `studio_cost.<key>` (USD) overrides any of them.
-// Higgsfield films, swaps and fixed-price images are quoted by Higgsfield itself.
 export const DEFAULT_COSTS_USD={
  'openai.image.1k':0.20,
  'openai.image.2k':0.30,
@@ -23,17 +22,12 @@ export const DEFAULT_COSTS_USD={
  'google.image.fast.2k':0.07,
  'google.image.fast.4k':0.15,
  'google.text':0.02,
- 'topaz.upscale.2k':0.08,
- 'topaz.upscale.4k':0.16,
- 'topaz.upscale.8k':0.40,
- // Higgsfield's token-priced image models give no fixed quote.
- 'higgsfield.image.token':0.30,
 } as const;
 export type CostKey=keyof typeof DEFAULT_COSTS_USD;
 export const COST_KEYS=Object.keys(DEFAULT_COSTS_USD) as CostKey[];
 export const isCostKey=(v:unknown):v is CostKey=>typeof v==='string'&&v in DEFAULT_COSTS_USD;
 const MAX_USD=1000;
-export {sizeTier,openaiImageCost,googleImageCost,topazCost,CREDITS_USED,notEnoughCredits,creditsLabel} from './words';
+export {sizeTier,openaiImageCost,googleImageCost,CREDITS_USED,notEnoughCredits,creditsLabel} from './words';
 const micros=(usd:number)=>Math.round(usd*1_000_000);
 // The price book as the Studio reads it: credit_basis and studio_cost.* only.
 export type PriceBook={basisMicros:number;costs:Record<CostKey,number>};

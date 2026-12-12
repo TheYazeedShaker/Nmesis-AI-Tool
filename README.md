@@ -4,12 +4,12 @@ The automotive creative studio, exported as a standard Next.js codebase for GitH
 
 ## What is included
 
-- Key visuals with OpenAI, Higgsfield and Google Nano Banana model selection.
+- Key visuals with OpenAI and Google Nano Banana model selection.
 - Configurator picker, the configurator's exact frame ("Use this view", docs/real-frames.md) and reference uploads.
 - Pinterest inspiration import, reference matching, smart prompt planning and three reference priorities.
 - Multiple-car lineup visuals, image comparison, reference reuse, refinements of the selected version, and area editing.
-- Object selection, content-aware editing, extra refinement references, Topaz upscaling and external upscale imports.
-- Film Studio, car replacement, storyboard creation, shot generation and browser-based film assembly.
+- Object selection, content-aware editing and extra refinement references.
+- Film, Car swap and Storyboard are Coming soon (`lib/tools.ts`); they have no video engine yet. Saved films, swaps and stories stay readable in the Library.
 - Private media library, soft delete/restore, per-company encrypted provider connections and company budget logic.
 - Tests, database migrations, Vercel settings, and GitHub checks.
 
@@ -122,9 +122,9 @@ For Preview/testing, use the main Supabase project (shared with Production) with
 
 ## 4. Provider accounts and credits
 
-Nmesis pays the AI providers with its own accounts: set `OPENAI_API_KEY`, `GOOGLE_AI_API_KEY`, `HIGGSFIELD_API_KEY` and `TOPAZ_API_KEY` as server-only Vercel variables (Production and Preview separately, each with its own billing limit at the provider). Companies spend credits: their plan's monthly allowance (`studio.credits_monthly`, reset on the subscription's billing day) and then packs, which expire on their own date. An action costs `ceil(provider cost ÷ credit_basis)` credits; `credit_basis` and per-action costs (`studio_cost.<action>`) come from the admin's price book, with the Studio's own table as the default. Every paid action shows its cost before it starts, reserves its credits atomically, and settles into the admin's usage ledger (`accounts.record_usage`, setup SQL section 6) or releases them if the provider fails. Company owners see their Usage page; at 80% and 100% they get one email each per period (`EMAIL_API_URL`, `EMAIL_API_KEY`, `EMAIL_FROM`).
+Nmesis pays the AI providers with its own accounts: set `OPENAI_API_KEY`, and `GOOGLE_AI_API_KEY` as server-only Vercel variables (Production and Preview separately, each with its own billing limit at the provider). Companies spend credits: their plan's monthly allowance (`studio.credits_monthly`, reset on the subscription's billing day) and then packs, which expire on their own date. An action costs `ceil(provider cost ÷ credit_basis)` credits; `credit_basis` and per-action costs (`studio_cost.<action>`) come from the admin's price book, with the Studio's own table as the default. Every paid action shows its cost before it starts, reserves its credits atomically, and settles into the admin's usage ledger (`accounts.record_usage`, setup SQL section 6) or releases them if the provider fails. Company owners see their Usage page; at 80% and 100% they get one email each per period (`EMAIL_API_URL`, `EMAIL_API_KEY`, `EMAIL_FROM`).
 
-A company whose plan includes its own keys (`studio.own_keys`, Enterprise) may connect its own OpenAI, Google, Higgsfield or Topaz key; actions on it are recorded with 0 credits. Without the feature, the Connections panels show "Nmesis provides the AI for your plan" and no key fields; a key saved earlier is kept but not used. A client with no active subscription has no Studio ("Your Studio isn't part of your plan yet. Ask Nmesis."); Nmesis's own workspace is exempt.
+A company whose plan includes its own keys (`studio.own_keys`, Enterprise) may connect its own OpenAI or Google key; actions on it are recorded with 0 credits. Without the feature, the Connections panels show "Nmesis provides the AI for your plan" and no key fields; a key saved earlier is kept but not used. A client with no active subscription has no Studio ("Your Studio isn't part of your plan yet. Ask Nmesis."); Nmesis's own workspace is exempt.
 
 Nmesis staff open a client's workspace only while that client's owner allows support access (Company settings, 7 days, renewable); it is read-only and every opening is listed for the owner.
 
