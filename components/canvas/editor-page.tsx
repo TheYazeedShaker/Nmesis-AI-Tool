@@ -503,9 +503,9 @@ function Editor({opened,mayEdit,maskEdit,onRetry,onSwitched,onBack}:{opened:Read
     <IconButton label={`Redo (${mod}Shift+Z)`} size="sm" disabled={!canRedo(history)} onClick={()=>setHistory(redo)}><Redo2 aria-hidden="true"/></IconButton>
    </span>
    <span className="canvas-bar-actions">
-    {mayEdit&&maskEdit&&<Button size="sm" kind="quiet" icon={<Scissors aria-hidden="true"/>} disabled={!!busy||readOnly||hasLayers} title={hasLayers?'Mask edit changes the picture itself, so it works before layers are added':undefined} onClick={()=>setMaskOpen(true)}>Mask edit{maskCost!==null&&<span className="ds-btn-meta">· {creditWords(maskCost)}</span>}</Button>}
+    {mayEdit&&maskEdit&&<Button size="sm" kind="quiet" icon={<Scissors aria-hidden="true"/>} disabled={!!busy||readOnly||hasLayers} title={hasLayers?'Mask edit changes the picture itself, so it works before layers are added':maskCost!==null?`Mask edit · ${creditWords(maskCost)}`:'Mask edit'} onClick={()=>setMaskOpen(true)}><span className="canvas-bar-word">Mask edit{maskCost!==null&&<span className="ds-btn-meta">· {creditWords(maskCost)}</span>}</span></Button>}
     {mayEdit&&<Button size="sm" kind="quiet" icon={<ClockArrowDown aria-hidden="true"/>} onClick={()=>setVersionsOpen(true)}>Versions</Button>}
-    {mayEdit&&<Button size="sm" kind="quiet" icon={<Copy aria-hidden="true"/>} busy={busy==='copy'} disabled={(!!busy&&busy!=='copy')||readOnly} onClick={()=>void duplicateDesign()}>Duplicate design</Button>}
+    {mayEdit&&<Button size="sm" kind="quiet" icon={<Copy aria-hidden="true"/>} busy={busy==='copy'} disabled={(!!busy&&busy!=='copy')||readOnly} title="Duplicate design" onClick={()=>void duplicateDesign()}><span className="canvas-bar-word">Duplicate design</span></Button>}
     <Menu label="Download" size="sm" trigger={<Download aria-hidden="true"/>} text="Download">
      <MenuItem disabled={!!busy} onSelect={()=>void download('png')}>{doc.pages.length>1?`Page ${pageIndex(doc,page)+1}, PNG`:'PNG'}, {doc.width} × {doc.height}</MenuItem>
      <MenuItem disabled={!!busy} onSelect={()=>void download('jpg')}>{doc.pages.length>1?`Page ${pageIndex(doc,page)+1}, JPG`:'JPG'}, {doc.width} × {doc.height}</MenuItem>
