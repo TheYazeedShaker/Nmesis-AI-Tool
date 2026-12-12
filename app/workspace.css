@@ -90,8 +90,7 @@
 .workspace-crumbs li { display: inline-flex; align-items: center; gap: var(--ds-space-4); min-width: 0; color: var(--ds-muted); }
 .workspace-crumbs li[aria-current="page"] { color: var(--ds-text-strong); font-weight: var(--ds-weight-medium); }
 .workspace-crumbs svg { width: var(--ds-icon); height: var(--ds-icon); }
-.workspace-subfolders { display: flex; flex-direction: column; align-items: stretch; gap: var(--ds-space-8); margin-bottom: var(--ds-space-24); }
-/* The library's Everything opens with its folders, drawn as folders (components/workspace/folder-art.tsx). */
+/* The library's Everything, and a folder, open with their folders, drawn as folders (components/workspace/folder-art.tsx). */
 .workspace-library-folders { display: flex; flex-direction: column; gap: var(--ds-space-8); margin-bottom: var(--ds-space-24); min-width: 0; }
 .workspace-library-folders-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ds-space-12); }
 .workspace-folder-page { min-width: 0; }

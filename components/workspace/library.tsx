@@ -117,7 +117,9 @@ export function LibraryView({items,total,counts,folders,cars,query,onQuery,hasMo
  const viewed=linked&&!items.some(m=>m.id===linked.id)?[linked,...items]:items;
  const open=openItem?viewed.findIndex(m=>m.id===openItem):-1;
  const openTile=(m:WorkItem)=>{if(m.kind==='image'||!m.href||deletedView)setOpenItem(m.id);else location.assign(m.href)};
- const folder=folders.find(f=>f.id===place),topFolders=folders.filter(f=>!f.parentId);
+ const folder=folders.find(f=>f.id===place);
+ // Folders drawn as folders where the work is (owner, 2026-12-12): the top ones in Everything, a folder's own inside it.
+ const shownFolders=filtered?[]:place==='all'?folders.filter(f=>!f.parentId):folder?folders.filter(f=>f.parentId===folder.id):[];
  const title=deletedView?'Deleted':place==='all'?'Library':place==='unsorted'?'Not in a folder':folder?.name||'Library';
  const nothing=emptyWords(query,{folderName:folder?.name,readOnly,anything:counts.all>0});
  const createButton=create
@@ -150,9 +152,9 @@ export function LibraryView({items,total,counts,folders,cars,query,onQuery,hasMo
     {filtered&&<button type="button" className="ds-link" onClick={clear}>Clear filters</button>}
     <span className="ds-muted workspace-count" role="status">{total.toLocaleString('en-US')} {total===1?'item':'items'}</span>
    </div>
-   {place==='all'&&!filtered&&topFolders.length>0&&<section className="workspace-library-folders" aria-labelledby="library-folders-title">
-    <div className="workspace-library-folders-head"><h2 className="ds-section-title" id="library-folders-title">Folders</h2><Link className="ds-link" href="/projects">All folders</Link></div>
-    <FolderTiles folders={topFolders} all={folders} label="Folders"/>
+   {shownFolders.length>0&&<section className="workspace-library-folders" aria-labelledby="library-folders-title">
+    <div className="workspace-library-folders-head"><h2 className="ds-section-title" id="library-folders-title">Folders</h2>{place==='all'&&<Link className="ds-link" href="/projects">All folders</Link>}</div>
+    <FolderTiles folders={shownFolders} all={folders} label={folder?`Folders in ${folder.name}`:'Folders'}/>
    </section>}
    {items.length===0&&!loading
     ?<State kind={nothing.kind} title={nothing.title} actions={nothing.clear&&<Button onClick={clear}>{nothing.clear}</Button>}>{nothing.body}</State>

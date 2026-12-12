@@ -113,6 +113,6 @@ export function FolderPage({id}:{id:string}){
    :!folder?<State kind="empty" title="This folder isn’t here" actions={<Link className="ds-btn" href="/projects">All folders</Link>}>It may have been deleted, or belong to another company.</State>
    :<div className="workspace-folder-page"><LibraryView {...lib} hrefFor={folderHref} readOnly={!canEdit}
      create={createOptions(account,name=>lib.folderActions.onCreate(name,home?.id??null),home?.name)}
-     above={<FolderHeader folder={folder} folders={lib.folders} canEdit={canEdit} folderActions={lib.folderActions}/>}/></div>}
+     above={<FolderHeader folder={folder} folders={lib.folders}/>}/></div>}
  </WorkspaceFrame>;
 }

@@ -120,9 +120,9 @@ test('a folder on Projects is drawn as a folder: back and tab, its newest pictur
 test('the library and a folder page show folders drawn as folders', () => {
   const lib = read('components/workspace/library.tsx'), projects = read('components/workspace/projects.tsx');
   assert.match(lib, /import \{FolderTiles\} from '\.\/folder-art';/);
-  assert.match(lib, /place==='all'&&!filtered&&topFolders\.length>0&&<section className="workspace-library-folders" aria-labelledby="library-folders-title">/);
-  assert.match(lib, /<FolderTiles folders=\{topFolders\} all=\{folders\} label="Folders"\/>/);
-  assert.match(projects, /<FolderTiles folders=\{subs\} all=\{folders\} label=\{`Folders in \$\{folder\.name\}`\}\/>/);
+  assert.match(lib, /const shownFolders=filtered\?\[\]:place==='all'\?folders\.filter\(f=>!f\.parentId\):folder\?folders\.filter\(f=>f\.parentId===folder\.id\):\[\];/);
+  assert.match(lib, /shownFolders\.length>0&&<section className="workspace-library-folders" aria-labelledby="library-folders-title">/);
+  assert.match(lib, /<FolderTiles folders=\{shownFolders\} all=\{folders\}/);
   assert.doesNotMatch(projects, /className="ds-chip" href=\{`\/projects/, 'sub-folders are no longer chips');
   assert.doesNotMatch(read('components/workspace/folder-art.tsx'), /from '\.\/(library|projects)'/, 'no import cycle');
 });

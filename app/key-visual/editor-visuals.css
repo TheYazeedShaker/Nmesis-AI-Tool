@@ -143,8 +143,8 @@
 .kv-compare-wipe > .kv-compare-tag { position: absolute; top: var(--ds-space-8); padding: var(--ds-space-2) var(--ds-space-8); border-radius: var(--ds-radius-pill); background: var(--ds-media-shade); color: var(--ds-on-media); font-size: var(--ds-text-xs); pointer-events: none; }
 .kv-compare-wipe > .kv-compare-tag[data-side="start"] { left: var(--ds-space-8); }
 .kv-compare-wipe > .kv-compare-tag[data-side="end"] { right: var(--ds-space-8); }
-.kv-compare-divider { position: absolute; top: 0; bottom: 0; width: var(--ds-space-2); background: var(--ds-on-media); box-shadow: 0 0 0 var(--ds-border-width) var(--ds-media-shade); transform: translateX(-50%); display: grid; place-items: center; }
-.kv-compare-handle { width: var(--ds-space-40); height: var(--ds-space-40); border-radius: var(--ds-radius-pill); display: grid; place-items: center; background: var(--ds-on-media); color: var(--ds-media-bg); box-shadow: var(--ds-shadow-2); cursor: ew-resize; }
+.kv-compare-divider { position: absolute; top: 0; bottom: 0; width: var(--ds-space-2); background: var(--ds-on-media); box-shadow: 0 0 0 var(--ds-border-width) var(--ds-media-shade); transform: translateX(-50%); }
+.kv-compare-handle { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: var(--ds-space-40); height: var(--ds-space-40); border-radius: var(--ds-radius-pill); display: grid; place-items: center; background: var(--ds-on-media); color: var(--ds-media-bg); box-shadow: var(--ds-shadow-2); cursor: ew-resize; }
 .kv-compare-handle > svg { width: var(--ds-space-20); height: var(--ds-space-20); }
 .kv-compare-handle:focus-visible { outline: var(--ds-focus-width) solid var(--ds-ring); outline-offset: var(--ds-space-2); }
 /* A phone: the window is the whole screen and side by side stacks, each picture half the stage. */

@@ -10,7 +10,7 @@ import {PageHeader} from '@/components/ds/layout';
 import {Menu,MenuItem,MenuSeparator} from '@/components/ds/menu';
 import {LibraryScreen,type LibraryActions,type Place} from './library';
 import type {Folder,WorkItem} from './items';
-import {FolderLink,FolderTiles} from './folder-art';
+import {FolderLink} from './folder-art';
 export {FolderArt} from './folder-art';
 
 // Projects and folders (Phase 3 group 1, the approved wireframe). Folders are
@@ -69,28 +69,23 @@ export function ProjectsScreen({folders,canEdit,actions}:{folders:Folder[];canEd
  </>;
 }
 
-// One folder's path and sub-folders, above the library scoped to it.
-export function FolderHeader({folder,folders,canEdit,folderActions}:{folder:Folder;folders:Folder[];canEdit:boolean;folderActions:FolderActions}){
- const parent=folders.find(f=>f.id===folder.parentId),subs=folders.filter(f=>f.parentId===folder.id);
- const [creating,setCreating]=React.useState(false);
- return <>
-  <nav className="workspace-crumbs" aria-label="Where you are"><ol>
-   <li><Link className="ds-link" href="/projects">Projects</Link></li>
-   {parent&&<li><ChevronRight aria-hidden="true"/><Link className="ds-link" href={`/projects/${parent.id}`}>{parent.name}</Link></li>}
-   <li aria-current="page"><ChevronRight aria-hidden="true"/><span className="ds-truncate" title={folder.name}>{folder.name}</span></li>
-  </ol></nav>
-  {(subs.length>0||(canEdit&&!folder.parentId))&&<div className="workspace-subfolders">
-   {subs.length>0&&<FolderTiles folders={subs} all={folders} label={`Folders in ${folder.name}`}/>}
-   {canEdit&&!folder.parentId&&<div><Button size="sm" kind="quiet" icon={<FolderPlus aria-hidden="true"/>} onClick={()=>setCreating(true)}>New sub-folder</Button></div>}
-  </div>}
-  <NameDialog key={creating?'sub-open':'sub'} open={creating} title={`New folder in ${folder.name}`} verb="Create folder" onClose={()=>setCreating(false)} onSave={n=>{folderActions.onCreate(n,folder.id);setCreating(false)}}/>
- </>;
+// One folder's path, above the library scoped to it. Its sub-folders show in the library under the title,
+// drawn as folders, where the library shows its folders (components/workspace/library.tsx); a new one is
+// made from Create.
+export function FolderHeader({folder,folders}:{folder:Folder;folders:Folder[]}){
+ const parent=folders.find(f=>f.id===folder.parentId);
+ return <nav className="workspace-crumbs" aria-label="Where you are"><ol>
+  <li><Link className="ds-link" href="/projects">Projects</Link></li>
+  {parent&&<li><ChevronRight aria-hidden="true"/><Link className="ds-link" href={`/projects/${parent.id}`}>{parent.name}</Link></li>}
+  <li aria-current="page"><ChevronRight aria-hidden="true"/><span className="ds-truncate" title={folder.name}>{folder.name}</span></li>
+ </ol></nav>;
 }
+
 export const folderHref=(p:Place)=>p==='all'?'/library':p==='unsorted'||p==='deleted'?`/library?in=${p}`:`/projects/${p}`;
 
 // One folder over a list held in the page (the design-system previews).
-export function FolderScreen({folder,folders,items,canEdit,folderActions,libraryActions,foldersReady=true}:{folder:Folder;folders:Folder[];items:WorkItem[];canEdit:boolean;folderActions:FolderActions;libraryActions:LibraryActions;foldersReady?:boolean}){
+export function FolderScreen({folder,folders,items,canEdit,libraryActions,foldersReady=true}:{folder:Folder;folders:Folder[];items:WorkItem[];canEdit:boolean;libraryActions:LibraryActions;foldersReady?:boolean}){
  return <div className="workspace-folder-page">
-  <LibraryScreen items={items} folders={folders} place={folder.id} hrefFor={folderHref} actions={libraryActions} above={<FolderHeader folder={folder} folders={folders} canEdit={canEdit} folderActions={folderActions}/>} readOnly={!canEdit} foldersReady={foldersReady}/>
+  <LibraryScreen items={items} folders={folders} place={folder.id} hrefFor={folderHref} actions={libraryActions} above={<FolderHeader folder={folder} folders={folders}/>} readOnly={!canEdit} foldersReady={foldersReady}/>
  </div>;
 }
