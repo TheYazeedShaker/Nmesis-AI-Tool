@@ -3,6 +3,7 @@ import {serverAuth,authConfigured,verifiedUser} from '@/lib/auth/supabase';
 import {problemFor,safeNext} from '@/lib/auth/words';
 import {cleanCode,pickFactor} from '@/lib/auth/mfa';
 import {answer,body,refuse} from '@/lib/auth/respond';
+import {reportLater} from '@/lib/error-alerts';
 // The six-digit code for Nmesis staff: verified with Supabase against the
 // account's TOTP factor (the one the admin uses), which raises this session to
 // AAL2. Supabase writes the new session cookies through the server client.
@@ -21,5 +22,5 @@ export async function POST(request:Request){
   const {error}=await client.auth.mfa.challengeAndVerify({factorId:factor.id,code});
   if(error){const p=problemFor(error);return refuse(p==='unknown'||p==='link_invalid'?'bad_code':p,p==='rate_limited'?429:p==='unreachable'?503:401)}
   return answer({ok:true,next:safeNext(d.next)});
- }catch(e){console.error('Six-digit code check failed',e instanceof Error?e.name:'UnknownError');return refuse('unknown',500)}
+ }catch(e){console.error('Six-digit code check failed',e instanceof Error?e.name:'UnknownError');reportLater({kind:'server-error',where:'POST /api/auth/mfa',status:500,error:e});return refuse('unknown',500)}
 }

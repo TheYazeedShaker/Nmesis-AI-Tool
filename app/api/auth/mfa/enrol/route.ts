@@ -4,6 +4,7 @@ import {getDirectory} from '@/lib/accounts/directory';
 import {problemFor} from '@/lib/auth/words';
 import {groupedSecret,qrImageSrc} from '@/lib/auth/mfa';
 import {answer,body,refuse} from '@/lib/auth/respond';
+import {reportLater} from '@/lib/error-alerts';
 // Adding an authenticator app, for a member of Nmesis staff who somehow has none
 // (normally they already use one in the admin: one Supabase user, one factor).
 // Unfinished enrolments are removed first so the new one can take their place;
@@ -24,5 +25,5 @@ export async function POST(request:Request){
   const {data,error}=await client.auth.mfa.enroll({factorType:'totp',friendlyName:'Nmesis '+new Date().toISOString().slice(0,10)});
   if(error||!data)return refuse(error?problemFor(error):'unknown',503);
   return answer({factorId:data.id,qr:qrImageSrc(data.totp.qr_code),secret:groupedSecret(data.totp.secret)});
- }catch(e){console.error('Authenticator enrolment failed',e instanceof Error?e.name:'UnknownError');return refuse('unknown',500)}
+ }catch(e){console.error('Authenticator enrolment failed',e instanceof Error?e.name:'UnknownError');reportLater({kind:'server-error',where:'POST /api/auth/mfa/enrol',status:500,error:e});return refuse('unknown',500)}
 }

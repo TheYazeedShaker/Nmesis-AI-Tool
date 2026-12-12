@@ -21,10 +21,10 @@ function httpMailer():Mailer|null{
 }
 export async function sendMail(mail:Mail,purpose:string):Promise<boolean>{
  const to=mail.to.filter(a=>/^[^\s@]{1,64}@[^\s@]{1,255}$/.test(a)).slice(0,20);
- if(!to.length){console.warn('Credit email not sent: no recipient',JSON.stringify({purpose}));return false}
+ if(!to.length){console.warn('Studio email not sent: no recipient',JSON.stringify({purpose}));return false}
  const send=override??httpMailer();
- if(!send){console.warn('Credit email not sent: email is not configured on this Studio (EMAIL_API_URL, EMAIL_API_KEY, EMAIL_FROM)',JSON.stringify({purpose}));return false}
- try{await send({...mail,to});return true}catch(e){console.error('Credit email failed',JSON.stringify({purpose,reason:e instanceof Error?e.message.slice(0,120):'unknown'}));return false}
+ if(!send){console.warn('Studio email not sent: email is not configured on this Studio (EMAIL_API_URL, EMAIL_API_KEY, EMAIL_FROM)',JSON.stringify({purpose}));return false}
+ try{await send({...mail,to});return true}catch(e){console.error('Studio email failed',JSON.stringify({purpose,reason:e instanceof Error?e.message.slice(0,120):'unknown'}));return false}
 }
 export function warningMail(company:string,level:80|100,meter:CreditMeter,owners:string[]):Mail{
  const resets=meter.resetsOn?` Your allowance resets on ${meter.resetsOn}.`:'';

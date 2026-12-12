@@ -5,6 +5,7 @@ import {MFA_REQUIRED} from '@/lib/accounts/context';
 import {getDatabase} from '@/lib/portable/database';
 import {NO_COMPANY} from '@/lib/auth/words';
 import {answer} from '@/lib/auth/respond';
+import {reportLater} from '@/lib/error-alerts';
 import {serverTiming,timed} from '@/lib/server-timing';
 // Who is signed in, for which company, with what plan. Opening a client's
 // workspace as staff is logged here, once per page load. Server-Timing: the
@@ -17,5 +18,5 @@ export async function GET(request:Request){
   const page=new URL(request.url).searchParams.get('page')||'/';
   await timing.time('log',()=>logStaffView(getDatabase()?.forUser(got.ctx.user.id),got.ctx,page.startsWith('/')?page:'/'));
   return timed(answer(accountSummary(got.ctx)),timing);
- }catch(e){console.error('Account summary failed',e instanceof Error?e.name:'UnknownError');return timed(answer({error:'Your account could not be loaded. Try again.'},500),timing)}
+ }catch(e){console.error('Account summary failed',e instanceof Error?e.name:'UnknownError');reportLater({kind:'server-error',where:'GET /api/me',status:500,error:e});return timed(answer({error:'Your account could not be loaded. Try again.'},500),timing)}
 }
